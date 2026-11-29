@@ -23,6 +23,10 @@ The skill carries no server of its own. To read and change a container it uses w
 
 Either can delete and publish. Claude states what will change and waits for your approval first.
 
+### Hook (1)
+
+- **gtm guard** (PreToolUse on Bash) - blocks `gtm built-in-variables disable` on gtm 1.5.8 or older, which hits the workspace DELETE URL ([owntag/gtm-cli#18](https://github.com/owntag/gtm-cli/issues/18)), and asks before `gtm versions publish`, any `gtm <resource> delete`, `gtm workspaces sync` and any gtm call with `--force`. Needs `python3`.
+
 ## Installation
 
 ```bash

@@ -144,7 +144,7 @@
       "name": "google-tagmanager",
       "source": "./plugins/google-tagmanager",
       "description": "Google Tag Manager guardrails: the overloaded vocabulary, the mistakes models typically make, the three JavaScript environments and the 2026 optimised container model, with links to Google's docs for the rest. Works with the owntag gtm CLI or Stape's GTM MCP server, neither bundled",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
