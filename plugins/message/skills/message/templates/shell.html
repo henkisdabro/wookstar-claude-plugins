@@ -383,7 +383,9 @@
   // -- clipboard (payloads unchanged from the three-lane UI) -----------------
   function copyRichHtml(bodyId) {
     var body = $(bodyId);
-    var html = body.innerHTML;
+    // mailAppHtml() (scripts/client/clipboard.js): Outlook on the web keeps
+    // strikethrough only from a paste it takes for Word desktop.
+    var html = bodyId === 'outlook-body' ? mailAppHtml(body.innerHTML) : body.innerHTML;
     var text = body.innerText;
     if (navigator.clipboard && window.ClipboardItem) {
       var item = new ClipboardItem({

@@ -6,9 +6,12 @@ Consolidated snippets for Outlook-compatible HTML emails with 100% inline styles
 
 **Paste results, tested 20261201** (macOS Mail, Outlook on the web): both keep quotes,
 nested lists, tables with numeric alignment and links. Outlook on the web drops the font on a
-`<div>` (so a code block carries its mono font on the inner `<code>`) and strips every
-strikethrough form on paste - `<s>`, `<strike>`, `<del>`, a styled line-through - so a
-strikethrough has to be re-applied there with the toolbar.
+`<div>` (so a code block carries its mono font on the inner `<code>`). Its default paste mode
+("Paste text and merge format") keeps bold, italic and underline but drops every strikethrough
+form - except from a paste its editor (roosterjs) takes for Word desktop. So a draft with a
+strikethrough goes on the clipboard as a Word desktop document (`mailAppHtml()` in
+`scripts/client/clipboard.js`); that path keeps the strike but doubles the gap around lists and
+loosens line spacing in Outlook on the web, which is why other drafts are copied as they are.
 
 ## Document Structure
 

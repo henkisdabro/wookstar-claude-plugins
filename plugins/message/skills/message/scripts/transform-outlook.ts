@@ -54,8 +54,8 @@ export function transformOutlook(html: string): string {
   );
 
   // <s>: what Outlook on the web's own toolbar writes, and kept by the mail
-  // app, Teams and the Word engine. Outlook on the web itself strips every
-  // strikethrough form on paste (tested 20261201: s, strike, del, styled span).
+  // app, Teams and the Word engine. Outlook on the web keeps it only from a
+  // Word desktop paste - see mailAppHtml() in client/clipboard.js.
   result = result.replace(/<del(?:\s[^>]*)?>/g, "<s>").replace(/<\/del>/g, "</s>");
 
   result = result.replace(

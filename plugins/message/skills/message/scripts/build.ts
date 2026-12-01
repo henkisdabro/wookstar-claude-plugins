@@ -13,6 +13,7 @@ const SHELL_PATH = join(SCRIPT_DIR, "..", "templates", "shell.html");
 // source of truth: the browser runs the exact code the tests exercise.
 const CLIENT_JS_FILES = [
   join(SCRIPT_DIR, "client", "mailto.js"),
+  join(SCRIPT_DIR, "client", "clipboard.js"),
   join(SCRIPT_DIR, "client", "text-common.js"),
   join(SCRIPT_DIR, "client", "dialects.js"),
   join(SCRIPT_DIR, "client", "counter.js"),

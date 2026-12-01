@@ -7,7 +7,8 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 ### Fixed
 
 - `message` 4.4.1: Teams gets its own rich text. Quotes keep their bar, a code block pastes as one block instead of a chip per line, and lists and tables no longer sit behind a double blank line - Teams adds that gap itself.
-- `message` 4.4.1: in the mail app and Outlook on the web, a bullet list followed by a numbered list gets its blank line, code blocks keep their mono font on every line and start each line at the same indent, and strikethrough is plain `<s>`. Outlook on the web strips every strikethrough form on paste; re-apply it there with the toolbar.
+- `message` 4.4.2: strikethrough survives a paste into Outlook on the web. Its default "merge format" paste drops strikethrough unless the paste comes from Word desktop, so the mail-app copy of a draft with a strikethrough is marked as a Word document. Other drafts are copied as before, because that path loosens list spacing there.
+- `message` 4.4.1: in the mail app and Outlook on the web, a bullet list followed by a numbered list gets its blank line, code blocks keep their mono font on every line and start each line at the same indent, and strikethrough is plain `<s>`.
 - `message` 4.4.1: on macOS the tailnet publish calls Tailscale.app's own binary, so stopping a preview no longer leaves an orphaned `tailscale serve` holding its port. A publish refused because two previews started at once, or because a crashed preview left its listener behind, now recovers.
 
 - `message` 4.4.0: rich text for the mail app, Outlook and Teams now puts exactly one blank line before and after blockquotes and code blocks, and between a list and a table; code blocks lost a doubled bottom gap and a trailing blank line.
