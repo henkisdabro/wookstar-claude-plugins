@@ -28,6 +28,7 @@ test("builds a basic fragment", async () => {
     expect(result.outlookBody.length).toBeGreaterThan(10);
     expect(result.html).toContain('id="gmail-body"');
     expect(result.html).toContain('id="outlook-body"');
+    expect(result.html).toContain('id="teams-body"');
     expect(result.html).toContain('id="whatsapp-raw"');
     expect(result.html).not.toContain("<!-- INJECT:");
     expect(result.html).toContain("Hello");
@@ -53,7 +54,8 @@ test("preserves strikethrough via GFM", async () => {
   );
   try {
     expect(result.gmailBody).toContain("<strike>struck</strike>");
-    expect(result.outlookBody).toContain("<strike>struck</strike>");
+    expect(result.outlookBody).toContain("<s>struck</s>");
+    expect(result.teamsBody).toContain("<s>struck</s>");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

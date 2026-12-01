@@ -3,7 +3,6 @@
   "name": "message-preview",
   "private": true,
   "type": "module",
-  "version": "4.4.0",
   "description": "Bun-based email/message preview server for the /message skill",
   "scripts": {
     "serve": "bun run serve.ts",

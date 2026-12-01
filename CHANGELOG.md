@@ -6,6 +6,10 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ### Fixed
 
+- `message` 4.4.1: Teams gets its own rich text. Quotes keep their bar, a code block pastes as one block instead of a chip per line, and lists and tables no longer sit behind a double blank line - Teams adds that gap itself.
+- `message` 4.4.1: in the mail app and Outlook on the web, a bullet list followed by a numbered list gets its blank line, code blocks keep their mono font on every line and start each line at the same indent, and strikethrough is plain `<s>`. Outlook on the web strips every strikethrough form on paste; re-apply it there with the toolbar.
+- `message` 4.4.1: on macOS the tailnet publish calls Tailscale.app's own binary, so stopping a preview no longer leaves an orphaned `tailscale serve` holding its port. A publish refused because two previews started at once, or because a crashed preview left its listener behind, now recovers.
+
 - `message` 4.4.0: rich text for the mail app, Outlook and Teams now puts exactly one blank line before and after blockquotes and code blocks, and between a list and a table; code blocks lost a doubled bottom gap and a trailing blank line.
 - `message` 4.4.0: a preview server that idles out comes back on the same port when the draft is next edited, so a tab left open reconnects and reloads by itself instead of pointing at a dead URL. The idle shutdown moved from 30 minutes to 2 hours (an open tab still keeps the server up indefinitely).
 - `message` 4.4.0: the hook no longer relays a dead URL - a failed serve clears the URL file, a build error ends the wait at once instead of after 10 seconds, and a port that now serves another draft is not mistaken for this one's.

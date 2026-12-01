@@ -18,8 +18,17 @@ export interface Tailnet {
   proc: Subprocess | null;      // the `tailscale serve` child to stop
 }
 
+// MESSAGE_TAILSCALE_BIN names the CLI outright (empty: none), for machines
+// where it sits off PATH - and for tests, since Tailscale.app's CLI is found by
+// its fixed path whatever PATH says.
 function tailscaleBin(): string | null {
-  return Bun.which("tailscale") ?? (process.platform === "darwin" && existsSync(MAC_CLI) ? MAC_CLI : null);
+  const named = process.env.MESSAGE_TAILSCALE_BIN;
+  if (named !== undefined) return named && existsSync(named) ? named : null;
+  // On macOS, the app's own binary first: the `tailscale` on PATH is usually a
+  // shell wrapper that runs it without exec, so stopping the wrapper would
+  // orphan the real `serve`, which keeps the port's listener.
+  if (process.platform === "darwin" && existsSync(MAC_CLI)) return MAC_CLI;
+  return Bun.which("tailscale");
 }
 
 // This node's MagicDNS name, or null when Tailscale is not running.
@@ -53,14 +62,25 @@ export async function startTailnet(port: number, publish: boolean, isWSL: boolea
   }
   let reason = "tailscale serve exited";
   for (const cmd of attempts) {
-    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "ignore", stderr: "pipe" });
-    // A refused serve exits within a moment; one that is still up is serving.
-    const exited = await Promise.race([proc.exited.then(() => true), Bun.sleep(1500).then(() => false)]);
-    if (!exited) {
-      return { state: { phase: "ready", url: `https://${name}:${port}/` }, host: name, proc };
+    // Two refusals are worth another try. "Another client is changing the
+    // serve config" is a second preview starting at the same moment. "Listener
+    // already exists": this process owns 127.0.0.1:port, so a tailnet listener
+    // on that port is a stale one of ours - the foreground serve of a server
+    // killed outright outlives it - and is stopped first.
+    for (let tries = 0; tries < 4; tries++) {
+      const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "ignore", stderr: "pipe" });
+      // A refused serve exits within a moment; one that is still up is serving.
+      const exited = await Promise.race([proc.exited.then(() => true), Bun.sleep(1500).then(() => false)]);
+      if (!exited) {
+        return { state: { phase: "ready", url: `https://${name}:${port}/` }, host: name, proc };
+      }
+      const err = (await new Response(proc.stderr).text()).trim().split("\n")[0];
+      if (err) reason = err;
+      if (/listener already exists/.test(err) && Bun.which("pkill")) {
+        await Bun.spawn(["pkill", "-f", `serve --https=${port} http://127.0.0.1:${port}`], { stdin: "ignore", stdout: "ignore", stderr: "ignore" }).exited;
+      } else if (!/another client is changing/i.test(err)) break;
+      await Bun.sleep(300 + Math.random() * 700);
     }
-    const err = (await new Response(proc.stderr).text()).trim().split("\n")[0];
-    if (err) reason = err;
   }
   return failed(reason);
 }

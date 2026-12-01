@@ -306,6 +306,7 @@
        innerText/selection still yield a faithful clipboard payload for Gmail.
        whatsapp-raw is marked's HTML, read via innerHTML by every text dialect. -->
   <div id="outlook-body" class="body-frame outlook-frame"><!-- INJECT:OUTLOOK_BODY --></div>
+  <div id="teams-body" class="body-frame outlook-frame" hidden><!-- INJECT:TEAMS_BODY --></div>
   <div id="flat-body" class="body-frame outlook-frame" hidden></div>
   <pre id="text-view" class="text-view" hidden></pre>
   <div id="thread-view" class="thread" hidden></div>
@@ -459,7 +460,9 @@
   function save(key, v) { try { localStorage.setItem(key, v); } catch (e) { /* storage blocked */ } }
 
   function textFor(d) { return renderDialect($('whatsapp-raw').innerHTML, DIALECTS[d.dialect]); }
-  function richBodyId(d) { return d.flatRich ? 'flat-body' : d.payload === 'gmail' ? 'gmail-body' : 'outlook-body'; }
+  // The rich-text frame shown for a destination; Gmail copies its own off-screen body.
+  function shownBodyId(d) { return d.flatRich ? 'flat-body' : d.richBody || 'outlook-body'; }
+  function richBodyId(d) { return d.payload === 'gmail' ? 'gmail-body' : shownBodyId(d); }
 
   // Rich text for a destination that flattens what it is pasted (iMessage).
   // Messages rewrites every link as "text (url)", so a bare URL showed twice,
@@ -640,17 +643,16 @@
   function render() {
     var d = current;
     var rich = d.payload !== 'text';
-    var text = rich ? ($('outlook-body').innerText || '') : textFor(d);
+    var shown = shownBodyId(d);
+    var text = rich ? ($(shown === 'flat-body' ? 'outlook-body' : shown).innerText || '') : textFor(d);
     var rule = ruleOf(d);
     parts = [];
     cursor = 0;
     if (!rich && rule && threads(d) && countFor(rule, text).over) {
       parts = splitThread(text, { max: rule.max, weigh: function (t) { return countFor(rule, t).count; } });
     }
-    var shown = d.flatRich ? 'flat-body' : 'outlook-body';
     if (d.flatRich) $('flat-body').innerHTML = flatten($('outlook-body').innerHTML);
-    $('flat-body').hidden = !rich || shown !== 'flat-body';
-    $('outlook-body').hidden = !rich || shown !== 'outlook-body';
+    ['flat-body', 'teams-body', 'outlook-body'].forEach(function (id) { $(id).hidden = !rich || shown !== id; });
     $('text-view').hidden = rich || parts.length > 1;
     $('thread-view').hidden = parts.length <= 1;
     if (!rich) $('text-view').textContent = text;
@@ -832,23 +834,21 @@
   // edited, and this tab reconnects to it. The draft may have changed while it
   // was down, so a reconnect reloads - unless the port now serves another
   // draft, which the server names in /check-modified.
-  var servedFragment = null, wasLive = false;
+  var served = null;   // the first /check-modified answer this page saw
   function connect() {
     var ws;
     try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); }
     catch (e) { pollFallback(); return; }
     ws.onopen = function () {
       fetch('/check-modified').then(function (r) { return r.json(); }).then(function (d) {
-        if (servedFragment === null) servedFragment = d.fragment;
-        else if (d.fragment !== servedFragment) {
+        if (!served) served = d;
+        else if (d.fragment !== served.fragment) {
           ws.onclose = null; ws.close();
           setStatus('offline', 'Closed - this port now serves another draft');
           return;
-        }
-        if (wasLive) { location.reload(); return; }
-        wasLive = true;
+        } else if (d.mtime !== served.mtime) { location.reload(); return; }
         setStatus('live', 'Live');
-      }).catch(function () { wasLive = true; setStatus('live', 'Live'); });
+      }).catch(function () { setStatus('live', 'Live'); });
     };
     ws.onmessage = function (e) {
       try {

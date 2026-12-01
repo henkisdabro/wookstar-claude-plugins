@@ -16,6 +16,8 @@
 //                        Premium: { id: { label, max, thread } }; the first is the default
 //   openUrl(text, f)   - the compose URL, or absent when none exists. An app link
 //                        (slack://, msteams:) may only bring the app forward
+//   richBody           - for payload "rich": the id of the body frame to copy
+//                        instead of the mail-app one (teams-body: scripts/transform-teams.ts)
 //   flatRich           - rich text with links as text and tables as stacked rows,
 //                        for an app that mangles both on paste (iMessage)
 //   webUrl(text, f)    - the web version, opened when the desktop app is not
@@ -57,7 +59,7 @@ export const DESTINATIONS = [
   { id: "discord", label: "Discord", group: "Messaging", icon: "chat", payload: "text", dialect: "discord",
     counter: { kind: "graphemes", max: 2000, note: "4,000 with Nitro" },
     openUrl: () => "discord://", webUrl: () => "https://discord.com/app" },
-  { id: "teams", label: "Teams", group: "Messaging", icon: "chat", payload: "rich",
+  { id: "teams", label: "Teams", group: "Messaging", icon: "chat", payload: "rich", richBody: "teams-body",
     openUrl: () => "msteams:", webUrl: () => "https://teams.microsoft.com/" },
   { id: "signal", label: "Signal", group: "Messaging", icon: "chat", payload: "text", dialect: "plain" },
   // Messages keeps pasted bold, italic, underline and strikethrough (macOS 15+,

@@ -59,6 +59,7 @@ Edit the `.fragment.md` file. The running server detects the change (`fs.watch` 
 
 - `MESSAGE_NO_OPEN=1` - skip auto-opening the browser (useful in headless contexts)
 - `MESSAGE_REMOTE=1` (or `serve.ts --remote`) - remote mode, below. `MESSAGE_REMOTE=0` silences the remote guess.
+- `MESSAGE_TAILSCALE_BIN=/path/to/tailscale` - the Tailscale CLI to use when it is not on PATH (empty: none)
 - `MESSAGE_TAILNET=1` - also publish the preview on the tailnet with a foreground `tailscale serve` (`https://<node>.<tailnet>.ts.net:<port>/`, tailnet devices only, gone when the server stops); `MESSAGE_TAILNET=0` skips Tailscale; unset, a remote session only gets a hint (see **Remote sessions** in SKILL.md)
 
 ## Remote sessions

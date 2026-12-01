@@ -4,6 +4,7 @@ import type { BuildResult, FragmentMeta } from "./types";
 import { parseFragment, validateFragment, escapeHtml } from "./parse";
 import { transformGmail } from "./transform-gmail";
 import { transformOutlook } from "./transform-outlook";
+import { transformTeams } from "./transform-teams";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const SHELL_PATH = join(SCRIPT_DIR, "..", "templates", "shell.html");
@@ -45,6 +46,7 @@ function assemble(
   meta: FragmentMeta,
   gmailBody: string,
   outlookBody: string,
+  teamsBody: string,
   rawBody: string,
   clientJs: string,
   overrides: BuildOverrides,
@@ -69,6 +71,7 @@ function assemble(
   out = inject(out, "<!-- INJECT:TIER -->", escapeHtml(meta.tier || ""));
   out = inject(out, "<!-- INJECT:GMAIL_BODY -->", gmailBody);
   out = inject(out, "<!-- INJECT:OUTLOOK_BODY -->", outlookBody);
+  out = inject(out, "<!-- INJECT:TEAMS_BODY -->", teamsBody);
   out = inject(out, "<!-- INJECT:RAW_BODY -->", rawBody);
   out = inject(out, "/* INJECT:CLIENT_JS */", clientJs);
   return out;
@@ -109,12 +112,13 @@ export async function build(fragmentPath: string, overrides: BuildOverrides = {}
 
   const gmailBody = isMarkdown ? transformGmail(bodyHtml) : bodyHtml;
   const outlookBody = isMarkdown ? transformOutlook(bodyHtml) : bodyHtml;
+  const teamsBody = isMarkdown ? transformTeams(bodyHtml) : bodyHtml;
   const rawBody = bodyHtml;
 
   const shell = await loadShell();
   const clientJs = await loadClientJs();
-  const html = assemble(shell, meta, gmailBody, outlookBody, rawBody, clientJs, overrides);
+  const html = assemble(shell, meta, gmailBody, outlookBody, teamsBody, rawBody, clientJs, overrides);
   await atomicWrite(outputPath, html);
 
-  return { outputPath, meta, gmailBody, outlookBody, rawBody, html };
+  return { outputPath, meta, gmailBody, outlookBody, teamsBody, rawBody, html };
 }

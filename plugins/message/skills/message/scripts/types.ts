@@ -13,6 +13,7 @@ export interface BuildResult {
   meta: FragmentMeta;
   gmailBody: string;
   outlookBody: string;
+  teamsBody: string;
   rawBody: string;
   html: string;
 }

@@ -23,18 +23,14 @@ export function transformOutlook(html: string): string {
 
   result = stripHorizontalRules(result);
 
-  // Consecutive paragraphs get a blank-line spacer. This runs on marked's
-  // semantic output BEFORE heading conversion (headings also become <p> below,
-  // and heading -> following text must stay flush), so only real paragraph
-  // boundaries match here.
-  //
-  // Unlike the Gmail transform (one semantic pre-conversion rule), this lane
-  // keeps its remaining spacer rules post-conversion further down: their
-  // boundaries (table/list/blockquote/bold-heading) key off the CONVERTED
-  // markup and their output is signed-off rendering that must stay
-  // byte-identical. Only the paragraph rule lives up here, because it is the
-  // one boundary that post-conversion markup can no longer distinguish.
-  result = result.replace(/(<\/p>)\s*(<p>)/g, `$1\n${SPACER}\n$2`);
+  // One blank-line spacer at every boundary between top-level blocks, on
+  // marked's semantic output before any conversion, as the Gmail lane does.
+  // A heading is never on the left, so the text under a heading stays flush.
+  // Nested blocks match too (paragraphs in a quote or a loose list item).
+  result = result.replace(
+    /(<\/(?:p|table|blockquote|pre|ul|ol)>)\s*(<(?:p|h[1-6]|table|blockquote|pre|ul|ol)\b)/g,
+    `$1\n${SPACER}\n$2`,
+  );
 
   result = result.replace(
     /<h1[^>]*>([\s\S]*?)<\/h1>/g,
@@ -57,7 +53,10 @@ export function transformOutlook(html: string): string {
     hasUserStyle(tag) ? tag : `<p style="${BASE};">`,
   );
 
-  result = result.replace(/<del([^>]*)>/g, "<strike$1>").replace(/<\/del>/g, "</strike>");
+  // <s>: what Outlook on the web's own toolbar writes, and kept by the mail
+  // app, Teams and the Word engine. Outlook on the web itself strips every
+  // strikethrough form on paste (tested 20261201: s, strike, del, styled span).
+  result = result.replace(/<del(?:\s[^>]*)?>/g, "<s>").replace(/<\/del>/g, "</s>");
 
   result = result.replace(
     /<code[^>]*>([\s\S]*?)<\/code>/g,
@@ -67,10 +66,12 @@ export function transformOutlook(html: string): string {
 
   result = result.replace(
     /<pre[^>]*>([\s\S]*?)<\/pre>/g,
-    // The inner <code> is already styled by now, so marked's trailing newline
-    // sits before </code> rather than at the end; drop it before the <br> pass.
+    // The inner <code> was styled as an inline span by the rule above. Restyle
+    // it with the font only: Outlook on the web drops the font on the <div>, and
+    // inline padding would indent the first line alone. The trailing newline
+    // sits before </code>, so drop it before the <br> pass.
     (_m, inner: string) =>
-      `<div style="font-family: 'Courier New', Consolas, monospace; font-size: 10pt; ${COLOR}; background-color: #f4f4f4; padding: 8pt; margin: 0;">${codeNewlinesToBr(inner.replace(/\n+(<\/code>)$/, "$1"))}</div>`,
+      `<div style="font-family: 'Courier New', Consolas, monospace; font-size: 10pt; ${COLOR}; background-color: #f4f4f4; padding: 6pt 8pt; margin: 0;">${codeNewlinesToBr(inner.replace(/^<code[^>]*>/, `<code style="font-family: 'Courier New', Consolas, monospace; font-size: 10pt; ${COLOR};">`).replace(/\n+(<\/code>)$/, "$1"))}</div>`,
   );
 
   result = result.replace(
@@ -111,30 +112,6 @@ export function transformOutlook(html: string): string {
     const href = hrefMatch ? hrefMatch[0] : "";
     return `<a ${href} style="color: #0563c1; text-decoration: underline; ${FONT}; ${SIZE};">`;
   });
-
-  // Phase 2 of the spacer mechanism - post-conversion rules keyed off the
-  // CONVERTED markup. See the note on the paragraph rule above for why this
-  // lane is two-phase while the Gmail lane is a single semantic pre-pass.
-  result = result.replace(/(<\/p>|<\/div>|<\/[uo]l>)\s*(<table\b)/g, `$1\n${SPACER}\n$2`);
-  result = result.replace(/(<\/table>)\s*(<p\b|<div\b|<[uo]l\b)/g, `$1\n${SPACER}\n$2`);
-
-  // Before a blockquote or a code block (both are styled <div>s by now).
-  result = result.replace(
-    /(<\/p>|<\/div>|<\/[uo]l>)\s*(<div style="(?:margin: 0 0 0 4pt; border-left:|font-family: 'Courier New'))/g,
-    `$1\n${SPACER}\n$2`,
-  );
-  result = result.replace(/(<\/div>)\s*(<p\b)(?=\s+style)/g, `$1\n${SPACER}\n$2`);
-
-  result = result.replace(/(<\/p>|<\/div>)\s*(<[uo]l\b)/g, `$1\n${SPACER}\n$2`);
-  result = result.replace(/(<\/[uo]l>)\s*(<p\b|<div\b)/g, `$1\n${SPACER}\n$2`);
-
-  result = result.replace(
-    /(<\/p>|<\/div>|<\/[uo]l>|<\/table>)\s*(<p style="[^"]*font-weight: bold)/g,
-    `$1\n${SPACER}\n$2`,
-  );
-
-  const spacerEsc = SPACER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  result = result.replace(new RegExp(`(${spacerEsc}\\n)+${spacerEsc}`, "g"), SPACER);
 
   result = applyNumericColumns(result, tableSpecs, "outlook");
 

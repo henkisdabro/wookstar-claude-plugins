@@ -138,7 +138,11 @@ takes the safe choice: plain text, and an "about" label on the counter.
   - Lists, links, `` `code` ``, ```` ``` ```` blocks
   - Headings, `>` quotes
 - **Mobile:** views Markdown messages but cannot write them.
-- **Rich HTML paste works,** including tables, so the registry uses the Rich Text payload.
+- **Rich HTML paste works,** including tables, so the registry uses rich text - its own lane,
+  `scripts/transform-teams.ts`. Teams keeps semantic HTML (`<blockquote>`, `<pre><code>`, `<s>`)
+  and adds its own margin around lists, tables, quotes and code blocks, but strips inline
+  styles: a border-left `<div>` loses its quote bar, a `<code>` per line pastes as one chip
+  each, and table header shading and numeric alignment are lost (tested 20261201).
 - **Limit:** unknown (no primary source for the user composer).
 - **Compose URL:** `msteams:` deep links that prefill need a recipient, so Open uses bare
   `msteams:`, which launches the app; without it, `https://teams.microsoft.com/`.

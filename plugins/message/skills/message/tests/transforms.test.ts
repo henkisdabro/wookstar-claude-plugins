@@ -1,6 +1,7 @@
-import { test, expect } from "bun:test";
+import { test, expect, describe } from "bun:test";
 import { transformGmail } from "../scripts/transform-gmail";
 import { transformOutlook } from "../scripts/transform-outlook";
+import { transformTeams } from "../scripts/transform-teams";
 
 test("headings: h1 styled for Gmail", () => {
   const result = transformGmail("<h1>Hi</h1>");
@@ -28,7 +29,7 @@ test("bold/italic/strikethrough: Outlook keeps strong/em, converts del", () => {
   );
   expect(result).toContain("<strong>bold</strong>");
   expect(result).toContain("<em>italic</em>");
-  expect(result).toContain("<strike>gone</strike>");
+  expect(result).toContain("<s>gone</s>");
 });
 
 test("links: plain anchor gets brand colour in Gmail", () => {
@@ -210,4 +211,49 @@ test("dash sanity: Outlook transform does not introduce em/en dashes", () => {
   const result = transformOutlook("<p>Hello world</p>");
   expect(result).not.toContain("–");
   expect(result).not.toContain("—");
+});
+
+test("code blocks: the inner <code> carries the mono font but no padding in Outlook", () => {
+  // Outlook on the web drops the <div>'s font; padding on the inline <code>
+  // would indent the first line alone.
+  const result = transformOutlook("<pre><code>line one\nline two\n</code></pre>");
+  const inner = result.match(/<div[^>]*>(<code style="[^"]*">)/)![1];
+  expect(inner).toContain("font-family: 'Courier New'");
+  expect(inner).not.toContain("padding");
+});
+
+test("lists: a bullet list followed by a numbered list gets one spacer in Outlook", () => {
+  const result = transformOutlook("<ul>\n<li>a</li>\n</ul>\n<ol>\n<li>b</li>\n</ol>");
+  expect((result.match(/&nbsp;/g) || []).length).toBe(1);
+});
+
+// Teams keeps semantic HTML, adds its own margins around lists, tables, quotes
+// and code blocks, and strips the inline styling the Outlook lane relies on.
+describe("Teams", () => {
+  const html = [
+    "<p>one</p>",
+    "<p>two</p>",
+    "<h2>Section</h2>",
+    "<p>under</p>",
+    "<blockquote>\n<p>quoted</p>\n</blockquote>",
+    "<ul>\n<li>a</li>\n</ul>",
+    "<pre><code>line one\nline two\n</code></pre>",
+    "<p>a <del>gone</del> b</p>",
+  ].join("\n");
+  const result = transformTeams(html);
+
+  test("a quote stays a <blockquote> and a code block a <pre>", () => {
+    expect(result).toContain("<blockquote>");
+    expect(result).toContain("<pre><code>line one\nline two</code></pre>");
+  });
+
+  test("spacers only between paragraphs and before a heading, none around lists, quotes or code", () => {
+    // one|two, two|heading: 2. Heading -> text stays flush.
+    expect((result.match(/&nbsp;/g) || []).length).toBe(2);
+    expect(result).toMatch(/<p><strong>Section<\/strong><\/p>\n<p>under<\/p>/);
+  });
+
+  test("strikethrough uses <s>", () => {
+    expect(result).toContain("<s>gone</s>");
+  });
 });

@@ -4,6 +4,12 @@
 
 Consolidated snippets for Outlook-compatible HTML emails with 100% inline styles.
 
+**Paste results, tested 20261201** (macOS Mail, Outlook on the web): both keep quotes,
+nested lists, tables with numeric alignment and links. Outlook on the web drops the font on a
+`<div>` (so a code block carries its mono font on the inner `<code>`) and strips every
+strikethrough form on paste - `<s>`, `<strike>`, `<del>`, a styled line-through - so a
+strikethrough has to be re-applied there with the toolbar.
+
 ## Document Structure
 
 Every email starts with MSO conditional comments:

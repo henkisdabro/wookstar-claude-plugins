@@ -40,7 +40,9 @@ test("a restarted server comes back on the port its fragment had", async () => {
   const path = join(dir, "p.fragment.md");
   await writeFile(path, "---\nto: a@example.com\nsubject: Port\n---\n\nBody\n", "utf-8");
   const run = async () => {
-    const proc = Bun.spawn(["bun", "run", SERVE, path, "--timeout", "1", "--no-open"], { stdout: "pipe", stderr: "ignore" });
+    const proc = Bun.spawn(["bun", "run", SERVE, path, "--timeout", "1", "--no-open"], {
+      env: { ...process.env, MESSAGE_TAILNET: "0" }, stdout: "pipe", stderr: "ignore",
+    });
     try {
       const reader = proc.stdout.getReader();
       let out = "";

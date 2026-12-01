@@ -263,7 +263,7 @@ async function main(): Promise<void> {
     server = listen(0);
   }
   port = server.port as number;
-  rememberPort(fragment, port);
+  if (port !== lastPort) rememberPort(fragment, port);
   const url = `http://127.0.0.1:${port}/`;
   // Answer the app checks before the first click, one at a time so Windows
   // does not start several PowerShells at once. Remote mode never asks.
@@ -279,10 +279,10 @@ async function main(): Promise<void> {
   const first = note();
   console.log(first ? `${url}\n${first}` : url);
 
-  // Back on its old port, a tab that is still open reconnects within a second
-  // or two (it retries every second); open a new one only when none does.
+  // Back on its old port, a tab that is still open reconnects within about a
+  // second (it retries every second); open a new one only when none does.
   if (!noOpen && !remoteOn) {
-    if (lastPort && port === lastPort) setTimeout(() => { if (sockets.size === 0) openBrowser(url); }, 2500);
+    if (port === lastPort) setTimeout(() => { if (sockets.size === 0) openBrowser(url); }, 1500);
     else openBrowser(url);
   }
 
@@ -365,7 +365,7 @@ async function main(): Promise<void> {
     // poll below remains as the sole reload trigger.
     watcher.on("error", () => {});
   } catch {
-    watcher = null;
+    // poll only
   }
 
   // Safety-net poll for atomic-rename saves fs.watch drops on macOS.
@@ -418,9 +418,9 @@ function rememberedPort(fragment: string): number {
 function rememberPort(fragment: string, port: number): void {
   try {
     mkdirSync(PORTS_DIR, { recursive: true, mode: 0o700 });
-    const tmp = `${portFile(fragment)}.${process.pid}.tmp`;
-    writeFileSync(tmp, String(port));
-    renameSync(tmp, portFile(fragment));
+    const file = portFile(fragment);
+    writeFileSync(`${file}.${process.pid}.tmp`, String(port));
+    renameSync(`${file}.${process.pid}.tmp`, file);
   } catch {
     // Non-fatal - the next start just takes a new port
   }
