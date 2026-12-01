@@ -93,6 +93,55 @@ describe("auto-serve-fragment hook", () => {
   );
 
   test.skipIf(!existsSync(HOOK) || process.platform === "win32")(
+    "a recorded port now serving another draft is not reused",
+    async () => {
+      const projectDir = await mkdtemp(join(tmpdir(), "hook-e2e-other-"));
+      const a = join(projectDir, "a.fragment.md");
+      const b = join(projectDir, "b.fragment.md");
+      await Bun.write(a, FRAGMENT_CONTENT);
+      await Bun.write(b, FRAGMENT_CONTENT);
+      const latestFile = join(projectDir, ".claude", ".message-preview-url");
+      const urls: string[] = [];
+      try {
+        expect(await runHook(projectDir, a)).toBe(0);
+        urls.push(readFileSync(latestFile, "utf8").trim());
+        // b's record points at the port a's server now holds.
+        await Bun.write(join(projectDir, ".claude", ".message-previews.json"), JSON.stringify({ [b]: urls[0] }));
+        expect(await runHook(projectDir, b)).toBe(0);
+        urls.push(readFileSync(latestFile, "utf8").trim());
+        expect(urls[1]).toStartWith("http://127.0.0.1:");
+        expect(urls[1]).not.toBe(urls[0]);
+      } finally {
+        for (const u of urls) if (u) killServerOnPort(u);
+        await rm(projectDir, { recursive: true, force: true });
+      }
+    },
+    60_000,
+  );
+
+  test.skipIf(!existsSync(HOOK) || process.platform === "win32")(
+    "a draft that fails to build clears the URL file at once",
+    async () => {
+      const projectDir = await mkdtemp(join(tmpdir(), "hook-e2e-fail-"));
+      const fragment = join(projectDir, "bad.fragment.md");
+      await Bun.write(fragment, "---\nsubject: No recipient\n---\n\nBody\n");
+      const latestFile = join(projectDir, ".claude", ".message-preview-url");
+      await mkdir(join(projectDir, ".claude"), { recursive: true });
+      await Bun.write(latestFile, "http://127.0.0.1:1/\n");
+      try {
+        const started = Date.now();
+        expect(await runHook(projectDir, fragment)).toBe(0);
+        expect(existsSync(latestFile)).toBe(false);
+        // A build error ends the wait, rather than the 10 s start deadline.
+        expect(Date.now() - started).toBeLessThan(8000);
+      } finally {
+        await rm(projectDir, { recursive: true, force: true });
+      }
+    },
+    60_000,
+  );
+
+  test.skipIf(!existsSync(HOOK) || process.platform === "win32")(
     "records the server's remote note beside the URL, and keeps it on re-fire",
     async () => {
       const projectDir = await mkdtemp(join(tmpdir(), "hook-e2e-remote-"));

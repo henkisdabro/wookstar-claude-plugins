@@ -83,18 +83,33 @@ function writeNote(note: string | null): void {
   }
 }
 
+// Whenever the fragment just written cannot be served, the URL file (and its
+// note) must not be left pointing at an older draft's port: a stale URL reads
+// as a live preview and gets relayed to the user, who finds nothing listening.
+function clearLatest(reason: string): void {
+  console.error(`[auto-serve-fragment] ${reason}`);
+  try {
+    rmSync(LATEST_FILE, { force: true });
+    rmSync(NOTE_FILE, { force: true });
+  } catch {
+    // Non-fatal - worst case the stale URL survives one more turn
+  }
+}
+
 // Probe the /check-modified JSON endpoint (not just the root) and require the
 // expected shape, so a different app that happens to be on a reused port can't
 // be mistaken for our server. Resolves to the server's remote note (null when
-// local), or false when the URL is not our server.
-async function probeServer(url: string): Promise<string | null | false> {
+// local), or false when the URL is not our server for this fragment - an
+// expired preview's port can since have gone to another draft's server.
+async function probeServer(url: string, absPath: string): Promise<string | null | false> {
   try {
     const res = await fetch(new URL("check-modified", url), {
       signal: AbortSignal.timeout(1000),
     });
     if (!res.ok) return false;
-    const data = (await res.json()) as { mtime?: unknown; remote?: unknown };
+    const data = (await res.json()) as { mtime?: unknown; remote?: unknown; fragment?: unknown };
     if (typeof data?.mtime !== "number") return false;
+    if (typeof data.fragment === "string" && data.fragment !== absPath) return false;
     return typeof data.remote === "string" ? data.remote : null;
   } catch {
     return false;
@@ -105,31 +120,13 @@ async function probeServer(url: string): Promise<string | null | false> {
 // note says "tailnet: pending" until Tailscale answers, usually within two
 // seconds. Wait that out, so the note the agent relays carries the tailnet
 // link. The browser is already open on the local URL, so nothing local waits.
-async function settledNote(url: string): Promise<string | null | false> {
-  let note = await probeServer(url);
+async function settledNote(url: string, absPath: string): Promise<string | null | false> {
+  let note = await probeServer(url, absPath);
   for (let i = 0; i < 50 && typeof note === "string" && note.includes("tailnet: pending"); i++) {
     await Bun.sleep(100);
-    note = await probeServer(url);
+    note = await probeServer(url, absPath);
   }
   return note;
-}
-
-async function ensureDependencies(): Promise<boolean> {
-  // Plugin ships without node_modules to keep the pack small. Install on first
-  // use so the build pipeline can resolve `marked`.
-  if (existsSync(join(SCRIPTS_DIR, "node_modules"))) return true;
-  try {
-    const proc = Bun.spawn(["bun", "install", "--silent"], {
-      cwd: SCRIPTS_DIR,
-      stdin: "ignore",
-      stdout: "ignore",
-      stderr: "ignore",
-    });
-    const code = await proc.exited;
-    return code === 0;
-  } catch {
-    return false;
-  }
 }
 
 async function spawnServer(absPath: string): Promise<string | null> {
@@ -138,7 +135,9 @@ async function spawnServer(absPath: string): Promise<string | null> {
   // Inherit env (so MESSAGE_NO_OPEN=1 set externally still suppresses the
   // browser, e.g. in tests) but never force it - serve.ts owns the single
   // browser-open, fired once when its port is ready.
-  const proc = Bun.spawn(["bun", "run", SERVE_TS, absPath], {
+  // The bun running this hook, so a bun reached by absolute path (not on
+  // PATH) also runs the server.
+  const proc = Bun.spawn([process.execPath, "run", SERVE_TS, absPath], {
     env: { ...process.env },
     stdin: "ignore",
     stdout: Bun.file(logFile),
@@ -148,8 +147,10 @@ async function spawnServer(absPath: string): Promise<string | null> {
   if (typeof proc.unref === "function") proc.unref();
 
   // serve.ts prints: line 1 = output HTML path, line 2 = http://127.0.0.1:PORT/
-  // Poll up to 10 s - a first-ever run also cold-starts Bun, installs nothing
-  // further, and builds.
+  // Poll up to 10 s - a first-ever run also cold-starts Bun and builds. A
+  // build error exits the server at once, so stop waiting when it does.
+  let exited = false;
+  proc.exited.then(() => { exited = true; });
   for (let i = 0; i < 100; i++) {
     await Bun.sleep(100);
     try {
@@ -158,7 +159,9 @@ async function spawnServer(absPath: string): Promise<string | null> {
     } catch {
       // log not flushed yet
     }
+    if (exited) return null;
   }
+  proc.kill();
   return null;
 }
 
@@ -182,7 +185,7 @@ async function main(): Promise<void> {
 
   const existing = readPreviews()[absPath];
   if (existing) {
-    const note = await probeServer(existing);
+    const note = await probeServer(existing, absPath);
     if (note !== false) {
       // A server is already live for this fragment, so a browser tab was
       // opened for it on the first serve (by serve.ts). That tab reloads
@@ -194,19 +197,24 @@ async function main(): Promise<void> {
     pruneState(absPath);
   }
 
-  if (!existsSync(SERVE_TS)) return;
-  if (!(await ensureDependencies())) return;
-
+  if (!existsSync(SERVE_TS)) {
+    clearLatest(`serve.ts not found at ${SERVE_TS}`);
+    return;
+  }
   const url = await spawnServer(absPath);
-  if (!url) return;
+  if (!url) {
+    clearLatest("serve.ts did not report a URL - a build error (shown when the server runs by hand) or a start over 10 s");
+    return;
+  }
 
   writeState(absPath, url);
-  const note = await settledNote(url);
+  const note = await settledNote(url, absPath);
   writeNote(note === false ? null : note);
 }
 
 main().catch((err) => {
   // Fail open so the hook never blocks Claude, but surface errors to stderr
-  // so they show up in Claude Code's hook diagnostics.
-  console.error("[auto-serve-fragment]", err);
+  // so they show up in Claude Code's hook diagnostics - and drop the URL file,
+  // which would otherwise still name an older draft.
+  clearLatest(String(err));
 });

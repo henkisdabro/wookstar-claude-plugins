@@ -31,7 +31,7 @@ function validFlags(): string {
 
 export function parseServeArgs(argv: string[]): ServeArgs {
   const out: ServeArgs = {
-    fragment: "", buildOnly: false, timeout: 1800,
+    fragment: "", buildOnly: false, timeout: 7200,
     noOpen: process.env.MESSAGE_NO_OPEN === "1", remote: false, channel: null, tier: null, listChannels: null, help: false,
   };
   let json = false;
@@ -52,7 +52,7 @@ export function parseServeArgs(argv: string[]): ServeArgs {
     if (flag === "build-only") out.buildOnly = true;
     else if (flag === "no-open") out.noOpen = true;
     else if (flag === "remote") out.remote = true;
-    else if (flag === "timeout") out.timeout = Number(argv[++i] ?? 1800);
+    else if (flag === "timeout") out.timeout = Number(argv[++i] ?? 7200);
     else if (flag === "channel") setChannel(argv[++i] ?? "");
     else if (flag === "tier") {
       const t = (argv[++i] ?? "").toLowerCase();

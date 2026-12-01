@@ -1,6 +1,6 @@
 ---
 name: message
-description: Create and edit rich text message drafts for Gmail, Outlook and WhatsApp, or Slack, X and social posts, with a live browser preview that opens automatically. Use when drafting or writing an email, composing a reply ("reply to"), writing a WhatsApp or Slack message, writing a tweet or X thread, writing a LinkedIn or other social post, revising an existing .fragment.md draft, or when the user mentions Gmail, Outlook or WhatsApp in a writing context. Do NOT use for reading emails, managing contacts or calendar invitations - use the user's mail, contacts or calendar tooling.
+description: Create and edit rich text message drafts for Gmail, Outlook and WhatsApp, or Slack, X and social posts, with a live browser preview that opens automatically. Use when drafting or writing an email, composing a reply ("reply to"), writing a WhatsApp, Slack or Teams message, writing a tweet or X thread, writing a LinkedIn or other social post, revising an existing .fragment.md draft or restarting its preview, or when the user mentions Gmail, Outlook or WhatsApp in a writing context. Do NOT use for reading emails, managing contacts or calendar invitations - use the user's mail, contacts or calendar tooling.
 argument-hint: "[--<destination> e.g. --x --linkedin --whatsapp --plain] [--tier premium] [path to existing .fragment.md]"
 allowed-tools: Bash, Write, Read, Edit
 hooks:
@@ -8,7 +8,7 @@ hooks:
     - matcher: "Write|Edit"
       hooks:
         - type: command
-          command: "command -v bun >/dev/null 2>&1 || exit 0; bun run \"${CLAUDE_PLUGIN_ROOT}/hooks/auto-serve-fragment.ts\""
+          command: 'B="$(command -v bun || echo "$HOME/.bun/bin/bun")"; [ -x "$B" ] || exit 0; "$B" run "${CLAUDE_PLUGIN_ROOT}/hooks/auto-serve-fragment.ts"'
           timeout: 30
 ---
 
@@ -19,22 +19,32 @@ Fragments are Markdown; the build converts them to each destination's format. Th
 ## Flow
 
 1. **Check dates.** If the draft names a date, a weekday or a relative time, resolve it per **Dates** first. Done when every such reference has been confirmed by a `python3` run.
-2. **Write the fragment** to the drafts directory (see **File naming**) in ONE Write call, with its destination set (see **Choosing the destination**). The draft lives in the file, not in chat: compose it straight into the Write call. Done when Write returns - the hook has by then built the fragment, started the server and opened the browser.
+2. **Write the fragment** to the drafts directory (see **File naming**) in ONE Write call, with its destination set (see **Choosing the destination**). The draft lives in the file, not in chat: compose it straight into the Write call. Done when Write returns - the hook has by then built the fragment, started the server and opened the browser, so there is nothing to wait for.
 3. **Read the URL** the hook wrote, and the remote note if there is one:
    ```bash
-   cat "${CLAUDE_PROJECT_DIR}/.claude/.message-preview-url" "${CLAUDE_PROJECT_DIR}/.claude/.message-preview-note" 2>/dev/null
+   cat "${CLAUDE_PROJECT_DIR}/.claude/.message-preview-url" 2>/dev/null; cat "${CLAUDE_PROJECT_DIR}/.claude/.message-preview-note" 2>/dev/null; true
    ```
-   Done when you hold a URL. If the URL file is empty or missing, the hook started no server - run the **Fallback**.
-4. **Reply** with only the preview URL and a one-line summary:
+   Done when you hold a URL. No URL means the hook started no server: the hook is not installed in this session, bun is missing, or the build failed - run the **Fallback**.
+4. **Reply** with the preview URL and a one-line summary:
    `Draft ready: email to Sam re invoice follow-up → http://127.0.0.1:XXXX`
-   No output after the URL means a local session: add nothing. A `remote-preview:` note means the server is on a machine the user may not be sitting at, and a `tailnet:` line carries a tailnet link - see **Remote sessions**. When the note has a `tailnet: https://...` link, give that link instead of the local one.
+   Analysis the user asked for goes after that line; the draft body itself stays in the preview. No output after the URL means a local session: add nothing. A `remote-preview:` note means the server is on a machine the user may not be sitting at, and a `tailnet:` line carries a tailnet link - see **Remote sessions**. When the note has a `tailnet: https://...` link, give that link instead of the local one.
 5. **Offer follow-ups.** Ask: "Would you like me to run the humanise skill on this draft to make it sound more natural?" After a client-facing draft, also ask whether the user wants any follow-up their project defines for sent messages.
 
 **One server per fragment, started by the hook.** Never run `serve.ts` or `open <url>` yourself while the hook is working - that launches a second server and a second tab.
 
-**Revision** ("make it shorter", "change the tone"): Read the fragment, apply the change with Edit, then confirm the change in one line with the same URL. The running server hot-reloads the open tab, and the hook restarts it if it had shut down. Edit a fragment only with Write or Edit - the hook fires on those tools alone, so a Bash or Python edit leaves the preview stale.
+**Write and Edit only.** Every change to a fragment goes through the Write or Edit tool - several Edits for several substitutions. The hook fires on those tools alone: a heredoc, `sed` or Python write leaves the preview stale and the URL file pointing at a dead port.
 
-**Several drafts at once**: each fragment gets its own server on its own port. A server with no connected tab shuts down after 30 minutes idle; writing or editing the fragment starts a fresh one. The URL of any earlier draft is in `${CLAUDE_PROJECT_DIR}/.claude/.message-previews.json`, a map of absolute fragment path to URL.
+**Revision** ("make it shorter", "change the tone"): Read the fragment, apply the change with Edit, re-run step 3, then confirm the change in one line with the URL it printed. The running server hot-reloads the open tab, and the hook restarts it if it had shut down.
+
+**Preview died** ("restart the preview", "preview not working", the URL does not load): run the hook by hand for the fragment - it serves the draft again without changing it - then re-run step 3 and relay the URL:
+
+```bash
+printf '{"tool_input":{"file_path":"%s"}}' "/absolute/path/to/name.fragment.md" | bun run "${CLAUDE_PLUGIN_ROOT}/hooks/auto-serve-fragment.ts"
+```
+
+The server comes back on the port it had where it can, so a tab left open reconnects and reloads by itself.
+
+**Several drafts at once**: each fragment gets its own server on its own port. A server with no connected tab shuts down after 2 hours idle; writing or editing the fragment starts it again. The URL file holds only the latest draft; the URL of any earlier draft is in `${CLAUDE_PROJECT_DIR}/.claude/.message-previews.json`, a map of absolute fragment path to URL.
 
 ## Remote sessions
 
@@ -57,19 +67,19 @@ Publishing is opt-in because it makes the draft reachable from every device on t
 
 ## Fallback - if hook is not firing
 
-Run the preflight first. It resolves or installs bun, installs dependencies, self-tests the build and prints the exact serve command, or fails with the fix:
+Run the preflight first. It resolves or installs bun, self-tests the build and prints the exact serve command, or fails with the fix:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/skills/message/scripts/preflight.sh"
 ```
 
-Then serve with `run_in_background: true`, using the bun path the preflight printed:
+Then serve with `run_in_background: true`, using the bun path the preflight printed and the absolute path of the fragment. The scripts live in the plugin, not in the project, so always spell out `${CLAUDE_PLUGIN_ROOT}`:
 
 ```bash
-bun run "${CLAUDE_PLUGIN_ROOT}/skills/message/scripts/serve.ts" /path/to/name.fragment.md
+bun run "${CLAUDE_PLUGIN_ROOT}/skills/message/scripts/serve.ts" "/absolute/path/to/name.fragment.md"
 ```
 
-The server prints the output HTML path, then the URL, then any remote note; with tailnet on, a `tailnet:` line follows a second or two later. Done when you have relayed the URL (the tailnet one when there is one). Later edits hot-reload - one run serves the fragment for the whole session.
+The server prints the output HTML path, then the URL, then any remote note; with tailnet on, a `tailnet:` line follows a second or two later. Read the URL from the background task's output. Done when you have relayed the URL (the tailnet one when there is one). Later edits hot-reload. The server stops after 2 hours with no tab open, or when the background task ends; to bring it back, run the same command again - it returns on the same port.
 
 ## Choosing the destination
 
@@ -83,6 +93,7 @@ Skill arguments name the destination directly: `/message --x ...`, `--linkedin`,
 | LinkedIn post | `linkedin` |
 | text, WhatsApp to ... | `whatsapp` |
 | Slack message | `slack` |
+| Teams message, Teams chat | `teams` (pastes as rich text) |
 | Bluesky, Threads, Mastodon, Reddit post | `bluesky`, `threads`, `mastodon`, `reddit` |
 | just the text, plain text, no formatting | `plain` |
 | Markdown, for a README or a doc | `markdown` |
@@ -112,6 +123,8 @@ Body content in Markdown. Supports bold, italic, ~~strikethrough~~, headings, li
 ```
 
 - **Required:** `to` and `subject` for email - no `channel`, or `channel: gmail` / `mail`. Every other channel needs neither.
+- **Recipient addresses come from the user or a source you read** (the thread, a contact record). When you have none, ask, or write `to: ADDRESS NEEDED` and say so in the reply - a plausible-looking guess gets sent.
+- **Extra frontmatter keys** (`status:`, `note:`) are ignored by the build and never render, so drafts can carry their own bookkeeping.
 - **Build errors** show in the preview with the exact message, and the fix hot-reloads. Two are by design: an unknown `channel` (the error lists the valid ids), and an em or en dash in the subject or body (house style: use " - ").
 - **Line breaks:** a single newline inside a paragraph is a real line break in every lane, so write sign-offs as `Best,` newline `Alex`, and keep each paragraph on one source line - a hard-wrapped paragraph renders with the wraps. A blank line separates paragraphs.
 - **Horizontal rules** render poorly in email clients - leave them out.
@@ -148,6 +161,12 @@ Done when the weekday matches the calendar date, each relative reference resolve
 2. Supporting detail (context, logistics)
 3. Warm close (gratitude, relational content) just before the sign-off
 
+Write for the recipient, not from your notes:
+
+- **Short by default.** Most emails land under 200 words; cut anything the recipient does not need to act or decide. Internal reasoning, file paths and how the work was done stay out.
+- **Sound like a person.** Use contractions; vary sentence length; no bold inline headers or bold-lead bullets in an ordinary email; one thank-you, not three.
+- **Only what is true for the sender.** Never claim the sender did, read or decided something they did not. Re-check every fact, date, venue and recipient carried over from an earlier message before reusing it.
+- **Keep every recipient and open action from the thread** when replying.
 ## Your defaults
 
 Customise these for the user's context:

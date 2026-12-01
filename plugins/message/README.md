@@ -6,7 +6,7 @@ Message drafts with a live browser preview: rich-text email for Gmail and deskto
 
 - [Bun](https://bun.sh) runtime on PATH. Without it the preview hook exits silently (no error on every write) and no preview opens; the preflight below installs it.
 
-Dependencies install automatically on first use (the hook runs `bun install` in the skill's scripts directory). To set up manually, or to self-test the environment:
+There is nothing else to install: the one dependency (`marked`) ships with the plugin. To check the environment, or to install bun:
 
 ```bash
 bash <skill-dir>/scripts/preflight.sh
@@ -62,7 +62,7 @@ name.fragment.md   --->      Markdown -> HTML   --->      name.html
 - **1 shell template** - Light/dark preview with WebSocket hot-reload, a destination picker, length counters, X threads and keyboard shortcuts
 - **TypeScript modules** in `scripts/` - `build.ts`, `parse.ts`, `serve.ts`, `cli-args.ts`, `open-url.ts`, `open-command.ts`, `transform-*.ts`, `types.ts` - plus the client scripts above
 - **5 references** - Gmail rendering behaviour, Rich Text element styles, WhatsApp and plain-text conversion rules, and `destinations.md` (what each platform's composer accepts, its limits and compose URLs, with sources)
-- **Preflight script** - `scripts/preflight.sh` installs bun + dependencies and self-tests the build
+- **Preflight script** - `scripts/preflight.sh` installs bun if missing and self-tests the build
 - **Tests** - `bun run test` in `scripts/`
 
 ## Destinations
@@ -136,7 +136,7 @@ Gmail and Rich Text copy with the Clipboard API's HTML MIME type - paste into Gm
 2. The PostToolUse hook (`auto-serve-fragment.ts`, runs under Bun) auto-builds and launches the preview server; the server opens the browser once, the instant its port is ready
 3. Edits to the fragment hot-reload in under 100 ms via WebSocket (atomic-save editors reload via a 300 ms mtime poll)
 4. Pick a destination, then use Copy and Open to paste or send it
-5. A server stays alive while a preview tab is connected; with none, it shuts down after 30 minutes idle and the next write/edit starts a fresh one
+5. A server stays alive while a preview tab is connected; with none, it shuts down after 2 hours idle and the next write/edit starts it again on the same port, so a tab left open reconnects
 
 ## Platform Support
 

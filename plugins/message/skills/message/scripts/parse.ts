@@ -1,4 +1,6 @@
-import { marked } from "marked";
+// marked is vendored (MIT, vendor/marked.LICENSE) so a fresh install needs no
+// `bun install`: no network, no proxy, no writable plugin cache.
+import { marked } from "./vendor/marked.esm.js";
 import type { FragmentMeta } from "./types";
 import { DESTINATIONS, EMAIL_CHANNELS, TIER_IDS, resolveChannel, destinationById } from "./client/destinations.js";
 

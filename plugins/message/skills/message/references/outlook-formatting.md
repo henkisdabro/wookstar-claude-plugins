@@ -52,7 +52,9 @@ Note: Do not add styles to the `<body>` tag - they are ignored when copy/pasting
   above it)
 - Single blank line before headings; NO blank line after a heading - the text
   under a heading sits flush
-- Single blank line before and after tables and bullet/numbered lists
+- Single blank line before and after tables, bullet/numbered lists, blockquotes
+  and code blocks - one spacer per boundary, and none of these carries its own
+  margin, so a list followed by a table still gets exactly one blank line
 
 ## Headings
 

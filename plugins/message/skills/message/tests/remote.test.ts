@@ -172,7 +172,9 @@ describe("serve.ts", () => {
   }, 15000);
 
   test("MESSAGE_TAILNET=1 without Tailscale: the local URL is unchanged and the note says why", async () => {
-    // A PATH holding only bun, so no tailscale CLI is found.
+    // A PATH holding only bun. On a Mac with Tailscale.app the app's own CLI is
+    // still found by its fixed path, and then fails without the user's PATH, so
+    // the reason differs per machine; what matters is that it is a failure.
     const s = await startServer({ MESSAGE_TAILNET: "1", PATH: dirname(process.execPath) });
     try {
       expect(s.out).toContain("tailnet: pending");
@@ -181,7 +183,7 @@ describe("serve.ts", () => {
         remote = ((await (await fetch(s.url + "check-modified")).json()) as { remote: string }).remote;
         await Bun.sleep(100);
       }
-      expect(remote).toBe("tailnet: failed - the tailscale CLI is not installed here");
+      expect(remote).toMatch(/^tailnet: failed - (the tailscale CLI is not installed here|Tailscale is not running here)$/);
       expect(await (await fetch(s.url)).text()).not.toContain("window.__MESSAGE_REMOTE=1");
     } finally { await s.stop(); }
   }, 15000);

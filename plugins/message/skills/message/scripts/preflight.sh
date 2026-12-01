@@ -7,8 +7,8 @@
 #
 #   bash .claude/skills/message/scripts/preflight.sh
 #
-# It resolves bun without assuming an install location, installs the runtime
-# dependency, and runs an end-to-end build self-test. Every unrecoverable
+# It resolves bun without assuming an install location,
+# runs an end-to-end build self-test (the one dependency, marked, is vendored). Every unrecoverable
 # problem FAILS LOUDLY with the exact command to fix it, so a Claude Code agent
 # in another environment can repair the box and re-run. Exit 0 = ready.
 set -uo pipefail  # deliberately not -e: we handle each failure with its own message.
@@ -43,15 +43,7 @@ if [ -z "$BUN" ]; then
 fi
 ok "bun: $BUN ($("$BUN" --version 2>/dev/null || echo '?'))"
 
-# 2. Runtime dependency (marked). Install if the tree is missing.
-if [ ! -d "$SCRIPT_DIR/node_modules" ]; then
-  warn "node_modules missing - running bun install"
-  ( cd "$SCRIPT_DIR" && "$BUN" install ) || die "bun install failed" "Run: cd '$SCRIPT_DIR' && bun install"
-fi
-[ -d "$SCRIPT_DIR/node_modules/marked" ] || die "dependency 'marked' not installed" "Run: cd '$SCRIPT_DIR' && bun install"
-ok "dependencies installed (marked)"
-
-# 3. End-to-end self-test: build a throwaway fragment (offline; exercises
+# 2. End-to-end self-test: build a throwaway fragment (offline; exercises
 #    parse -> transform -> assemble). Proves the pipeline actually runs here.
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 FRAG="$TMP/preflight.fragment.md"
@@ -64,4 +56,4 @@ fi
 
 echo
 ok "ready. Serve a fragment with:"
-printf '     %s run %s <path/to/name.fragment.md>\n' "$BUN" "$SCRIPT_DIR/serve.ts"
+printf '     %q run %q %s\n' "$BUN" "$SCRIPT_DIR/serve.ts" '"/absolute/path/to/name.fragment.md"'

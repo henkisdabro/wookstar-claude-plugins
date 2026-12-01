@@ -176,9 +176,28 @@ test("code blocks: newlines become <br> in Gmail (multi-line block stays multi-l
   expect(result).not.toContain("line two<br></font>");
 });
 
-test("code blocks: newlines become <br> in Outlook", () => {
+test("code blocks: newlines become <br> in Outlook, with no trailing blank line", () => {
   const result = transformOutlook("<pre><code>line one\nline two\n</code></pre>");
   expect(result).toContain("line one<br>line two");
+  expect(result).not.toContain("line two<br>");
+});
+
+test("blocks: exactly one spacer at every block boundary in Outlook", () => {
+  const html = [
+    "<p>intro</p>",
+    "<blockquote>\n<p>quoted</p>\n</blockquote>",
+    "<p>after quote</p>",
+    "<pre><code>code\n</code></pre>",
+    "<ul>\n<li>a</li>\n</ul>",
+    "<table>\n<thead>\n<tr>\n<th>Item</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>x</td>\n</tr>\n</tbody></table>",
+    "<ol>\n<li>b</li>\n</ol>",
+    "<p>Best,<br>Alex</p>",
+  ].join("\n");
+  const result = transformOutlook(html);
+  // 7 boundaries between 8 top-level blocks, one spacer each.
+  expect((result.match(/&nbsp;/g) || []).length).toBe(7);
+  // The code block carries no margin of its own: the spacer is the only gap.
+  expect(result).toMatch(/<div style="font-family: 'Courier New'[^"]*margin: 0;/);
 });
 
 test("dash sanity: Gmail transform does not introduce em/en dashes", () => {

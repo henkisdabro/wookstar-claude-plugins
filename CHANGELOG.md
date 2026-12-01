@@ -4,6 +4,17 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+
+- `message` 4.4.0: rich text for the mail app, Outlook and Teams now puts exactly one blank line before and after blockquotes and code blocks, and between a list and a table; code blocks lost a doubled bottom gap and a trailing blank line.
+- `message` 4.4.0: a preview server that idles out comes back on the same port when the draft is next edited, so a tab left open reconnects and reloads by itself instead of pointing at a dead URL. The idle shutdown moved from 30 minutes to 2 hours (an open tab still keeps the server up indefinitely).
+- `message` 4.4.0: the hook no longer relays a dead URL - a failed serve clears the URL file, a build error ends the wait at once instead of after 10 seconds, and a port that now serves another draft is not mistaken for this one's.
+- `message` 4.4.0: `marked` ships with the plugin, so there is no `bun install` on first use: no network, proxy or writable plugin cache needed. The hook also finds bun in `~/.bun/bin` when it is not on PATH.
+
+### Changed
+
+- `message` 4.4.0: SKILL.md reads the URL without a spurious exit 1, routes every fragment change through Write or Edit, gives a recipe for a dead preview and a Teams row, says where recipient addresses may come from, and adds brevity and plain-voice defaults to Structure and tone.
+
 ## [8.2.0] - 2026-11-18
 
 New plugin: **`prune-tests`** finds and removes the tests in a suite that guard no behaviour. Install it with `/plugin install prune-tests@wookstar-claude-plugins` and run `/prune-tests:prune-tests [path]`. Nothing to do for existing plugins - update as usual.

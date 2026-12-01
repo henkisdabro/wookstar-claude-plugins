@@ -32,3 +32,36 @@ test("an open tab keeps the server alive; closing it lets it idle out", async ()
     await rm(dir, { recursive: true, force: true });
   }
 }, 15000);
+
+// A tab left open across an idle shutdown reconnects by itself only if the
+// restarted server is back on the same port.
+test("a restarted server comes back on the port its fragment had", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "msg-port-"));
+  const path = join(dir, "p.fragment.md");
+  await writeFile(path, "---\nto: a@example.com\nsubject: Port\n---\n\nBody\n", "utf-8");
+  const run = async () => {
+    const proc = Bun.spawn(["bun", "run", SERVE, path, "--timeout", "1", "--no-open"], { stdout: "pipe", stderr: "ignore" });
+    try {
+      const reader = proc.stdout.getReader();
+      let out = "";
+      const deadline = Date.now() + 10_000;
+      while (!/http:\/\/\S+/.test(out) && Date.now() < deadline) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        out += new TextDecoder().decode(value);
+      }
+      await Promise.race([proc.exited, Bun.sleep(4000)]);
+      return out.match(/:(\d+)\//)?.[1];
+    } finally {
+      proc.kill();
+      await proc.exited;
+    }
+  };
+  try {
+    const first = await run();
+    expect(first).toBeDefined();
+    expect(await run()).toBe(first);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 15000);

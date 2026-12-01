@@ -67,8 +67,10 @@ export function transformOutlook(html: string): string {
 
   result = result.replace(
     /<pre[^>]*>([\s\S]*?)<\/pre>/g,
+    // The inner <code> is already styled by now, so marked's trailing newline
+    // sits before </code> rather than at the end; drop it before the <br> pass.
     (_m, inner: string) =>
-      `<div style="font-family: 'Courier New', Consolas, monospace; font-size: 10pt; ${COLOR}; background-color: #f4f4f4; padding: 8pt; margin: 0 0 12pt 0;">${codeNewlinesToBr(inner)}</div>`,
+      `<div style="font-family: 'Courier New', Consolas, monospace; font-size: 10pt; ${COLOR}; background-color: #f4f4f4; padding: 8pt; margin: 0;">${codeNewlinesToBr(inner.replace(/\n+(<\/code>)$/, "$1"))}</div>`,
   );
 
   result = result.replace(
@@ -113,11 +115,12 @@ export function transformOutlook(html: string): string {
   // Phase 2 of the spacer mechanism - post-conversion rules keyed off the
   // CONVERTED markup. See the note on the paragraph rule above for why this
   // lane is two-phase while the Gmail lane is a single semantic pre-pass.
-  result = result.replace(/(<\/p>|<\/div>)\s*(<table\b)/g, `$1\n${SPACER}\n$2`);
-  result = result.replace(/(<\/table>)\s*(<p\b|<div\b)/g, `$1\n${SPACER}\n$2`);
+  result = result.replace(/(<\/p>|<\/div>|<\/[uo]l>)\s*(<table\b)/g, `$1\n${SPACER}\n$2`);
+  result = result.replace(/(<\/table>)\s*(<p\b|<div\b|<[uo]l\b)/g, `$1\n${SPACER}\n$2`);
 
+  // Before a blockquote or a code block (both are styled <div>s by now).
   result = result.replace(
-    /(<\/p>)\s*(<div style="margin: 0; border-left:)/g,
+    /(<\/p>|<\/div>|<\/[uo]l>)\s*(<div style="(?:margin: 0 0 0 4pt; border-left:|font-family: 'Courier New'))/g,
     `$1\n${SPACER}\n$2`,
   );
   result = result.replace(/(<\/div>)\s*(<p\b)(?=\s+style)/g, `$1\n${SPACER}\n$2`);

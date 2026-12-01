@@ -10,7 +10,7 @@ import { build } from "../scripts/build";
 
 describe("parseServeArgs", () => {
   test("plain fragment path keeps the old defaults", () => {
-    expect(parseServeArgs(["d.fragment.md"])).toMatchObject({ fragment: "d.fragment.md", buildOnly: false, timeout: 1800, channel: null, tier: null });
+    expect(parseServeArgs(["d.fragment.md"])).toMatchObject({ fragment: "d.fragment.md", buildOnly: false, timeout: 7200, channel: null, tier: null });
   });
 
   test("--channel takes an id or an alias", () => {

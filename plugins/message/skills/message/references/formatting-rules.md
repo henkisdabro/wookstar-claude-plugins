@@ -271,13 +271,13 @@ When replying to an email thread:
 
 ## Local Preview
 
-The preview server is Bun-based (`scripts/serve.ts`); the retired Python `assemble.py` no longer exists. Normally the `auto_serve_fragment.sh` hook builds and serves automatically on write. On a fresh clone, run `bash .claude/skills/message/scripts/preflight.sh` once (installs bun + deps, self-tests, fails loudly with the fix). To launch it manually:
+The preview server is Bun-based (`scripts/serve.ts`); the retired Python `assemble.py` no longer exists. Normally the `auto_serve_fragment.sh` hook builds and serves automatically on write. On a fresh clone, run `bash .claude/skills/message/scripts/preflight.sh` once (installs bun if missing, self-tests, fails loudly with the fix). To launch it manually:
 
 ```bash
 bun run .claude/skills/message/scripts/serve.ts /path/to/name.fragment.md
 ```
 
-Run with `run_in_background: true` in Claude Code. It idle-shuts-down after 30 minutes with no connected tab (an open preview tab keeps it alive).
+Run with `run_in_background: true` in Claude Code. It idle-shuts-down after 2 hours with no connected tab (an open preview tab keeps it alive).
 
 User workflow:
 

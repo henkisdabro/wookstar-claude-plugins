@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
-import { watch, statSync, readFileSync, existsSync, readdirSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
+import { watch, statSync, readFileSync, writeFileSync, renameSync, mkdirSync, existsSync, readdirSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { tmpdir } from "node:os";
 import type { ServerWebSocket, Subprocess } from "bun";
 import { build } from "./build";
 import { isAllowedOpenUrl, isAllowedWebFallback } from "./open-url";
@@ -63,8 +64,8 @@ function openEnv(): ProbeEnv {
 }
 
 // Ask the OS whether an app handles this link (scripts/open-command.ts), once
-// per scheme: an answer holds for the server's life, which ends after 30 idle
-// minutes. No probe, a spawn error or a slow answer all read as "unknown".
+// per scheme: an answer holds for the server's life, which ends after two idle
+// hours. No probe, a spawn error or a slow answer all read as "unknown".
 const PROBE_TIMEOUT_MS = 2500;
 const handlerCache = new Map<string, Promise<HandlerState>>();
 function handlerState(url: string): Promise<HandlerState> {
@@ -162,8 +163,8 @@ async function main(): Promise<void> {
   const note = (): string | null =>
     [remote && remoteNote(remote, port), tailnet && tailnetNote(tailnet, port)].filter(Boolean).join("\n") || null;
 
-  const server = Bun.serve<WsData, Record<string, never>>({
-    port: 0,
+  const listen = (wantedPort: number) => Bun.serve<WsData, Record<string, never>>({
+    port: wantedPort,
     hostname: "127.0.0.1",
     async fetch(req, srv) {
       lastRequest = Date.now();
@@ -188,7 +189,9 @@ async function main(): Promise<void> {
       }
 
       if (url.pathname === "/check-modified") {
-        return Response.json({ mtime: lastBuildAt / 1000, error: buildError, remote: note() });
+        // `fragment` lets the hook tell this server from one that took over an
+        // expired preview's port for a different draft.
+        return Response.json({ mtime: lastBuildAt / 1000, error: buildError, remote: note(), fragment });
       }
 
       // Open a destination URL via the HOST's default handler (browser, mail
@@ -248,7 +251,19 @@ async function main(): Promise<void> {
     },
   });
 
+  // Come back on the port this fragment had last time, so a preview tab left
+  // open across an idle shutdown reconnects by itself when the next edit
+  // restarts the server. A port taken since then falls back to a free one.
+  const lastPort = rememberedPort(fragment);
+  let server: ReturnType<typeof listen>;
+  try {
+    server = listen(lastPort);
+  } catch (err) {
+    if (!lastPort) throw err;
+    server = listen(0);
+  }
   port = server.port as number;
+  rememberPort(fragment, port);
   const url = `http://127.0.0.1:${port}/`;
   // Answer the app checks before the first click, one at a time so Windows
   // does not start several PowerShells at once. Remote mode never asks.
@@ -264,7 +279,12 @@ async function main(): Promise<void> {
   const first = note();
   console.log(first ? `${url}\n${first}` : url);
 
-  if (!noOpen && !remoteOn) openBrowser(url);
+  // Back on its old port, a tab that is still open reconnects within a second
+  // or two (it retries every second); open a new one only when none does.
+  if (!noOpen && !remoteOn) {
+    if (lastPort && port === lastPort) setTimeout(() => { if (sockets.size === 0) openBrowser(url); }, 2500);
+    else openBrowser(url);
+  }
 
   // After the local URL is out, so the local preview never waits on it.
   if (wantTailnet) {
@@ -332,14 +352,21 @@ async function main(): Promise<void> {
 
   const fragmentDir = dirname(fragment);
   const fragmentName = basename(fragment);
-  const watcher = watch(fragmentDir, (_eventType, filename) => {
-    if (filename && filename.toString() !== fragmentName) return;
-    checkFragment();
-  });
-  // A directory that is removed/unmounted (or EMFILE) emits 'error'; without a
-  // handler that throws and kills the long-lived server. Swallow it - the mtime
-  // poll below remains as the sole reload trigger.
-  watcher.on("error", () => {});
+  // A filesystem without watch support throws here; the mtime poll below then
+  // carries every reload on its own.
+  let watcher: ReturnType<typeof watch> | null = null;
+  try {
+    watcher = watch(fragmentDir, (_eventType, filename) => {
+      if (filename && filename.toString() !== fragmentName) return;
+      checkFragment();
+    });
+    // A directory that is removed/unmounted (or EMFILE) emits 'error'; without a
+    // handler that throws and kills the long-lived server. Swallow it - the mtime
+    // poll below remains as the sole reload trigger.
+    watcher.on("error", () => {});
+  } catch {
+    watcher = null;
+  }
 
   // Safety-net poll for atomic-rename saves fs.watch drops on macOS.
   const pollTimer = setInterval(checkFragment, 300);
@@ -358,7 +385,7 @@ async function main(): Promise<void> {
   function shutdown(): void {
     clearInterval(idleCheck);
     clearInterval(pollTimer);
-    watcher.close();
+    watcher?.close();
     for (const ws of sockets) ws.close();
     const ts = tailnetProc;
     tailnetProc = null;
@@ -369,6 +396,34 @@ async function main(): Promise<void> {
 
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
+}
+
+// The port a fragment's server last listened on: one small file per fragment,
+// named by a hash of its path, in a directory private to this user (the OS
+// temp dir is shared between users on Linux). One file each means concurrent
+// servers never overwrite each other's entry.
+const PORTS_DIR = join(tmpdir(), `message-preview-ports-${process.getuid?.() ?? "user"}`);
+const portFile = (fragment: string) =>
+  join(PORTS_DIR, new Bun.CryptoHasher("sha256").update(fragment).digest("hex").slice(0, 24));
+
+function rememberedPort(fragment: string): number {
+  try {
+    const port = Number(readFileSync(portFile(fragment), "utf8"));
+    return Number.isInteger(port) && port > 0 && port < 65536 ? port : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function rememberPort(fragment: string, port: number): void {
+  try {
+    mkdirSync(PORTS_DIR, { recursive: true, mode: 0o700 });
+    const tmp = `${portFile(fragment)}.${process.pid}.tmp`;
+    writeFileSync(tmp, String(port));
+    renameSync(tmp, portFile(fragment));
+  } catch {
+    // Non-fatal - the next start just takes a new port
+  }
 }
 
 function errorPage(msg: string): string {
