@@ -45,7 +45,7 @@ Rewriting guidance for filler and hedging patterns. The index in SKILL.md says w
 
 **Words to watch:** it's important/critical/crucial to note/remember/consider, worth noting, may vary, In summary, In conclusion, Overall
 
-**Problem:** Older models lectured an imagined reader mid-paragraph, then closed every section with a recap nobody asked for. Wikipedia now files both as historical indicators - rare in current output, but still all over text drafted in 2023-24 and anything copied from an older document. Treat their presence as a strong tell and a licence to cut hard.
+**Problem:** Older models lectured an imagined reader mid-paragraph, then closed every section with a recap nobody asked for. Wikipedia now files both as historical indicators - rare in current output, but still all over text drafted in 2023-24 and anything copied from an older document. Wikipedia adds (November 2026, uncited) that older models stay in use because they cost less or nothing, so section summaries still turn up in newer text, just much less often. Treat their presence as a strong tell and a licence to cut hard.
 
 **Before:**
 > The emergence of these informal groups reflects a growing recognition of interconnected urban issues. However, it's important to note that these caucuses operate outside the formal structure and their influence may vary. In summary, they represent a notable development in local governance.

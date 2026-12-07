@@ -2,15 +2,19 @@
 
 Rewriting guidance for content-level patterns. The index in SKILL.md says which apply.
 
-**Evidence note (Wikipedia, 10 November 2026):** #1, #2 and #5 now carry "outdated examples" banners on Wikipedia - none of their examples is from 2026, and editors are asking for current ones before deciding whether to move them to historical. Treat them as weaker evidence than the 2026 patterns. #2 and #35 are also strongest in encyclopedic and biographical writing: Graphite's 2026 web-article corpus found no skew at all for the notability phrasing, so outside bios and profiles expect to see them rarely.
+**Evidence note (Wikipedia, December 2026):** the "outdated examples" banners Wikipedia put on #1 and #2 on 10 November 2026 came off within a week, once editors added examples from October and November 2026 revisions. #2 is now described as most common in text from tools released mid-2025 to mid-2026. #5 still carries the banner, so treat it as weaker evidence than the 2026 patterns. #2 and #35 are also strongest in encyclopedic and biographical writing: Graphite's 2026 web-article corpus found no skew at all for the notability phrasing, so outside bios and profiles expect to see them rarely.
 
 ---
 
 ## 1. Undue Emphasis on Significance, Legacy, and Broader Trends
 
-**Words to watch:** stands/serves as, is a testament/reminder, a vital/significant/crucial/pivotal/key role/moment, underscores/highlights its importance/significance, reflects broader, symbolizing its ongoing/enduring/lasting, contributing to the, setting the stage for, marking/shaping the, represents/marks a shift, key turning point, evolving landscape, focal point, indelible mark, deeply rooted
+**Words to watch:** stands/serves as, is a testament/reminder, a vital/significant/crucial/pivotal/key role/moment, underscores/highlights its importance/significance, reflects broader, symbolizing its ongoing/enduring/lasting, contributing to the, setting the stage for, marking/shaping the, represents/marks a shift, key turning point, evolving landscape, focal point, indelible mark, deeply rooted, forms part of the wider
 
 **Problem:** LLM writing puffs up importance by adding statements about how arbitrary aspects represent or contribute to a broader topic.
+
+**Sub-pattern - claims that the subject shaped discussions** (Wikipedia, November 2026): has/have shaped conversations/discussions/debate about, generated debate about, prompted broader reflection, contributed to wider discussions. The model places the subject inside broader "debates" or "public discussions" about other topics, often with a rule-of-three list of what the debate covers (#10).
+
+**Pairing (Wikipedia, mid-2026 on):** #1 now often arrives with a hedging disclaimer (#20) or an identification-by-source sentence (#35), editorialising that a fact, or a source's mention of it, signifies importance.
 
 **Before:**
 > The Statistical Institute of Catalonia was officially established in 1989, marking a pivotal moment in the evolution of regional statistics in Spain. This initiative was part of a broader movement across Spain to decentralize administrative functions and enhance regional governance.
@@ -22,7 +26,7 @@ Rewriting guidance for content-level patterns. The index in SKILL.md says which 
 
 ## 2. Undue Emphasis on Notability and Media Coverage
 
-**Words to watch:** independent coverage, local/regional/national media outlets, trade publications, cited/featured/profiled in, has also been mentioned in, documented in, written by a leading expert
+**Words to watch:** independent coverage, local/regional/national media outlets, music/business/tech outlets, trade publications, cited/featured/profiled in, has also been mentioned in, documented in
 
 **Problem:** LLMs hit readers over the head with claims of notability, often listing sources without context.
 
@@ -30,7 +34,7 @@ Rewriting guidance for content-level patterns. The index in SKILL.md says which 
 
 **Structural sign:** a section headed "Awards and recognition" (or just "Recognition"). People write legacy and impact sections too, but that exact heading is close to ubiquitous in AI-drafted biographies and company profiles - Wikipedia's datasets show it far more common than in human writing, even against articles already tagged as promotional. A heading is not enough on its own; pair it with the source-characteristic tell above.
 
-**Sub-pattern - online presence (fading):** "maintains an active social media presence", "a strong digital presence". Wikipedia split this into its own subsection in November 2026, and an editor noted they had not seen it in a while; it is flagged for a move to historical. Cut it where you find it, but expect it in 2024-25 text rather than fresh output.
+**Sub-pattern - online presence:** "maintains an active social media presence", "maintains a strong digital presence", "maintains an active digital presence". Wikipedia split this into its own subsection in November 2026 and briefly flagged it for a move to historical. On 18 November editors added two November 2026 examples, lifted the flag and gave it its own words-to-watch box. It is still current, so cut it where you find it.
 
 **Before:**
 > Her views have been cited in The New York Times, BBC, Financial Times, and The Hindu. She maintains an active social media presence with over 500,000 followers.
@@ -104,7 +108,7 @@ Rewriting guidance for content-level patterns. The index in SKILL.md says which 
 
 **Words to watch:** [databases/records/listings/filings/materials] identify/list/describe [subject] as, was identified by [source] as [fact], is listed in, his/her professional profile lists
 
-**Problem:** Where a subject appears in a primary or tertiary source (an official website, a database, a historical record), AI text over-stresses that the source exists and what it says, usually in a stilted, formulaic way. The attention lands on how the source *identifies* the subject when the fact could simply be stated. Wikipedia split this from #2 in November 2026, says it became common from 2026, and as of 10 November lists it among the most common signs of newly generated text.
+**Problem:** Where a subject appears in a primary or tertiary source (an official website, a database, a historical record), AI text over-stresses that the source exists and what it says, usually in a stilted, formulaic way. The attention lands on how the source *identifies* the subject when the fact could simply be stated. Wikipedia split this from #2 in November 2026, files it as a sign of AI text from 2026 on, and lists it among the most common signs of newly generated text. Its 2026 examples also use "records that" and "also lists" constructions: "His parliamentary biography records that...", "His institutional curriculum vitae also lists...".
 
 **It also hits news sources.** The Wikipedia talk page (November 2026) separates this "emphasis on attribution" from #2's "emphasis on notability": the sentence attributes a mundane fact the writer could just state, whatever the source's prestige - "Reuters reported on Farah's work in 2021, describing him as a Somali-Dutch film producer". The test: delete the attribution and see whether a normal sentence remains ("Farah is a Somali-Dutch film producer"). If it does, the attribution was the tell. Editors there judge this the stronger signal of the two.
 

@@ -1,8 +1,8 @@
 # Wikipedia Source Digest
 
-Last fetched: 2026-11-11 (article revision 1384930421, 2026-11-10T21:39Z)
-Last checked: 2026-11-11 (see below; other sources in sources.md)
-Previously fetched: 2026-11-06, 2026-10-04, 2026-09-09, 2026-08-21, 2026-08-02
+Last fetched: 2026-12-07 (article revision 1389877657, 2026-12-06T06:29Z; Style subpage 1385890225; Markup subpage 1389847397)
+Last checked: 2026-12-07 (see below; other sources in sources.md)
+Previously fetched: 2026-11-11, 2026-11-06, 2026-10-04, 2026-09-09, 2026-08-21, 2026-08-02
 Source: https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing
 Maintained by: WikiProject AI Cleanup
 
@@ -25,7 +25,7 @@ This file is a structured digest of the Wikipedia article used to build this ski
    The API needs a User-Agent header or it returns 403. Never strip `<ref>` tags with a
    non-greedy regex before reading a section: `<ref name="x"/>` opens a match that runs to
    the next `</ref>`, silently eating the bullets in between and inventing a mangled list.
-   Style patterns moved to a subpage on 2026-10-31 and markup to WP:AIMARKUP, so fetch `Wikipedia:Signs_of_AI_writing/Style` as well. The `?action=raw` form above needs a User-Agent; `index.php?title=...&action=raw` works.
+   Style patterns moved to a subpage on 2026-10-31 and markup to WP:AIMARKUP (which redirects to `Wikipedia:Signs_of_AI_writing/Markup`), so diff `Wikipedia:Signs_of_AI_writing/Style` and `/Markup` as well, from the subpage revision ids in the header. Read `Wikipedia_talk:Signs_of_AI_writing` for the Watching list in sources.md. The `?action=raw` form above needs a User-Agent; `index.php?title=...&action=raw` works.
 2. Compare the fetched content against this digest below
 3. Look for: new patterns, removed patterns, renamed patterns, updated keywords, new examples, new model-era information
 4. Update the relevant reference files and this digest
@@ -39,7 +39,7 @@ This file is a structured digest of the Wikipedia article used to build this ski
 | # (Wiki) | # (Skill) | Pattern Name | Key Signals |
 |-----------|-----------|--------------|-------------|
 | 5 | 1 | Undue emphasis on significance/legacy/broader trends | stands as, testament, pivotal, broader, indelible mark, evolving landscape |
-| 6 | 2 | Undue emphasis on notability/attribution/media coverage | independent coverage, music/business/tech outlets, profiled in, was identified by, social media presence, leading expert |
+| 6 | 2 | Undue emphasis on notability/attribution/media coverage | independent coverage, music/business/tech outlets, trade publications, cited/featured/profiled in; online presence subsection: maintains an active / a strong digital presence, social media presence |
 | 7 | 3 | Superficial analyses (-ing endings) | highlighting, ensuring, reflecting, symbolizing, contributing to, showcasing, valuable insights, align/resonate with |
 | 8 | 4 | Promotional/advertisement-like language | boasts, vibrant, nestled, featuring, diverse array, showcasing, exemplifies, commitment to |
 | 10 | 5 | Vague attributions and overgeneralisation | Experts argue, Industry reports, Some critics argue, Observers have cited |
@@ -134,9 +134,13 @@ Additionally, boasts, bolstered, crucial, delve, emphasizing, enduring, garner, 
 
 align with, bolstered, crucial, emphasizing, enhance, enduring, fostering, highlighting, pivotal, showcasing, underscore, vibrant
 
-### Mid-2025 onward (GPT-5 era)
+### Mid-2025 to mid-2026 (GPT-5 era)
 
 emphasizing, enhance, highlighting, showcasing, plus increased notability-related terms (independent coverage, media outlets)
+
+### Mid-2026 and on (GPT-6) - not carried
+
+Wikipedia lists challenge, clearer, dependable, echoed, foster, leverage, matters, multifaceted, practical, prioritize, quietly, steady, universally, citing a single September 2026 review. The citation was tagged "Unreliable source?" on 2026-12-06 (rev 1389877657). The skill uses Graphite's corpus data for 2026 instead (sources.md).
 
 ### Full words-to-watch box (superset of the era lists)
 
@@ -155,6 +159,24 @@ Additionally (especially sentence-initial), align with, boasts (meaning "has"), 
 - **Em dash suppression**: OpenAI GPT-5.1 (Nov 2025) actively suppresses em dashes, so their absence proves nothing
 
 ---
+
+## Changes from 2026-11-11 to 2026-12-07
+
+Diffed article revision 1384930421 against 1389877657 (71 edits, 179,852 to 185,310 bytes), Style 1382924605 against 1385890225 (2 edits), and Markup 1383317735 against 1389847397 (12 edits, including a reverted vandal edit and a self-revert). Read the talk page. Most edits are churn: examples moved into `{{quote frame}}`, banners turned into the `{{/Outdated examples}}` template, MOS punctuation, new shortcuts. An "Instructional language" addition (2026-11-15) was removed the same day as a duplicate of WP:DIDACTIC.
+
+1. **New subsection "Claims that a topic has influenced discussions about related topics"** (WP:ITSHAPESDISCUSSIONS, 2026-11-14/15) under significance/legacy. Words: *has/have shaped conversations/discussions/debate about*. Added to skill #1 as a sub-pattern, not a new number.
+2. **#1 gained *forms part of the wider*** and a note that, from mid-2026, it pairs with hedging disclaimers (#20) and identification by sources (#35) (2026-11-22).
+3. **Outdated banners lifted from #1 and #2** (2026-11-13 to 15) after 2026 examples were added. #2 is now "most common in text from AI tools released from mid-2025 to mid-2026". *written by a leading expert* dropped from #2's box (2026-11-11). #5 and #8 keep their banners.
+4. **Online presence un-flagged** (2026-11-18): November 2026 examples, the move-to-historical flag removed, and its own box (*maintains an active / a strong digital presence*, *social media presence*). The 2026-11-11 "fading" note on #2 is reversed.
+5. **AIIDENTIFY (#35) dated "from 2026 on"**, with new examples using *records that* and *also lists*.
+6. **utm_source=chatgpt.com banner lifted** (2026-11-12) after a November 2026 example (#30).
+7. **GPT-6 vocabulary list tagged "Unreliable source?"** (2026-12-06). Not carried by the skill (see the era breakdown).
+8. **Section summaries (#31):** older models remain in use because they are cheap, so the sign persists after 2024 at a lower rate (2026-11-15, uncited).
+9. **Markup subpage:** `###` added beside `##` for Markdown headings (2026-11-23). `:::writing` gained `variant="standard"` (mid-November) and `variant="chat_message"` examples (2026-11-22). Both applied to #30.
+
+Considered and not adopted: a new "Not just X, but also Y" example of review summaries ("praised X but questioned Y"), an example only. The edit-summary human contrast was rewritten and AutoWikiBrowser summaries are now excepted from the parameter-name sign (#34 keywords unchanged). The Style subpage gained a May 2026 boldface example only (#14). "Leads treating titles as proper nouns" lost its banner (Wikipedia-only). The talk page raised Claude "agentification", clipped process descriptions, teaser framing (more examples) and comma-before-adverb; all four are anecdotal and go to Watching in sources.md. Domain-only reference URLs and coloured or rounded tables are Wikipedia-specific.
+
+Outside Wikipedia: Graphite has published no per-model update since 2026-10-21. Anthropic's Fable 5.2 guide (model released 2026-11-09) was added to sources.md for #39. Skill pattern count stays at 39.
 
 ## Changes from 2026-11-06 to 2026-11-11
 
