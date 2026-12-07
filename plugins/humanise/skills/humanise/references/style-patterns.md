@@ -156,14 +156,14 @@ Rewriting guidance for style-level patterns. The index in SKILL.md says which ap
 
 | Tool | Artifacts |
 |------|-----------|
-| ChatGPT | `:contentReference[oaicite:0]{index=0}`, `oai_citation`, `turn0search0` / `turn0image0` / `turn0news0` / `turn0file0` (often wrapped in invisible private-use Unicode), trailing `Example+1` or `Wikipedia+1` source stubs, JSON tails like `({"attribution":{"attributableIndex":"1009-1"}})`, and `?utm_source=chatgpt.com` on every link |
+| ChatGPT | `:contentReference[oaicite:0]{index=0}`, `oai_citation`, `turn0search0` / `turn0image0` / `turn0news0` / `turn0file0` (often wrapped in invisible private-use Unicode), trailing `Example+1` or `Wikipedia+1` source stubs, JSON tails like `({"attribution":{"attributableIndex":"1009-1"}})`, and `?utm_source=chatgpt.com` on every link (still current: Wikipedia lifted its outdated flag after a November 2026 example) |
 | Gemini | `[cite: 1]`, `[cite: 3, 12, 13]`, `[span_1](start_span)`, text wrapped in `<mark>...</mark>` (shows as highlighting; a leftover of the "Double-check response" feature, added to Wikipedia October 2026) |
 | Grok | `grok_card`, `grok_render_citation_card_json` |
 | DeepSeek | lenticular brackets around citation numbers, dagger symbols |
 | Perplexity | `attached_file`, `ppl-ai-file-upload` |
-| Unclassified | `:::writing` fences |
+| Unclassified | `:::writing{variant="document" id="12345"}` fences, usually closed by `:::`. Since mid-November 2026 also `variant="standard"`, and `variant="chat_message"` with a `title=`, sometimes without the leading colons |
 
-**Also from the same family:** Markdown syntax surviving into a destination that does not render it (`## Heading`, `**bold**` in plain-text email, ``` ```wikitext ``` fences), and superscript reference numbers left dangling mid-sentence.
+**Also from the same family:** Markdown syntax surviving into a destination that does not render it (`## Heading` or `### Heading`, `**bold**` in plain-text email, ``` ```wikitext ``` fences), and superscript reference numbers left dangling mid-sentence.
 
 **Before:**
 > The agency has worked with over 1,000 client accounts across healthcare and real estate[cite: 19, 20, 21]. Growth accelerated after 2024 :contentReference[oaicite:16]{index=16}.

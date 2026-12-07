@@ -12,9 +12,9 @@ Different LLM generations favour different words. Recognising the era helps iden
 
 **Mid-2024 to mid-2025 (GPT-4o era):** align with, enhance, emphasizing, fostering, highlighting, showcasing, crucial, key (adjective), landscape (abstract noun)
 
-**Mid-2025 onward (GPT-5 era):** emphasizing, enhance, highlighting, showcasing, plus notability-related terms (independent coverage, media outlets)
+**Mid-2025 to mid-2026 (GPT-5 era):** emphasizing, enhance, highlighting, showcasing, plus notability-related terms (independent coverage, media outlets)
 
-**2026 (current models).** Wikipedia has no 2026 vocabulary examples yet (it flagged the gap on 10 November 2026). The best current evidence is Graphite's corpus study (September-October 2026), which compared 10,000 pre-ChatGPT web articles with articles on the same topics from each model. The classic list is fading - the strength of eleven well-known tells fell 21-50% across model families - and new words have replaced it. Every figure is a multiple of the human rate:
+**2026 (current models).** Wikipedia has no 2026 vocabulary examples yet (it flagged the gap on 10 November 2026). Its own "mid-2026 and on (GPT-6)" word list rests on a single product review, and an editor tagged that citation as possibly unreliable on 6 December 2026, so this skill does not carry that list. The best current evidence is Graphite's corpus study (September-October 2026), which compared 10,000 pre-ChatGPT web articles with articles on the same topics from each model. The classic list is fading - the strength of eleven well-known tells fell 21-50% across model families - and new words have replaced it. Every figure is a multiple of the human rate:
 
 - **Evaluative adjectives that rate rather than describe.** GPT-6 Astra: dependable (59x), practical (26x), meaningful (13x). Claude Opus 5/5.5: deliberate (26x), steady (6-11x), thoughtful (9x). Gemini: profound (25x), immense (22x), incredibly (18x). Fix by saying what the thing does: "dependable" becomes "has not gone down this year", if the source says so.
 - **Formulaic transitions.** Astra: another dimension, together these. Claude: what comes next, looking ahead the, adds another layer, in practice. Gemini: furthermore (in 45% of Gemini 4 Argon articles), additionally, ultimately this, conversely.

@@ -2,7 +2,7 @@
 name: humanise
 description: Humanise text by removing AI writing patterns so it reads as human-written. Use when the user asks to humanise, de-AI or de-slop a draft, says it reads like a robot or like ChatGPT wrote it, or wants a press-release voice given a pulse. Applies 39 patterns from Wikipedia's "Signs of AI writing" and 2025-26 corpus studies of model tells. Do NOT use for grammar-only proofreading or spell checking - edit normally; or for translating text - translate directly.
 metadata:
-  sources-checked: "2026-11-11"
+  sources-checked: "2026-12-07"
 ---
 
 # Humaniser: remove AI writing patterns
@@ -60,7 +60,7 @@ Tells are model- and version-specific: most of one model's tells are absent from
 
 | # | Pattern | Key signals |
 |---|---------|-------------|
-| 1 | Inflated significance and legacy | stands as, testament, pivotal, broader trends, indelible mark |
+| 1 | Inflated significance and legacy | stands as, testament, pivotal, broader trends, indelible mark, has shaped discussions about |
 | 2 | Inflated notability and media coverage | featured in [outlets], independent coverage, active social media presence |
 | 3 | Superficial -ing analyses | highlighting..., ensuring..., reflecting..., showcasing... |
 | 4 | Promotional language (*historical*, 2023-25) | boasts, vibrant, nestled, breathtaking, stunning |
