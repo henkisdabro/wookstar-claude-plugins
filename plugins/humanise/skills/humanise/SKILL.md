@@ -54,6 +54,8 @@ Tells are model- and version-specific: most of one model's tells are absent from
 
 **An author's own sample outranks every pattern here**, including #13. A tell is only a tell in writing that is not theirs.
 
+**Formatting the user wrote or asked for stays.** When the text is the user's own, or they asked for its layout, patterns 14, 15 and 25 change wording only: its bold, labelled bullets, headings and tables stay as they are.
+
 ## Pattern index
 
 ### Content - [content-patterns.md](references/content-patterns.md)
