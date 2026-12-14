@@ -429,10 +429,12 @@
     if (!btn) return;
     btn.classList.remove('copied', 'failed');
     btn.classList.add(ok ? 'copied' : 'failed');
-    var original = btn.dataset.label || btn.innerHTML;
-    btn.dataset.label = original;
+    // A second copy inside the flash restarts the one timer; two timers let the
+    // second restore a label the first had already deleted ("undefined").
+    clearTimeout(btn.copyTimer);
+    if (btn.dataset.label === undefined) btn.dataset.label = btn.innerHTML;
     btn.innerHTML = (ok ? '✓ ' : '✗ ') + label;
-    setTimeout(function () {
+    btn.copyTimer = setTimeout(function () {
       btn.classList.remove('copied', 'failed');
       btn.innerHTML = btn.dataset.label;
       delete btn.dataset.label;
@@ -696,13 +698,17 @@
 
   function renderCopyLabel(d) {
     var b = $('copy-btn');
+    var html;
     if (parts.length > 1) {
-      b.innerHTML = 'Copy post ' + (cursor + 1) + ' of ' + parts.length + ' <kbd>C</kbd>';
+      html = 'Copy post ' + (cursor + 1) + ' of ' + parts.length + ' <kbd>C</kbd>';
       b.title = 'Copy the next post of the thread, then move on to the one after (C)';
     } else {
-      b.innerHTML = 'Copy for ' + d.label + ' <kbd>C</kbd>';
+      html = 'Copy for ' + d.label + ' <kbd>C</kbd>';
       b.title = 'Copy the message as ' + describe(d) + ' for ' + d.label + ' (C)';
     }
+    // While "Copied" shows, write the label it will restore, not over the flash.
+    if (b.dataset.label !== undefined) b.dataset.label = html;
+    else b.innerHTML = html;
   }
 
   function renderCounter(d, rule, text) {
