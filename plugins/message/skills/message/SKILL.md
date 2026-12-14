@@ -24,7 +24,7 @@ Fragments are Markdown; the build converts them to each destination's format. Th
    ```bash
    cat "${CLAUDE_PROJECT_DIR}/.claude/.message-preview-url" 2>/dev/null; cat "${CLAUDE_PROJECT_DIR}/.claude/.message-preview-note" 2>/dev/null; true
    ```
-   Done when you hold a URL. No URL means the hook started no server: the hook is not installed in this session, bun is missing, or the build failed - run the **Fallback**.
+   Done when you hold a URL. No URL with a `Build error:` note means the fragment is wrong: fix what the note names with Edit and re-run this step. No URL and no note means the hook started no server (it is not installed in this session, or bun is missing) - run the **Fallback**.
 4. **Reply** with the preview URL and a one-line summary:
    `Draft ready: email to Sam re invoice follow-up → http://127.0.0.1:XXXX`
    Analysis the user asked for goes after that line; the draft body itself stays in the preview. No output after the URL means a local session: add nothing. A `remote-preview:` note means the server is on a machine the user may not be sitting at, and a `tailnet:` line carries a tailnet link - see **Remote sessions**. When the note has a `tailnet: https://...` link, give that link instead of the local one.

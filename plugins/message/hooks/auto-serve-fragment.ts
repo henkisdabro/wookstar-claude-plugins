@@ -129,8 +129,10 @@ async function settledNote(url: string, absPath: string): Promise<string | null 
   return note;
 }
 
-async function spawnServer(absPath: string): Promise<string | null> {
+// Resolves to the server's URL, or to the reason it gave none.
+async function spawnServer(absPath: string): Promise<{ url: string } | { error: string }> {
   const logFile = join(tmpdir(), `msg-serve-${process.pid}-${Date.now()}.log`);
+  const errFile = `${logFile}.err`;
 
   // Inherit env (so MESSAGE_NO_OPEN=1 set externally still suppresses the
   // browser, e.g. in tests) but never force it - serve.ts owns the single
@@ -141,7 +143,7 @@ async function spawnServer(absPath: string): Promise<string | null> {
     env: { ...process.env },
     stdin: "ignore",
     stdout: Bun.file(logFile),
-    stderr: "ignore",
+    stderr: Bun.file(errFile),
   });
   // Detach so this hook can exit while the server keeps running.
   if (typeof proc.unref === "function") proc.unref();
@@ -155,14 +157,23 @@ async function spawnServer(absPath: string): Promise<string | null> {
     await Bun.sleep(100);
     try {
       const lines = readFileSync(logFile, "utf8").split("\n").filter(Boolean);
-      if (lines.length >= 2) return lines[1].trim();
+      if (lines.length >= 2) return { url: lines[1].trim() };
     } catch {
       // log not flushed yet
     }
-    if (exited) return null;
+    if (exited) break;
   }
-  proc.kill();
-  return null;
+  if (!exited) proc.kill();
+  let error = exited ? "serve.ts exited without a URL" : "serve.ts gave no URL within 10 s";
+  try {
+    const line = readFileSync(errFile, "utf8").split("\n").find((l) => l.startsWith("Build error: "));
+    if (line) error = line.trim();
+  } catch {
+    // no stderr written
+  }
+  rmSync(logFile, { force: true });
+  rmSync(errFile, { force: true });
+  return { error };
 }
 
 function parseFilePath(input: string): string | null {
@@ -201,11 +212,15 @@ async function main(): Promise<void> {
     clearLatest(`serve.ts not found at ${SERVE_TS}`);
     return;
   }
-  const url = await spawnServer(absPath);
-  if (!url) {
-    clearLatest("serve.ts did not report a URL - a build error (shown when the server runs by hand) or a start over 10 s");
+  const served = await spawnServer(absPath);
+  if ("error" in served) {
+    clearLatest(served.error);
+    // The note is what the agent reads (SKILL.md, step 3): a build error there
+    // tells it to fix the fragment rather than fall back blind.
+    writeNote(served.error);
     return;
   }
+  const url = served.url;
 
   writeState(absPath, url);
   const note = await settledNote(url, absPath);

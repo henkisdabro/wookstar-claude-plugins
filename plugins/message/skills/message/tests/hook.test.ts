@@ -120,7 +120,7 @@ describe("auto-serve-fragment hook", () => {
   );
 
   test.skipIf(!existsSync(HOOK) || process.platform === "win32")(
-    "a draft that fails to build clears the URL file at once",
+    "a draft that fails to build clears the URL file at once and notes the error",
     async () => {
       const projectDir = await mkdtemp(join(tmpdir(), "hook-e2e-fail-"));
       const fragment = join(projectDir, "bad.fragment.md");
@@ -134,6 +134,10 @@ describe("auto-serve-fragment hook", () => {
         expect(existsSync(latestFile)).toBe(false);
         // A build error ends the wait, rather than the 10 s start deadline.
         expect(Date.now() - started).toBeLessThan(8000);
+        // The note carries the error, so the agent can fix the fragment.
+        const note = readFileSync(join(projectDir, ".claude", ".message-preview-note"), "utf8");
+        expect(note).toStartWith("Build error: ");
+        expect(note).toContain("to");
       } finally {
         await rm(projectDir, { recursive: true, force: true });
       }

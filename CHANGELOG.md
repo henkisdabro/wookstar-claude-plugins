@@ -6,6 +6,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ### Fixed
 
+- `message` 4.4.4: when a draft fails to build, the hook writes the `Build error:` line to `.claude/.message-preview-note`, so Claude fixes the fragment instead of falling back without knowing why, and it deletes its temporary log files.
 - `message` 4.4.3: the Copy button no longer reads "undefined" after two copies within a second and a half (C twice, or Copy then Open). Switching destination while "Copied" shows now restores the new destination's label, and in a thread the button moves on to the next post instead of going back to the one just copied.
 - `humanise` 4.7.2: text the user wrote, or whose layout they asked for, keeps its bold, labelled bullets, headings and tables. Patterns 14, 15 and 25 change only its wording there.
 - `message` 4.4.1: Teams gets its own rich text. Quotes keep their bar, a code block pastes as one block instead of a chip per line, and lists and tables no longer sit behind a double blank line - Teams adds that gap itself.
