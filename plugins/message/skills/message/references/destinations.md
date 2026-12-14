@@ -24,7 +24,7 @@ takes the safe choice: plain text, and an "about" label on the counter.
   Teams and Slack also take rich paste, but their markup path is documented, so the
   registry uses that.
 - **Images** travel only as a `data:` URI inside the pasted HTML (`scripts/images.ts`), and
-  only to the destinations marked `images: true`: Gmail and the mail app. Pasted into a real
+  only to the destinations marked `images: true`: Gmail, the mail app, Teams and iMessage. Pasted into a real
   compose window on 2026-12-14 (Chrome, macOS, nothing sent):
 
   | On the clipboard | Gmail (web) | Outlook (web) |
@@ -34,10 +34,13 @@ takes the safe choice: plain text, and an "about" label on the counter.
   | `image/png` alone | kept | kept |
   | HTML with a hosted `https://` image | kept as a remote link | kept as a remote link |
 
-  Apple Mail and Outlook for Mac show the `data:` URI image inline too. X takes either the
-  text or the image from one paste, never both. Everywhere else the image is left out of the
-  copy and the preview says to attach it by hand (`scripts/client/images.js`). Not tested:
-  a work Outlook tenant, images above 600 KB, and what a recipient receives.
+  Desktop apps on macOS, `data:` URI variant, same day: Apple Mail and Outlook for Mac show
+  the image inline; Teams keeps it inline, also after sending; Messages shows it in the
+  message box (not sent). Slack, WhatsApp and Telegram keep the text and drop the image. X
+  (web) takes either the text or the image from one paste, never both. For every destination
+  without `images: true` the image is left out of the copy and the preview says to attach it
+  by hand (`scripts/client/images.js`). Not tested: a work Outlook tenant, images above
+  600 KB, and what an email recipient receives.
 
 ## Email
 

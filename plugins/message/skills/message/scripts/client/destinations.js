@@ -62,7 +62,7 @@ export const DESTINATIONS = [
   { id: "discord", label: "Discord", group: "Messaging", icon: "chat", payload: "text", dialect: "discord",
     counter: { kind: "graphemes", max: 2000, note: "4,000 with Nitro" },
     openUrl: () => "discord://", webUrl: () => "https://discord.com/app" },
-  { id: "teams", label: "Teams", group: "Messaging", icon: "chat", payload: "rich", richBody: "teams-body",
+  { id: "teams", label: "Teams", group: "Messaging", icon: "chat", payload: "rich", images: true, richBody: "teams-body",
     openUrl: () => "msteams:", webUrl: () => "https://teams.microsoft.com/" },
   { id: "signal", label: "Signal", group: "Messaging", icon: "chat", payload: "text", dialect: "plain" },
   // Messages keeps pasted bold, italic, underline and strikethrough (macOS 15+,
@@ -70,7 +70,7 @@ export const DESTINATIONS = [
   // tables as stacked rows - shell.html flatten()). Open brings Messages forward
   // to paste into; with no app for sms: (most Windows and Linux machines) it says so.
   { id: "imessage", aliases: ["sms"], label: "iMessage", group: "Messaging", icon: "chat", payload: "rich",
-    flatRich: true, openUrl: () => "sms:" },
+    images: true, flatRich: true, openUrl: () => "sms:" },
   // Messenger has no link that prefills, so Open is the web version.
   { id: "messenger", label: "Messenger", group: "Messaging", icon: "chat", payload: "text", dialect: "plain",
     counter: { kind: "graphemes", max: 2000, about: true }, openUrl: () => "https://www.messenger.com/" },

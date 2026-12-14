@@ -97,9 +97,8 @@ describe("destinations that cannot carry an image", () => {
       .toBe("2 images are not included for Slack - attach them by hand: a.png, b.jpg");
   });
 
-  test("Gmail and the mail app carry the image, so there is no reminder", () => {
-    expect(imageReminder(destinationById("gmail"), ["shot.png"])).toBe("");
-    expect(imageReminder(destinationById("mail"), ["shot.png"])).toBe("");
+  test("Gmail, the mail app, Teams and iMessage carry the image, so there is no reminder", () => {
+    for (const id of ["gmail", "mail", "teams", "imessage"]) expect(imageReminder(destinationById(id), ["shot.png"])).toBe("");
     expect(imageReminder(destinationById("whatsapp"), [])).toBe("");
   });
 

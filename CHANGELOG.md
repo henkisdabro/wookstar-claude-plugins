@@ -6,7 +6,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ### Added
 
-- `message` 4.5.0: a draft can carry images. `![alt](shot.png)` shows in the preview where it sits in the text, and Copy for Gmail or the mail app pastes it inline (Gmail and Outlook on the web store it as an inline attachment; Apple Mail and Outlook for Mac show it too). Every other destination leaves the image out and the preview names the files to attach by hand. A missing file or a format other than PNG, JPEG or GIF is a build error instead of a broken image, and a screenshot wider than 1200 px is scaled down. Before this, an image built without error into a link no mail client could load.
+- `message` 4.5.0: a draft can carry images. `![alt](shot.png)` shows in the preview where it sits in the text, and Copy for Gmail, the mail app, Teams or iMessage pastes it inline (Gmail and Outlook on the web store it as an inline attachment; Apple Mail, Outlook for Mac, Teams and Messages show it too). Every other destination leaves the image out and the preview names the files to attach by hand. A missing file or a format other than PNG, JPEG or GIF is a build error instead of a broken image, and a screenshot wider than 1200 px is scaled down. Before this, an image built without error into a link no mail client could load.
 
 ### Fixed
 

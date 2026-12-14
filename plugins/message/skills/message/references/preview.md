@@ -54,7 +54,7 @@ The **WhatsApp** destination renders a table as a fenced ``` code block with col
 - **Path:** relative to the fragment, absolute, or `~/`. PNG, JPEG and GIF only. A missing file, another format or an unreadable file is a build error that names it.
 - **Size:** shown at most 600 px wide (the `width` attribute, which Gmail and Outlook keep on paste). An image wider than 1200 px is scaled down to 1200 px, enough for a retina screen, because the page holds each image once per body variant. A GIF is never scaled, as it may be animated.
 - **Scaling uses `Bun.Image`**, built into recent Bun. On a Bun without it the original is embedded and the build prints `Warning: <file> is embedded at full size`.
-- **Destinations:** Gmail and the mail app paste the image inline. For every other destination it is left out of the copy, and a line above the body names the files to attach by hand.
+- **Destinations:** Gmail, the mail app, Teams and iMessage paste the image inline. For every other destination it is left out of the copy, and a line above the body names the files to attach by hand.
 - **Hosted images** (`https://`) are left as remote links and count in the attach-by-hand line.
 - **Hot reload** watches the fragment only: after replacing an image file, save the fragment again.
 
