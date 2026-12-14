@@ -23,6 +23,21 @@ takes the safe choice: plain text, and an "about" label on the counter.
 - **Rich HTML paste**: Gmail, desktop mail clients (Outlook, Apple Mail, Thunderbird).
   Teams and Slack also take rich paste, but their markup path is documented, so the
   registry uses that.
+- **Images** travel only as a `data:` URI inside the pasted HTML (`scripts/images.ts`), and
+  only to the destinations marked `images: true`: Gmail and the mail app. Pasted into a real
+  compose window on 2026-12-14 (Chrome, macOS, nothing sent):
+
+  | On the clipboard | Gmail (web) | Outlook (web) |
+  |---|---|---|
+  | HTML with a `data:` URI image (634 B and 600 KB) | kept, as an inline attachment (`cid:`) in the saved draft | kept, as an inline attachment |
+  | HTML with a localhost image URL, with or without an `image/png` item beside it | broken image | broken image |
+  | `image/png` alone | kept | kept |
+  | HTML with a hosted `https://` image | kept as a remote link | kept as a remote link |
+
+  Apple Mail and Outlook for Mac show the `data:` URI image inline too. X takes either the
+  text or the image from one paste, never both. Everywhere else the image is left out of the
+  copy and the preview says to attach it by hand (`scripts/client/images.js`). Not tested:
+  a work Outlook tenant, images above 600 KB, and what a recipient receives.
 
 ## Email
 

@@ -139,7 +139,8 @@ function makeRenderer(spec) {
       const span = (m) => { const k = markersFor(m); return wrap(k, inner(!!k)); };
       switch (n.name) {
         case "br": return "\n";
-        case "img": return attr(n.tag, "alt");
+        // An image cannot ride in text: the preview says to attach it (images.js).
+        case "img": return "";
         case "strong": case "b": return span(spec.bold);
         case "em": case "i": return span(spec.italic);
         case "del": case "s": case "strike": return span(spec.strike);

@@ -5,6 +5,7 @@ import { parseFragment, validateFragment, escapeHtml } from "./parse";
 import { transformGmail } from "./transform-gmail";
 import { transformOutlook } from "./transform-outlook";
 import { transformTeams } from "./transform-teams";
+import { embedImages } from "./images";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const SHELL_PATH = join(SCRIPT_DIR, "..", "templates", "shell.html");
@@ -19,6 +20,7 @@ const CLIENT_JS_FILES = [
   join(SCRIPT_DIR, "client", "counter.js"),
   join(SCRIPT_DIR, "client", "thread.js"),
   join(SCRIPT_DIR, "client", "selection.js"),
+  join(SCRIPT_DIR, "client", "images.js"),
   join(SCRIPT_DIR, "client", "destinations.js"),
 ];
 
@@ -51,6 +53,7 @@ function assemble(
   rawBody: string,
   clientJs: string,
   overrides: BuildOverrides,
+  imageNames: string[],
 ): string {
   // Function replacements, not string replacements: a plain replacement string
   // makes replaceAll interpret `$'`, `` $` ``, `$&`, `$1` as substitution
@@ -70,6 +73,7 @@ function assemble(
   out = inject(out, "<!-- INJECT:SUBJECT -->", escapeHtml(meta.subject || ""));
   out = inject(out, "<!-- INJECT:CHANNEL -->", escapeHtml(meta.channel || ""));
   out = inject(out, "<!-- INJECT:TIER -->", escapeHtml(meta.tier || ""));
+  out = inject(out, "<!-- INJECT:IMAGES -->", escapeHtml(JSON.stringify(imageNames)));
   out = inject(out, "<!-- INJECT:GMAIL_BODY -->", gmailBody);
   out = inject(out, "<!-- INJECT:OUTLOOK_BODY -->", outlookBody);
   out = inject(out, "<!-- INJECT:TEAMS_BODY -->", teamsBody);
@@ -105,11 +109,14 @@ export async function build(fragmentPath: string, overrides: BuildOverrides = {}
     ? fragmentPath.replace(/\.fragment\.md$/, ".html")
     : fragmentPath.replace(/\.fragment\.html$/, ".html");
 
-  const { meta, bodyHtml } = await parseFragment(fragmentPath);
-  const errors = validateFragment(meta, bodyHtml);
+  const { meta, bodyHtml: parsedHtml } = await parseFragment(fragmentPath);
+  const errors = validateFragment(meta, parsedHtml);
   if (errors.length) {
     throw new Error(errors.join("; "));
   }
+  const images = await embedImages(parsedHtml, dirname(fragmentPath));
+  for (const w of images.warnings) console.error(`Warning: ${w}`);
+  const bodyHtml = images.html;
 
   const gmailBody = isMarkdown ? transformGmail(bodyHtml) : bodyHtml;
   const outlookBody = isMarkdown ? transformOutlook(bodyHtml) : bodyHtml;
@@ -118,7 +125,7 @@ export async function build(fragmentPath: string, overrides: BuildOverrides = {}
 
   const shell = await loadShell();
   const clientJs = await loadClientJs();
-  const html = assemble(shell, meta, gmailBody, outlookBody, teamsBody, rawBody, clientJs, overrides);
+  const html = assemble(shell, meta, gmailBody, outlookBody, teamsBody, rawBody, clientJs, overrides, images.names);
   await atomicWrite(outputPath, html);
 
   return { outputPath, meta, gmailBody, outlookBody, teamsBody, rawBody, html };
