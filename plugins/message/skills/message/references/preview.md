@@ -47,6 +47,17 @@ In the Gmail and Rich Text payloads (and so Teams), a column whose body cells ar
 
 The **WhatsApp** destination renders a table as a fenced ``` code block with columns padded to equal width, so it reads as an aligned grid in WhatsApp's monospace rendering; Gmail and Rich Text keep the real HTML table; Slack, Telegram and Discord use the same grid with their own width budget (`DIALECTS` in `scripts/client/dialects.js`). A table too wide for a small phone (`TABLE_WIDTH_BUDGET` in `scripts/client/text-common.js`) is stacked instead: one block per row, the first cell as a bold title and each other cell as `Header: value`. Keep WhatsApp-bound tables to 2-3 lean columns to keep the grid. Mechanics and limits: `references/whatsapp-formatting.md`.
 
+## Images
+
+`![alt](path)` in the fragment is read at build time and written into the page as a `data:` URI, so the preview and the copy carry the same bytes and the built `.html` stays self-contained (`scripts/images.ts`).
+
+- **Path:** relative to the fragment, absolute, or `~/`. PNG, JPEG and GIF only. A missing file, another format or an unreadable file is a build error that names it.
+- **Size:** shown at most 600 px wide (the `width` attribute, which Gmail and Outlook keep on paste). An image wider than 1200 px is scaled down to 1200 px, enough for a retina screen, because the page holds each image once per body variant. A GIF is never scaled, as it may be animated.
+- **Scaling uses `Bun.Image`**, built into recent Bun. On a Bun without it the original is embedded and the build prints `Warning: <file> is embedded at full size`.
+- **Destinations:** Gmail, the mail app, Teams and iMessage paste the image inline. For every other destination Copy carries the text only, and a line above the body has a **Copy image** button per image (`I` copies the next one). It puts that image alone on the clipboard as PNG, for a second paste after the text: Slack, WhatsApp and Telegram take an image only when it is pasted alone.
+- **Hosted images** (`https://`) are left as remote links. They get a Copy image button too, which fails with "Copy failed" when the host does not let the page read the image.
+- **Hot reload** watches the fragment only: after replacing an image file, save the fragment again.
+
 ## Destination precedence
 
 **Which destination wins**, first match: the preview URL's `?channel=<id>&tier=<t>` (re-points a running server without a restart) > a `serve.ts` flag (`--channel <id>`, `--<id>`, `--tier`) > the fragment's `channel:` / `tier:` > the choice remembered in this browser > Gmail. A chip clicked in the tab stays selected across hot reloads until that winning source changes (`resolveSelection()` in `scripts/client/selection.js`).

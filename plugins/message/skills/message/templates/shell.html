@@ -183,6 +183,13 @@
     .body-frame.outlook-frame { font-family: Aptos, Calibri, Arial, sans-serif; }
     .body-frame.gmail-frame { font-family: Arial, Helvetica, sans-serif; font-size: 13px; line-height: 19.5px; color: rgb(34, 34, 34); }
     .body-frame p { margin: 0 0 12px 0; }
+    .body-frame img { max-width: 100%; height: auto; }
+    /* A destination that drops images: hidden here, stripped from the copy. */
+    .body-frame.no-images img { display: none; }
+    .body-frame.no-images p:has(> img:only-child) { display: none; }
+    .image-note { margin: 0; padding: 10px 20px; background: #fff4d6; color: #5c4400; font-size: 13px; border-bottom: 1px solid #ecd9a0; }
+    .image-note button { margin-left: 8px; padding: 2px 10px; font: inherit; color: inherit; background: #fff; border: 1px solid #c9b46a; border-radius: 6px; cursor: pointer; }
+    .image-note button:hover { background: #fffaf0; }
     .body-frame ul, .body-frame ol { margin: 8px 0; padding-left: 28px; }
     .body-frame li { margin-bottom: 4px; }
     .body-frame blockquote.gmail_quote { margin: 0px 0px 0px 0.8ex; border-left: 1px solid rgb(204, 204, 204); padding-left: 1ex; }
@@ -238,7 +245,7 @@
     }
   </style>
 </head>
-<body data-channel="<!-- INJECT:CHANNEL -->" data-tier="<!-- INJECT:TIER -->" data-cli-channel="<!-- INJECT:CLI_CHANNEL -->" data-cli-tier="<!-- INJECT:CLI_TIER -->">
+<body data-channel="<!-- INJECT:CHANNEL -->" data-tier="<!-- INJECT:TIER -->" data-cli-channel="<!-- INJECT:CLI_CHANNEL -->" data-cli-tier="<!-- INJECT:CLI_TIER -->" data-images="<!-- INJECT:IMAGES -->">
 <div class="wrap">
 
 <header class="topbar">
@@ -273,6 +280,7 @@
   <span><kbd>M</kbd> WhatsApp</span>
   <span><kbd>W</kbd> Open WA</span>
   <span><kbd>P</kbd> Plain</span>
+  <span><kbd>I</kbd> Copy image</span>
   <span><kbd>R</kbd> Reload</span>
 </nav>
 
@@ -305,6 +313,7 @@
        gmail-body stays in the DOM but off-screen (NOT display:none) so its
        innerText/selection still yield a faithful clipboard payload for Gmail.
        whatsapp-raw is marked's HTML, read via innerHTML by every text dialect. -->
+  <div id="image-note" class="image-note" role="note" hidden></div>
   <div id="outlook-body" class="body-frame outlook-frame"><!-- INJECT:OUTLOOK_BODY --></div>
   <div id="teams-body" class="body-frame outlook-frame" hidden><!-- INJECT:TEAMS_BODY --></div>
   <div id="flat-body" class="body-frame outlook-frame" hidden></div>
@@ -381,11 +390,13 @@
   }
 
   // -- clipboard (payloads unchanged from the three-lane UI) -----------------
-  function copyRichHtml(bodyId) {
+  // keepImages: false for a destination that drops a pasted image (images.js).
+  function copyRichHtml(bodyId, keepImages) {
     var body = $(bodyId);
+    var inner = keepImages ? body.innerHTML : stripImages(body.innerHTML);
     // mailAppHtml() (scripts/client/clipboard.js): Outlook on the web keeps
     // strikethrough only from a paste it takes for Word desktop.
-    var html = bodyId === 'outlook-body' ? mailAppHtml(body.innerHTML) : body.innerHTML;
+    var html = bodyId === 'outlook-body' ? mailAppHtml(inner) : inner;
     var text = body.innerText;
     if (navigator.clipboard && window.ClipboardItem) {
       var item = new ClipboardItem({
@@ -395,6 +406,26 @@
       return navigator.clipboard.write([item]).then(function () { return true; }).catch(function () { return fallbackCopy(body); });
     }
     return Promise.resolve(fallbackCopy(body));
+  }
+  // One image alone on the clipboard, for the apps that take an image only
+  // that way. The async clipboard writes image/png only, so a JPEG or GIF goes
+  // through a canvas; a hosted image the canvas may not read fails as "Copy failed".
+  var imageCursor = 0;
+  function copyImage(i, btn) {
+    var img = $('outlook-body').querySelectorAll('img')[i];
+    var png = new Promise(function (resolve, reject) {
+      var c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      c.toBlob(function (b) { b ? resolve(b) : reject(new Error('no image')); }, 'image/png');
+    });
+    return navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(function () { return true; }, function () { return false; })
+      .then(function (ok) {
+        if (ok) imageCursor = (i + 1) % IMAGE_NAMES.length;
+        markCopyState(btn, ok, ok ? 'Copied' : 'Copy failed');
+        toast(ok ? 'Copied ' + IMAGE_NAMES[i] + '. Paste it into ' + current.label + '.' : 'Copy failed');
+      });
   }
   function fallbackCopy(el) {
     var sel = window.getSelection(), range = document.createRange();
@@ -462,6 +493,8 @@
 
   function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function save(key, v) { try { localStorage.setItem(key, v); } catch (e) { /* storage blocked */ } }
+
+  var IMAGE_NAMES = JSON.parse(document.body.dataset.images || '[]');
 
   function textFor(d) { return renderDialect($('whatsapp-raw').innerHTML, DIALECTS[d.dialect]); }
   // The rich-text frame shown for a destination; Gmail copies its own off-screen body.
@@ -656,7 +689,21 @@
       parts = splitThread(text, { max: rule.max, weigh: function (t) { return countFor(rule, t).count; } });
     }
     if (d.flatRich) $('flat-body').innerHTML = flatten($('outlook-body').innerHTML);
-    ['flat-body', 'teams-body', 'outlook-body'].forEach(function (id) { $(id).hidden = !rich || shown !== id; });
+    ['flat-body', 'teams-body', 'outlook-body'].forEach(function (id) {
+      $(id).hidden = !rich || shown !== id;
+      $(id).classList.toggle('no-images', !d.images);
+    });
+    var note = imageReminder(d, IMAGE_NAMES);
+    $('image-note').hidden = !note;
+    $('image-note').textContent = note;
+    if (note) IMAGE_NAMES.forEach(function (name, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = imageButtonLabel(i, IMAGE_NAMES.length);
+      b.title = 'Copy ' + name + ' alone, to paste after the text (I)';
+      b.addEventListener('click', function () { copyImage(i, b); });
+      $('image-note').appendChild(b);
+    });
     $('text-view').hidden = rich || parts.length > 1;
     $('thread-view').hidden = parts.length <= 1;
     if (!rich) $('text-view').textContent = text;
@@ -753,7 +800,7 @@
 
   function copyFor(d, btn) {
     if (parts.length > 1) return copyPart(cursor, btn);
-    var copied = d.payload === 'text' ? copyText(textFor(d)) : copyRichHtml(richBodyId(d));
+    var copied = d.payload === 'text' ? copyText(textFor(d)) : copyRichHtml(richBodyId(d), d.images);
     return copied.then(function (ok) {
       markCopyState(btn, ok, ok ? 'Copied' : 'Copy failed');
       toast(ok ? 'Copied ' + describe(d) + '. Paste into ' + d.label + '.' : 'Copy failed');
@@ -811,7 +858,7 @@
   // left with an empty compose and nothing on the clipboard.
   window.openInMailApp = function () {
     var f = fields();
-    copyRichHtml('outlook-body').then(function (ok) {
+    copyRichHtml('outlook-body', true).then(function (ok) {
       if (ok) {
         var href = destinationById('mail').openUrl('', f);
         openExternal(href, { sameTab: true });
@@ -898,6 +945,7 @@
     if (byKey) { select(byKey.id, true); copySelected(); }
     else if (byOpenKey) { select(byOpenKey.id, true); openSelected(); }
     else if (k === 'c') copySelected();
+    else if (k === 'i' && $('image-note').children.length) copyImage(imageCursor, $('image-note').children[imageCursor]);
     else if (k === 'o') openSelected();
     else if (k === 'b') openSelected(true);
     else if (k === '[' || (k === 'arrowleft' && e.target.classList.contains('chip'))) move(-1);

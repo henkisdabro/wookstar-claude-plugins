@@ -18,6 +18,9 @@
 //                        (slack://, msteams:) may only bring the app forward
 //   richBody           - for payload "rich": the id of the body frame to copy
 //                        instead of the mail-app one (teams-body: scripts/transform-teams.ts)
+//   images             - true: the composer keeps an image pasted as a data: URI
+//                        (tested 20261214). Elsewhere it is left out of the copy
+//                        and the preview offers Copy image (scripts/client/images.js)
 //   flatRich           - rich text with links as text and tables as stacked rows,
 //                        for an app that mangles both on paste (iMessage)
 //   webUrl(text, f)    - the web version, opened when the desktop app is not
@@ -32,7 +35,7 @@ const enc = encodeURIComponent;
 const WHATSAPP_PREFILL_MAX = 700;
 
 export const DESTINATIONS = [
-  { id: "gmail", aliases: ["email"], label: "Gmail", group: "Email", icon: "mail", payload: "gmail", key: "g",
+  { id: "gmail", aliases: ["email"], label: "Gmail", group: "Email", icon: "mail", payload: "gmail", images: true, key: "g",
     openUrl: (_t, f) => {
       const u = new URL("https://mail.google.com/mail/");
       u.searchParams.set("view", "cm"); u.searchParams.set("tf", "1");
@@ -41,7 +44,7 @@ export const DESTINATIONS = [
       if (f.bcc) u.searchParams.set("bcc", f.bcc);
       return u.toString();
     } },
-  { id: "mail", aliases: ["outlook", "mail-app", "rich"], label: "Mail app", group: "Email", icon: "inbox", payload: "rich", key: "t",
+  { id: "mail", aliases: ["outlook", "mail-app", "rich"], label: "Mail app", group: "Email", icon: "inbox", payload: "rich", images: true, key: "t",
     openKey: "e", openUrl: (_t, f) => buildMailto({ to: f.to, subject: f.subject, cc: f.cc, bcc: f.bcc, body: "" }).href },
 
   { id: "whatsapp", aliases: ["wa"], label: "WhatsApp", group: "Messaging", icon: "chat", payload: "text", dialect: "whatsapp", key: "m",
@@ -59,7 +62,7 @@ export const DESTINATIONS = [
   { id: "discord", label: "Discord", group: "Messaging", icon: "chat", payload: "text", dialect: "discord",
     counter: { kind: "graphemes", max: 2000, note: "4,000 with Nitro" },
     openUrl: () => "discord://", webUrl: () => "https://discord.com/app" },
-  { id: "teams", label: "Teams", group: "Messaging", icon: "chat", payload: "rich", richBody: "teams-body",
+  { id: "teams", label: "Teams", group: "Messaging", icon: "chat", payload: "rich", images: true, richBody: "teams-body",
     openUrl: () => "msteams:", webUrl: () => "https://teams.microsoft.com/" },
   { id: "signal", label: "Signal", group: "Messaging", icon: "chat", payload: "text", dialect: "plain" },
   // Messages keeps pasted bold, italic, underline and strikethrough (macOS 15+,
@@ -67,7 +70,7 @@ export const DESTINATIONS = [
   // tables as stacked rows - shell.html flatten()). Open brings Messages forward
   // to paste into; with no app for sms: (most Windows and Linux machines) it says so.
   { id: "imessage", aliases: ["sms"], label: "iMessage", group: "Messaging", icon: "chat", payload: "rich",
-    flatRich: true, openUrl: () => "sms:" },
+    images: true, flatRich: true, openUrl: () => "sms:" },
   // Messenger has no link that prefills, so Open is the web version.
   { id: "messenger", label: "Messenger", group: "Messaging", icon: "chat", payload: "text", dialect: "plain",
     counter: { kind: "graphemes", max: 2000, about: true }, openUrl: () => "https://www.messenger.com/" },

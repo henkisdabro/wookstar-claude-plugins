@@ -119,7 +119,7 @@ channel: optional - a destination id or alias, e.g. x, slack, linkedin, plaintex
 tier: optional - free or premium, for X
 ---
 
-Body content in Markdown. Supports bold, italic, ~~strikethrough~~, headings, lists, blockquotes, code, tables, links. Embed raw HTML where Markdown falls short.
+Body content in Markdown. Supports bold, italic, ~~strikethrough~~, headings, lists, blockquotes, code, tables, links, images. Embed raw HTML where Markdown falls short.
 ```
 
 - **Required:** `to` and `subject` for email - no `channel`, or `channel: gmail` / `mail`. Every other channel needs neither.
@@ -128,6 +128,7 @@ Body content in Markdown. Supports bold, italic, ~~strikethrough~~, headings, li
 - **Build errors** show in the preview with the exact message, and the fix hot-reloads. Two are by design: an unknown `channel` (the error lists the valid ids), and an em or en dash in the subject or body (house style: use " - ").
 - **Line breaks:** a single newline inside a paragraph is a real line break in every lane, so write sign-offs as `Best,` newline `Alex`, and keep each paragraph on one source line - a hard-wrapped paragraph renders with the wraps. A blank line separates paragraphs.
 - **Horizontal rules** render poorly in email clients - leave them out.
+- **Images:** `![alt](shot.png)` embeds a local PNG, JPEG or GIF; the path is relative to the fragment, absolute, or starts with `~/`. Gmail, the mail app, Teams and iMessage paste it inline. Every other destination takes the text only, and the preview adds a Copy image button per image for a second paste - say so in the reply when the draft is bound for one. A missing file or another format is a build error. An `https://` image stays a remote link, which the recipient's mail client may block.
 
 ## Tables
 
@@ -176,7 +177,7 @@ Customise these for the user's context:
 
 ## References
 
-- `references/preview.md` - open when the user asks how the preview behaves (destination picker, Copy and Open, keyboard shortcuts, counters, X threads), when a table renders unexpectedly, when the browser or an Open button fails on some platform, when running headless (`MESSAGE_NO_OPEN`), or for what remote mode changes (`MESSAGE_REMOTE`).
+- `references/preview.md` - open when the user asks how the preview behaves (destination picker, Copy and Open, keyboard shortcuts, counters, X threads), when a table renders unexpectedly, when an image fails to build or arrives the wrong size, when the browser or an Open button fails on some platform, when running headless (`MESSAGE_NO_OPEN`), or for what remote mode changes (`MESSAGE_REMOTE`).
 
 **Maintainer-only - do NOT load while drafting.** You write Markdown; the build
 script's transforms produce all the inline-styled HTML. Loading these mid-draft
