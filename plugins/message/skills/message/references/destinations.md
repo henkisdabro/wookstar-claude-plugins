@@ -40,8 +40,9 @@ takes the safe choice: plain text, and an "about" label on the counter.
   take the image when it is pasted alone as `image/png`. X (web) takes either the text or the
   image from one paste, never both. So for every destination without `images: true` Copy
   carries the text only and the preview offers a Copy image button per image, for a second
-  paste (`scripts/client/images.js`). Not tested: a work Outlook tenant, images above
-  600 KB, and what an email recipient receives.
+  paste (`scripts/client/images.js`). A work Microsoft 365 tenant (Outlook on the web,
+  Copy for Mail app) keeps it too, as an inline attachment at the downscaled size. Not
+  tested: images above 600 KB, and what an email recipient receives.
 
 ## Email
 
