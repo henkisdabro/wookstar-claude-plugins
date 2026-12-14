@@ -36,10 +36,11 @@ takes the safe choice: plain text, and an "about" label on the counter.
 
   Desktop apps on macOS, `data:` URI variant, same day: Apple Mail and Outlook for Mac show
   the image inline; Teams keeps it inline, also after sending; Messages shows it in the
-  message box (not sent). Slack, WhatsApp and Telegram keep the text and drop the image. X
-  (web) takes either the text or the image from one paste, never both. For every destination
-  without `images: true` the image is left out of the copy and the preview says to attach it
-  by hand (`scripts/client/images.js`). Not tested: a work Outlook tenant, images above
+  message box (not sent). Slack, WhatsApp and Telegram keep the text and drop the image, but
+  take the image when it is pasted alone as `image/png`. X (web) takes either the text or the
+  image from one paste, never both. So for every destination without `images: true` Copy
+  carries the text only and the preview offers a Copy image button per image, for a second
+  paste (`scripts/client/images.js`). Not tested: a work Outlook tenant, images above
   600 KB, and what an email recipient receives.
 
 ## Email

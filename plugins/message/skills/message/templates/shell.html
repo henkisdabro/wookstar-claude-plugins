@@ -188,6 +188,8 @@
     .body-frame.no-images img { display: none; }
     .body-frame.no-images p:has(> img:only-child) { display: none; }
     .image-note { margin: 0; padding: 10px 20px; background: #fff4d6; color: #5c4400; font-size: 13px; border-bottom: 1px solid #ecd9a0; }
+    .image-note button { margin-left: 8px; padding: 2px 10px; font: inherit; color: inherit; background: #fff; border: 1px solid #c9b46a; border-radius: 6px; cursor: pointer; }
+    .image-note button:hover { background: #fffaf0; }
     .body-frame ul, .body-frame ol { margin: 8px 0; padding-left: 28px; }
     .body-frame li { margin-bottom: 4px; }
     .body-frame blockquote.gmail_quote { margin: 0px 0px 0px 0.8ex; border-left: 1px solid rgb(204, 204, 204); padding-left: 1ex; }
@@ -278,6 +280,7 @@
   <span><kbd>M</kbd> WhatsApp</span>
   <span><kbd>W</kbd> Open WA</span>
   <span><kbd>P</kbd> Plain</span>
+  <span><kbd>I</kbd> Copy image</span>
   <span><kbd>R</kbd> Reload</span>
 </nav>
 
@@ -310,7 +313,7 @@
        gmail-body stays in the DOM but off-screen (NOT display:none) so its
        innerText/selection still yield a faithful clipboard payload for Gmail.
        whatsapp-raw is marked's HTML, read via innerHTML by every text dialect. -->
-  <p id="image-note" class="image-note" role="note" hidden></p>
+  <div id="image-note" class="image-note" role="note" hidden></div>
   <div id="outlook-body" class="body-frame outlook-frame"><!-- INJECT:OUTLOOK_BODY --></div>
   <div id="teams-body" class="body-frame outlook-frame" hidden><!-- INJECT:TEAMS_BODY --></div>
   <div id="flat-body" class="body-frame outlook-frame" hidden></div>
@@ -403,6 +406,26 @@
       return navigator.clipboard.write([item]).then(function () { return true; }).catch(function () { return fallbackCopy(body); });
     }
     return Promise.resolve(fallbackCopy(body));
+  }
+  // One image alone on the clipboard, for the apps that take an image only
+  // that way. The async clipboard writes image/png only, so a JPEG or GIF goes
+  // through a canvas; a hosted image the canvas may not read fails as "Copy failed".
+  var imageCursor = 0;
+  function copyImage(i, btn) {
+    var img = $('outlook-body').querySelectorAll('img')[i];
+    var png = new Promise(function (resolve, reject) {
+      var c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      c.toBlob(function (b) { b ? resolve(b) : reject(new Error('no image')); }, 'image/png');
+    });
+    return navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(function () { return true; }, function () { return false; })
+      .then(function (ok) {
+        if (ok) imageCursor = (i + 1) % IMAGE_NAMES.length;
+        markCopyState(btn, ok, ok ? 'Copied' : 'Copy failed');
+        toast(ok ? 'Copied ' + IMAGE_NAMES[i] + '. Paste it into ' + current.label + '.' : 'Copy failed');
+      });
   }
   function fallbackCopy(el) {
     var sel = window.getSelection(), range = document.createRange();
@@ -673,6 +696,14 @@
     var note = imageReminder(d, IMAGE_NAMES);
     $('image-note').hidden = !note;
     $('image-note').textContent = note;
+    if (note) IMAGE_NAMES.forEach(function (name, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = imageButtonLabel(i, IMAGE_NAMES.length);
+      b.title = 'Copy ' + name + ' alone, to paste after the text (I)';
+      b.addEventListener('click', function () { copyImage(i, b); });
+      $('image-note').appendChild(b);
+    });
     $('text-view').hidden = rich || parts.length > 1;
     $('thread-view').hidden = parts.length <= 1;
     if (!rich) $('text-view').textContent = text;
@@ -914,6 +945,7 @@
     if (byKey) { select(byKey.id, true); copySelected(); }
     else if (byOpenKey) { select(byOpenKey.id, true); openSelected(); }
     else if (k === 'c') copySelected();
+    else if (k === 'i' && $('image-note').children.length) copyImage(imageCursor, $('image-note').children[imageCursor]);
     else if (k === 'o') openSelected();
     else if (k === 'b') openSelected(true);
     else if (k === '[' || (k === 'arrowleft' && e.target.classList.contains('chip'))) move(-1);

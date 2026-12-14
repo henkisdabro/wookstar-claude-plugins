@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "../scripts/build";
 import { embedImages } from "../scripts/images";
-import { imageReminder, stripImages } from "../scripts/client/images.js";
+import { imageReminder, imageButtonLabel, stripImages } from "../scripts/client/images.js";
 import { destinationById } from "../scripts/client/destinations.js";
 import { renderDialect, DIALECTS } from "../scripts/client/dialects.js";
 
@@ -90,11 +90,16 @@ describe("images in a draft", () => {
 });
 
 describe("destinations that cannot carry an image", () => {
-  test("a text-only destination gets an attach-by-hand reminder", () => {
+  test("a text-only destination gets a paste-it-separately reminder", () => {
     expect(imageReminder(destinationById("whatsapp"), ["shot.png"]))
-      .toBe("1 image is not included for WhatsApp - attach it by hand: shot.png");
+      .toBe("1 image is not included for WhatsApp - paste the text, then Copy image and paste again.");
     expect(imageReminder(destinationById("slack"), ["a.png", "b.jpg"]))
-      .toBe("2 images are not included for Slack - attach them by hand: a.png, b.jpg");
+      .toBe("2 images are not included for Slack - paste the text, then copy and paste each image.");
+  });
+
+  test("each image gets its own Copy image button", () => {
+    expect(imageButtonLabel(0, 1)).toBe("Copy image");
+    expect(imageButtonLabel(1, 3)).toBe("Copy image 2");
   });
 
   test("Gmail, the mail app, Teams and iMessage carry the image, so there is no reminder", () => {

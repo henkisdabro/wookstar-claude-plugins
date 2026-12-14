@@ -20,7 +20,7 @@
 //                        instead of the mail-app one (teams-body: scripts/transform-teams.ts)
 //   images             - true: the composer keeps an image pasted as a data: URI
 //                        (tested 20261214). Elsewhere it is left out of the copy
-//                        and the preview says to attach it (scripts/client/images.js)
+//                        and the preview offers Copy image (scripts/client/images.js)
 //   flatRich           - rich text with links as text and tables as stacked rows,
 //                        for an app that mangles both on paste (iMessage)
 //   webUrl(text, f)    - the web version, opened when the desktop app is not

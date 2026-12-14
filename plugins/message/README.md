@@ -51,7 +51,7 @@ name.fragment.md   --->      Markdown -> HTML   --->      name.html
                              Inject into shell.html
 ```
 
-- **Fragment** (`.fragment.md`): Markdown with YAML frontmatter - `to` and `subject` for email, optional `cc`/`bcc`, and optional `channel` (destination id or alias) and `tier` (`free`/`premium`, for X). A non-email `channel` needs no `to` or `subject`. A local image (`![alt](shot.png)`) is embedded in the preview and pasted inline by Gmail, the mail app, Teams and iMessage; other destinations get a reminder to attach it by hand
+- **Fragment** (`.fragment.md`): Markdown with YAML frontmatter - `to` and `subject` for email, optional `cc`/`bcc`, and optional `channel` (destination id or alias) and `tier` (`free`/`premium`, for X). A non-email `channel` needs no `to` or `subject`. A local image (`![alt](shot.png)`) is embedded in the preview and pasted inline by Gmail, the mail app, Teams and iMessage; other destinations take the text, then the image from a Copy image button, in a second paste
 - **Shell** (`templates/shell.html`): Static template with all CSS, JS, and dark-mode chrome
 - **Client scripts** (`scripts/client/`): the destination registry (`destinations.js`), one dialect-driven text converter (`dialects.js`, `text-common.js`), length counters (`counter.js`), thread splitting (`thread.js`) and destination precedence (`selection.js`), inlined into the output at build time - the built `.html` is fully self-contained
 - **Build pipeline** (`scripts/`): TypeScript modules compiled and run by Bun

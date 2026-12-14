@@ -139,7 +139,7 @@ function makeRenderer(spec) {
       const span = (m) => { const k = markersFor(m); return wrap(k, inner(!!k)); };
       switch (n.name) {
         case "br": return "\n";
-        // An image cannot ride in text: the preview says to attach it (images.js).
+        // An image cannot ride in text: the preview offers Copy image (images.js).
         case "img": return "";
         case "strong": case "b": return span(spec.bold);
         case "em": case "i": return span(spec.italic);
