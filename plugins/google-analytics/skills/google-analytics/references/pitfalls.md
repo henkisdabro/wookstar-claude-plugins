@@ -21,6 +21,8 @@ Each line is the wrong move, then the right one. Read the group for the task in 
 - Registering a per-user or per-order identifier as a custom dimension -> leave it unregistered and read it in BigQuery; it floods reports with `(other)`.
 - Expecting a key event to cover history -> marking an event applies from that point on. Key events are managed on the Events page (Admin -> Data display -> Events), where attribution settings also sit.
 - Comparing GA4 key events with Google Ads conversions as if they should match -> channels credited, attribution model, window, counting method and identity differ by design.
+- A long description or a punctuated display name on a custom definition -> the Admin API rejects it: `description` takes 150 characters; `displayName` takes 82, letters, digits, spaces and underscores only, starting with a letter.
+- Registering one parameter as both a custom dimension and a custom metric -> the second call fails with `Requested entity already exists` (observed 2026), so decide dimension or metric first.
 
 ## Identity and users
 
@@ -40,6 +42,16 @@ Each line is the wrong move, then the right one. Read the group for the task in 
 - Building an Exploration over a range longer than the retention setting -> event-level data is kept 2 months by default, 14 at most on a standard property; standard reports are not bound by it.
 - Using `traffic_source` for session source in BigQuery -> that record is the user's first acquisition; session attribution is in `session_traffic_source_last_click`.
 - Expecting AI-assistant visits under Referral -> since 13 May 2026 they fall in the "AI Assistant" channel with medium `ai-assistant`.
+- Missing outbound `click` events to a booking or checkout domain -> a domain listed for cross-domain measurement is not counted as outbound (observed 2026); break down by `Hostname` to see that domain's own events and keep it listed.
+
+## Attribution
+
+- Pairing `Session source`, `Session medium`, `Session campaign` or `Session default channel group` with key events and calling the result attributed -> session-scoped and user-scoped traffic dimensions always use paid and organic last click (last non-direct click). Only the unprefixed, event-scoped dimensions (`Source`, `Medium`, `Campaign`, `Default channel group`) follow the property's reporting attribution model, and only for key events. Tell: an "attributed" table that credits paid search alone.
+- Pairing `Event count`, `Sessions` or `Total users` with the unprefixed dimensions -> those metrics are not attribution-modelled; use `Key events`. Observed 2026: the interface refuses `Event count` beside them, and the others return plausible numbers that mean nothing.
+- Treating decimal key-event counts as a bug -> data-driven attribution splits one key event's credit across touchpoints, so fractions are expected.
+- Assuming one lookback window -> acquisition key events (`first_open`, `first_visit`) look back 30 days by default, 7 selectable; every other key event 90 by default, 30 or 60 selectable.
+- Expecting a funnel exploration to be attribution-modelled -> funnels are behavioural and offer only session-scoped traffic dimensions (observed 2026); label such a view last non-direct click.
+- Summing `Key events` unfiltered -> it adds every key event on the property. Filter `Event name` per tile, and check the key-event list for events that overlap.
 
 ## Server-side sending
 
@@ -64,6 +76,9 @@ Each line is the wrong move, then the right one. Read the group for the task in 
 - Looking for internal traffic rules, unwanted referrals, cross-domain or session timeout among property settings -> they are Google tag settings, reached from the web stream's details, and they apply to every destination of that tag.
 - Treating unwanted referrals as a data filter -> data filters are internal traffic, developer traffic and hostname (exclude since 11 June 2026, include since 21 September 2026). A filter in Testing state only labels traffic. Once Active its effect is permanent: excluded events are never processed and never reach reports or BigQuery, so offer a report filter when the aim is only to hide data.
 - Changing the property time zone to repair history -> it applies to data from the change onwards.
+- Guessing an Admin API method's OAuth scope from the prose docs -> read the discovery document (`https://analyticsadmin.googleapis.com/$discovery/rest?version=v1beta`), which lists the scopes each method accepts; a wrongly assumed scope costs a consent-screen review round.
+- Looking for Model comparison or Conversion paths on a property with no Google Ads link -> observed 2026: the Advertising section then holds only the Advertising snapshot. Attribution settings stay readable through the Admin API.
+- Driving GA4 Admin through browser automation -> observed 2026: Material dropdowns may refuse to open, and the Google tag panel is a cross-origin `tagmanager.google.com` iframe the automation cannot read. Open the standalone Google tag page in Tag Manager, and hand the user any dropdown that will not open.
 
 ## BigQuery link
 
