@@ -14,7 +14,7 @@ A curated collection of [Claude Code](https://code.claude.com/docs) plugins, pub
 >
 > 🔎 **8.0.1:** `model-id-upgrade` now flags made-up or malformed Claude model IDs and says why, and checks retirement dates and pricing.
 >
-> ⬆️ **Upgrading from 7.x?** Four things to check: `google-analytics` now asks for its credentials, `mcp-google-workspace` loads Gmail, Drive and Calendar only, `timezone-tools` is retired, and the plugins retired in 7.0.0 are gone. Run [`scripts/upgrade.sh`](./scripts/upgrade.sh) or follow [MIGRATION.md](./MIGRATION.md) - see [Upgrading](#upgrading).
+> ⬆️ **Upgrading from 7.x?** Four things to check: `google-analytics` no longer bundles an MCP server (since 8.1.0), `mcp-google-workspace` loads Gmail, Drive and Calendar only, `timezone-tools` is retired, and the plugins retired in 7.0.0 are gone. Run [`scripts/upgrade.sh`](./scripts/upgrade.sh) or follow [MIGRATION.md](./MIGRATION.md) - see [Upgrading](#upgrading).
 >
 > 📦 **Earlier:** 7.1.0 brought `message` 4.0.0 with the Paste Ready preview for 22 destinations; 7.0.0 added `git-github`, `model-id-upgrade`, `typst`, `quarto-revealjs` and `media-tools`.
 

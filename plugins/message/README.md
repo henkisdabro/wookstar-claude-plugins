@@ -53,15 +53,15 @@ name.fragment.md   --->      Markdown -> HTML   --->      name.html
 
 - **Fragment** (`.fragment.md`): Markdown with YAML frontmatter - `to` and `subject` for email, optional `cc`/`bcc`, and optional `channel` (destination id or alias) and `tier` (`free`/`premium`, for X). A non-email `channel` needs no `to` or `subject`. A local image (`![alt](shot.png)`) is embedded in the preview and pasted inline by Gmail, the mail app, Teams and iMessage; other destinations take the text, then the image from a Copy image button, in a second paste
 - **Shell** (`templates/shell.html`): Static template with all CSS, JS, and dark-mode chrome
-- **Client scripts** (`scripts/client/`): the destination registry (`destinations.js`), one dialect-driven text converter (`dialects.js`, `text-common.js`), length counters (`counter.js`), thread splitting (`thread.js`) and destination precedence (`selection.js`), inlined into the output at build time - the built `.html` is fully self-contained
+- **Client scripts** (`scripts/client/`): the destination registry (`destinations.js`), one dialect-driven text converter (`dialects.js`, `text-common.js`), length counters (`counter.js`), thread splitting (`thread.js`), images (`images.js`), mail links (`mailto.js`), the clipboard (`clipboard.js`) and destination precedence (`selection.js`), inlined into the output at build time - the built `.html` is fully self-contained
 - **Build pipeline** (`scripts/`): TypeScript modules compiled and run by Bun
 
 ## What's Included
 
 - **1 skill** - Message drafting with Gmail-native HTML, inline-styled Rich Text (pastes cleanly into any desktop mail client), and text converted for each messaging and social destination
 - **1 shell template** - Light/dark preview with WebSocket hot-reload, a destination picker, length counters, X threads and keyboard shortcuts
-- **TypeScript modules** in `scripts/` - `build.ts`, `parse.ts`, `serve.ts`, `cli-args.ts`, `open-url.ts`, `open-command.ts`, `transform-*.ts`, `types.ts` - plus the client scripts above
-- **5 references** - Gmail rendering behaviour, Rich Text element styles, WhatsApp and plain-text conversion rules, and `destinations.md` (what each platform's composer accepts, its limits and compose URLs, with sources)
+- **TypeScript modules** in `scripts/` - `build.ts`, `parse.ts`, `serve.ts`, `cli-args.ts`, `open-url.ts`, `open-command.ts`, `transform-*.ts`, `images.ts`, `numeric-columns.ts`, `remote.ts`, `tailnet.ts`, `types.ts` - plus the client scripts above
+- **6 references** - Gmail rendering behaviour, Rich Text element styles, WhatsApp and plain-text conversion rules, `preview.md`, and `destinations.md` (what each platform's composer accepts, its limits and compose URLs, with sources)
 - **Preflight script** - `scripts/preflight.sh` installs bun if missing and self-tests the build
 - **Tests** - `bun run test` in `scripts/`
 
