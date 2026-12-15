@@ -38,6 +38,8 @@ ga reports check-compatibility ...        # is this metric and dimension pair va
 ga reports run -m sessions,totalUsers -d date --start-date 7daysAgo
 ```
 
+`ga reports run` returns a capped number of rows unless `--limit` is set (up to 250,000). The JSON `rowCount` gives the untruncated total: compare it with the rows returned before calling a result complete.
+
 ## Changing a property
 
 Before any create, update or delete, check `ga <command> --help` for `--dry-run`, which prints the exact API request without sending it. Most write commands have it; as of 0.7.0 `channel-groups`, `audiences`, `access-bindings`, `event-create-rules`, `event-edit-rules`, `bigquery-links` and `property-settings` updates do not ([upstream #53](https://github.com/daidalytics/google-analytics-cli/issues/53)). Show the user the request (the dry-run output, or the command and its JSON payload) and the property it targets, and send it only after they approve. Leave `--yes` off, so the tool's own confirmation prompt stays in place. `ga config set allowed_property_ids <ids>` (or `allowed_account_ids`) limits which properties the CLI may touch - suggest it when the user works across several clients.

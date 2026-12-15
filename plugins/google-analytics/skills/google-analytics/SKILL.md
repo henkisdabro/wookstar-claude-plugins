@@ -31,7 +31,7 @@ SQL against the export tables belongs to the bigquery skill.
 |------|------|
 | `references/glossary.md` | The request uses an overloaded term (step 1) |
 | `references/data-sources.md` | Two numbers disagree, a number needs a caveat, or you are choosing how to collect or send events |
-| `references/pitfalls.md` | Before designing events, registering definitions, reconciling numbers, sending server-side, setting consent, pointing at an Admin screen or linking BigQuery - read that group |
+| `references/pitfalls.md` | Before designing events, registering definitions, reconciling numbers, attributing key events, sending server-side, setting consent, pointing at an Admin screen or linking BigQuery - read that group |
 | `references/limits.md` | Before quoting any limit or quota |
 | `references/data-manager.md` | Data Manager, data import, product links, or the Data Manager API |
 | `references/bigquery.md` | Export options, table names or a column of the export schema |

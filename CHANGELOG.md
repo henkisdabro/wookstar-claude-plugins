@@ -6,6 +6,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ### Added
 
+- `google-analytics` 3.1.0: an Attribution pitfall group (session-scoped traffic dimensions are always last non-direct click; only the unprefixed dimensions follow the attribution model, and only for key events), custom definition limits the Admin API enforces, how to read an Admin API method's scopes, and a note that `ga reports run` caps rows unless `--limit` is set.
 - `message` 4.5.0: a draft can carry images. `![alt](shot.png)` shows in the preview where it sits in the text, and Copy for Gmail, the mail app, Teams or iMessage pastes it inline (Gmail and Outlook on the web store it as an inline attachment; Apple Mail, Outlook for Mac, Teams and Messages show it too). Every other destination takes the text only, and the preview adds a Copy image button per image (shortcut I) that puts the image alone on the clipboard for a second paste - the way Slack, WhatsApp and Telegram accept one. A missing file or a format other than PNG, JPEG or GIF is a build error instead of a broken image, and a screenshot wider than 1200 px is scaled down. Before this, an image built without error into a link no mail client could load.
 
 ### Fixed
