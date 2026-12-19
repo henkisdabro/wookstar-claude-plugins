@@ -40,6 +40,10 @@ describe("htmlToWhatsApp", () => {
     expect(htmlToWhatsApp('<a href="https://x.com">https://x.com</a>')).toBe("https://x.com");
   });
 
+  test("label that is the address without its scheme collapses to the url", () => {
+    expect(htmlToWhatsApp('<a href="https://x.com/a/">x.com/a</a>')).toBe("https://x.com/a/");
+  });
+
   test("link with attributes before href still preserved", () => {
     expect(htmlToWhatsApp('<a target="_blank" href="https://x.com">go</a>')).toBe("go (https://x.com)");
   });

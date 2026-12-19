@@ -1,6 +1,6 @@
 ---
 name: message
-description: Create and edit rich text message drafts for Gmail, Outlook and WhatsApp, or Slack, X and social posts, with a live browser preview that opens automatically. Use when drafting or writing an email, composing a reply ("reply to"), writing a WhatsApp, Slack or Teams message, writing a tweet or X thread, writing a LinkedIn or other social post, revising an existing .fragment.md draft or restarting its preview, or when the user mentions Gmail, Outlook or WhatsApp in a writing context. Do NOT use for reading emails, managing contacts or calendar invitations - use the user's mail, contacts or calendar tooling.
+description: Draft and preview emails, replies and messages (Gmail, Outlook, WhatsApp, Slack, Teams, X, LinkedIn and other social posts) with a live browser preview that opens automatically. Use whenever the end product is text the user will send - "draft an email", "reply to", "respond to", "help me answer this email", "draft a response", "write a message I can send", "write a tweet or X thread", "write a LinkedIn post" - including when the request starts with reading or analysing a thread first, and for revising an existing .fragment.md draft or "restart the preview"; write the draft through this skill, never inline in chat. Do NOT use for only reading emails, managing contacts or calendar invitations - use the user's mail, contacts or calendar tooling.
 argument-hint: "[--<destination> e.g. --x --linkedin --whatsapp --plain] [--tier premium] [path to existing .fragment.md]"
 allowed-tools: Bash, Write, Read, Edit
 hooks:
@@ -19,7 +19,7 @@ Fragments are Markdown; the build converts them to each destination's format. Th
 ## Flow
 
 1. **Check dates.** If the draft names a date, a weekday or a relative time, resolve it per **Dates** first. Done when every such reference has been confirmed by a `python3` run.
-2. **Write the fragment** to the drafts directory (see **File naming**) in ONE Write call, with its destination set (see **Choosing the destination**). The draft lives in the file, not in chat: compose it straight into the Write call. Done when Write returns - the hook has by then built the fragment, started the server and opened the browser, so there is nothing to wait for.
+2. **Write the fragment** to the drafts directory (see **File naming**) in ONE Write call, with its destination set (see **Choosing the destination**). The draft lives in the file, not in chat: run the **Pre-preview check** and **Before the first preview** over it, then compose it straight into the Write call. Done when Write returns - the hook has by then built the fragment, started the server and opened the browser, so there is nothing to wait for.
 3. **Read the URL** the hook wrote, and the remote note if there is one:
    ```bash
    cat "${CLAUDE_PROJECT_DIR}/.claude/.message-preview-url" 2>/dev/null; cat "${CLAUDE_PROJECT_DIR}/.claude/.message-preview-note" 2>/dev/null; true
@@ -28,7 +28,7 @@ Fragments are Markdown; the build converts them to each destination's format. Th
 4. **Reply** with the preview URL and a one-line summary:
    `Draft ready: email to Sam re invoice follow-up → http://127.0.0.1:XXXX`
    Analysis the user asked for goes after that line; the draft body itself stays in the preview. No output after the URL means a local session: add nothing. A `remote-preview:` note means the server is on a machine the user may not be sitting at, and a `tailnet:` line carries a tailnet link - see **Remote sessions**. When the note has a `tailnet: https://...` link, give that link instead of the local one.
-5. **Offer follow-ups.** Ask: "Would you like me to run the humanise skill on this draft to make it sound more natural?" After a client-facing draft, also ask whether the user wants any follow-up their project defines for sent messages.
+5. **After sending.** When the user says a client-facing draft is sent, carry out any follow-up their project defines for sent messages (a comms log, say) straight away, without asking again.
 
 **One server per fragment, started by the hook.** Never run `serve.ts` or `open <url>` yourself while the hook is working - that launches a second server and a second tab.
 
@@ -128,6 +128,7 @@ Body content in Markdown. Supports bold, italic, ~~strikethrough~~, headings, li
 - **Build errors** show in the preview with the exact message, and the fix hot-reloads. Two are by design: an unknown `channel` (the error lists the valid ids), and an em or en dash in the subject or body (house style: use " - ").
 - **Line breaks:** a single newline inside a paragraph is a real line break in every lane, so write sign-offs as `Best,` newline `Alex`, and keep each paragraph on one source line - a hard-wrapped paragraph renders with the wraps. A blank line separates paragraphs.
 - **Horizontal rules** render poorly in email clients - leave them out.
+- **WhatsApp has no hyperlinks.** In a WhatsApp-bound fragment put the full `https://` URL on its own line, not `[label](url)`: a label is copied as `label (url)`.
 - **Images:** `![alt](shot.png)` embeds a local PNG, JPEG or GIF; the path is relative to the fragment, absolute, or starts with `~/`. Gmail, the mail app, Teams and iMessage paste it inline. Every other destination takes the text only, and the preview adds a Copy image button per image for a second paste - say so in the reply when the draft is bound for one. A missing file or another format is a build error. An `https://` image stays a remote link, which the recipient's mail client may block.
 
 ## Tables
@@ -164,10 +165,27 @@ Done when the weekday matches the calendar date, each relative reference resolve
 
 Write for the recipient, not from your notes:
 
-- **Short by default.** Most emails land under 200 words; cut anything the recipient does not need to act or decide. Internal reasoning, file paths and how the work was done stay out.
+- **Short by default.** Cut anything the recipient does not need to act or decide. Internal reasoning, file paths and how the work was done stay out.
 - **Sound like a person.** Use contractions; vary sentence length; no bold inline headers or bold-lead bullets in an ordinary email; one thank-you, not three.
 - **Only what is true for the sender.** Never claim the sender did, read or decided something they did not. Re-check every fact, date, venue and recipient carried over from an earlier message before reusing it.
-- **Keep every recipient and open action from the thread** when replying.
+
+## Pre-preview check
+
+Run this over every draft and every revision before the Write or Edit, and fix each line that fails.
+
+1. **Every item asked is answered**, and every recipient and open action from the thread is kept.
+2. **Only the reader's names for things.** Internal labels, codenames and file names stay out; say what the thing is to the reader.
+3. **Only what is built, asked for and agreed.** Unconfirmed points read as pending, or go to the recipient as questions.
+4. **Every point sits inside a sentence.** Neat standalone one-liners and aphorisms are folded into the paragraph or cut.
+5. **Non-technical readers:** caveats and manual steps first, flowing paragraphs, each technical term paired with a plain word.
+6. **Links Gmail accepts.** Dotted macros such as `{{campaign.id}}` and any token ending in a real top-level domain (.id, .name, .io) are reworded - Gmail turns them into links and rejects the whole email.
+7. **Length.** Count the words: about 75 for an ordinary reply, under 200 for most emails. A longer draft is cut, or one line in the reply says why it needs the length.
+
+## Before the first preview
+
+1. **Second opinion.** For a high-stakes email - one that prices, declines, pushes back or positions the sender - have a second model or a fresh read-only agent challenge the draft, revise, and say in one line what changed.
+2. **Humanise.** If a humanise skill is installed, run it on the draft, and tell it to keep the draft's tables, labels and formatting - left alone it tends to strip them.
+
 ## Your defaults
 
 Customise these for the user's context:
