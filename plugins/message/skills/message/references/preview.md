@@ -39,6 +39,10 @@ Features: light and dark via `prefers-color-scheme`, live WebSocket hot reload (
 
 The registry is `DESTINATIONS` in `scripts/client/destinations.js` (one row each: payload, dialect, counter, compose URL, shortcut); adding a destination is one row. What each platform's composer really accepts, its limits and compose links, with sources and the open unknowns: `references/destinations.md`.
 
+## WhatsApp links
+
+WhatsApp has no hyperlinks, so a link cannot sit behind text. In a WhatsApp-bound fragment, put the full `https://` URL on its own line, not `[label](url)`: a descriptive label is copied as `label (url)`, and a label that is the address itself collapses to the URL.
+
 ## Email tables
 
 In the Gmail and Rich Text payloads (and so Teams), a column whose body cells are all numbers is right-aligned and set in a monospaced font with tabular figures, so amounts line up. That covers currency symbols and codes (`$`, `€`, `£`, `AUD`: `€6,000`, `AUD 1,200`), negatives, percentages and `k`/`m` suffixes, and the header is right-aligned but keeps its font. Detection uses the body cells only; empty cells and `-` are skipped, and one text cell keeps the column as text. An explicit `:--` / `:-:` / `--:` alignment on that column wins. Everything else in the table is untouched. **Write negative amounts with a leading minus** (`-1,200`, `-12%`, and the minus before any symbol or code, as in `-AUD 1,200`), never accounting brackets. A bracketed negative in a numeric column is rewritten with a minus anyway (`(1,200)` becomes `-1,200`, `AUD (1,200)` becomes `-AUD 1,200`), while text columns keep their brackets. Rules: `scripts/numeric-columns.ts`, `references/formatting-rules.md` ("Tables: numeric columns").
