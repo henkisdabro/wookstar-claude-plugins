@@ -8,6 +8,8 @@ A curated collection of [Claude Code](https://code.claude.com/docs) plugins, pub
 
 > 🎓 **New in 8.3.0:** `tutor` teaches you a topic over days and weeks - a lesson before every question, answers graded on their reasoning, and reviews spaced until it sticks. Say *"Teach me how tides work"*.
 >
+> 🔎 **8.3.1:** `tutor` keeps answers off your screen while a topic is set up, and says how to carry on if you decline a web search.
+>
 > 🧪 **New in 8.2.0:** `prune-tests` finds and removes tests that guard no behaviour - dead, tautological, implementation-coupled or duplicated - in one cheap pass. Type `/prune-tests:prune-tests` to run it.
 >
 > ✨ **New in 8.0.0:** the `google-tagmanager` and `google-analytics` skills are rebuilt as guardrails - a glossary of the terms models blur, the mistakes they typically make, and what changed recently (GTM's optimised container and 2026 install snippet, Data Manager in Analytics) - and both can now drive a command-line tool as well as their MCP server. Every other skill was fact-checked against vendor docs and tightened. See the [CHANGELOG](./CHANGELOG.md).

@@ -4,6 +4,10 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [8.3.1] - 2026-12-23
+
+No action needed. Update `tutor` to pick up the fixes: `claude plugin marketplace update wookstar-claude-plugins`, then `claude plugin update tutor@wookstar-claude-plugins`, and restart Claude Code.
+
 ### Fixed
 
 - `tutor` 1.0.1: setting up a skill or saving an idea for review no longer shows the learner what a later question asks. `skill` and `item` now start with a line written to the learner (`--gist`), as `note` and `path` do, and the rest stays out of sight.
