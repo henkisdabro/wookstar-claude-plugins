@@ -12,6 +12,8 @@ Learn a topic with Claude and still know it months later. The tutor teaches a st
 
 A script, not the model, keeps the dates, the schedule and the scores, so they stay right over many sessions.
 
+This is my opinionated take on how Claude should teach. It combines what I liked best in three projects - Jane Street's `socratic-tutor`, Matt Pocock's `teach` and Amos Blomqvist's LearnHarness - and adds the parts I was missing. [Where it comes from](#where-it-comes-from) says what I took from each, what is new, and when one of them suits you better.
+
 ## Two-minute start
 
 You need Claude Code on macOS or Linux, and Python 3.9 or later.
@@ -24,6 +26,13 @@ You need Claude Code on macOS or Linux, and Python 3.9 or later.
 ```
 
 On Claude Code 2.1.275 or later, in one step: `/plugin install tutor --marketplace henkisdabro/wookstar-claude-plugins`
+
+Already using this marketplace? Refresh it first, because it does not update by itself. In your terminal:
+
+```bash
+claude plugin marketplace update wookstar-claude-plugins
+claude plugin install tutor@wookstar-claude-plugins
+```
 
 **2. Keep the answers off your screen.** Claude saves each question together with its marking notes, in one command. Without the settings below, Claude Code shows you that command and asks your permission, so you can read the answer before you have tried the question. Grey prompt suggestions can give it away too. Add this to `~/.claude/settings.json`, then restart Claude Code:
 
@@ -68,13 +77,34 @@ Nothing is missing in the chat. This is a lesson and its question in a plain ter
 
 ![A lesson in the chat, with its question as a card](./docs/chat.png)
 
-[Herdr](https://herdr.dev) is a desktop app that shows several terminals and agents side by side. The panel has a light and a dark theme; it follows Herdr's until you pick one.
+The panel has a light and a dark theme; it follows Herdr's until you pick one.
 
 ![The panel in the dark theme](./docs/panel-dark.png)
 
-### Turning the panel on or off
+### Setting up the panel
 
-The first time you use the tutor inside Herdr, Claude asks once whether you want the panel. If you say yes, the plugin copies a Herdr mod to `~/.config/herdr-app/mods/tutor`, and only after Herdr's own check has passed. The panel runs Python for the tutor's script, `hc` to send your answers to Claude, `herdr-app` to open panes, and your shell, which starts `claude` (or your own `launch` command) from the Tutor tab.
+The panel is optional, and it needs [Herdr](https://herdr.dev), a free, open source desktop app that shows several terminals and agents side by side. Herdr runs on Linux and on Macs with Apple silicon. The panel was tested with Herdr 0.1.21.
+
+1. **Install the tutor** and add its settings: steps 1 and 2 of the [two-minute start](#two-minute-start).
+2. **Install Herdr**, from [its download page](https://herdr.dev/download/) or in your terminal:
+
+   ```bash
+   curl -fsSL https://releases.herdr.dev/app/install.sh | sh
+   ```
+
+   If it ends with "Add ... to your PATH", do that: the tutor finds Herdr through its two commands, `herdr-app` and `hc`.
+3. **Open Herdr and start Claude Code in it**: choose Claude Code from the **+** in the tab bar.
+4. **Say "Teach me how tides work".** Claude asks once whether you want the panel. Say yes, and it opens beside Claude. From then on you can read and answer there.
+
+There is nothing else to download: the panel comes with the plugin. Saying yes copies it into Herdr as a mod, to `~/.config/herdr-app/mods/tutor`, once Herdr's own check has passed. The panel runs Python for the tutor's script, `hc` to send your answers to Claude, `herdr-app` to open panes, and your shell, which starts `claude` (or your own `launch` command) from the Tutor tab.
+
+| If | Then |
+|---|---|
+| Claude never asks about the panel | Run `herdr-app --version` and `hc --version` in that terminal. If either is not found, add `~/.local/bin` to your PATH, open a new tab in Herdr and start Claude there |
+| You said no, and want it after all | Tell Claude `panel on` |
+| The panel's letters look plain | Restart Herdr, which then loads the panel's own typeface |
+
+### Turning the panel on or off
 
 Change your mind by telling Claude `panel on` or `panel off`. "Off" closes the panel and keeps later sessions in the chat; a session you started from the Tutor tab keeps its panel until it ends. To take the panel out of Herdr altogether, say `remove the panel`.
 
@@ -156,6 +186,22 @@ This stays until you remove it yourself:
 - Windows is not supported or tested.
 - The tutor can be wrong. It cites a source for what it teaches and says "unverified" when it has none, so check anything that matters. For topics where a mistake can hurt someone, such as mains electricity or medication, it teaches the ideas and leaves the hands-on work to a professional.
 
-## Credits
+## Where it comes from
 
-Built on two MIT-licensed skills, [`socratic-tutor`](https://github.com/janestreet/agent_skills) by Jane Street and [`teach`](https://github.com/mattpocock/skills) by Matt Pocock, with ideas from [LearnHarness](https://github.com/amosblomqvist/learnharness) by Amos Blomqvist. The panel is set in Atkinson Hyperlegible Next by the Braille Institute. [NOTICE.md](./NOTICE.md) has the details and the licences.
+I used two skills for teaching with Claude, studied a third project, and wanted one tutor with the best of each.
+
+| Project | What I took from it | Choose it instead when |
+|---|---|---|
+| [`socratic-tutor`](https://github.com/janestreet/agent_skills) by Jane Street | Questions that make you predict and explain, strict grading, devil's advocate, tracked misconceptions, a map of your skills and a final check | You want pure questioning in the chat, with one small skill and nothing to set up |
+| [`teach`](https://github.com/mattpocock/skills) by Matt Pocock | Your mission first, lessons from trusted sources, knowledge before questions, reference sheets | You want a library of well-designed lesson pages to keep and come back to |
+| [LearnHarness](https://github.com/amosblomqvist/learnharness) by Amos Blomqvist | Ideas only, no text or code: predict, learn one step, then use it; a repair for each kind of miss; the smallest hint first | You want an app made for learning, with a knowledge graph and flashcards |
+
+What this one adds:
+
+- **The books are kept by a script.** The model judges your answers. Dates, credit and the review schedule are worked out in code, so they do not drift over weeks, and a new session picks up where the last one stopped.
+- **Knowing it later is what counts.** An idea is retained only once you have recalled it without help on two separate later days. A hint, a guess or a pick from a list never earns that.
+- **How sure you are matters.** You say "sure", "think" or "guess" with each answer, so a lucky guess is not taken for knowledge.
+- **Exams get real rehearsals.** Timed mock papers, marked against your exam's own pass rule, with every miss explained and brought back.
+- **A place to learn that is not a terminal.** The optional panel shows one lesson and one question at a time, and you can answer in it.
+
+The panel is set in Atkinson Hyperlegible Next by the Braille Institute. [NOTICE.md](./NOTICE.md) has the licences and the full credits.

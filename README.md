@@ -73,7 +73,7 @@ A curated collection of [Claude Code](https://code.claude.com/docs) plugins, pub
 ### ⚡ Productivity
 
 - **`message`** - Email, WhatsApp, Slack and social-post drafts with **live browser preview** across 22 destinations. Triggered by phrases like "draft an email to…", "write a WhatsApp message…" or "write a tweet…". Bun-powered preview server starts automatically.
-- **`tutor`** - Teaches you a topic over days and weeks: a lesson before every question, answers graded on their reasoning, spaced reviews and timed mock tests. Works in any terminal, with an optional panel in the Herdr desktop app.
+- **`tutor`** - Teaches you a topic over days and weeks: a lesson before every question, answers graded on their reasoning, spaced reviews and timed mock tests. An opinionated mix of Jane Street's `socratic-tutor`, Matt Pocock's `teach` and ideas from LearnHarness. Works in any terminal, with an [optional panel](./plugins/tutor/README.md#setting-up-the-panel) in the free Herdr desktop app.
 - **`mcp-google-workspace`** - Gmail, Drive and Calendar through your own Google OAuth client; 38 tools, several of which act as you. If you only need read access, Claude's built-in Google connectors are less setup.
 - **`mcp-n8n`** - n8n node and template lookup, workflow validation, and reading and writing workflows on your instance.
 - **`mcp-excalidraw`** - Hand-drawn diagrams with streaming animations, fullscreen editing, checkpoint/restore, export to excalidraw.com. Third-party hosted server.
