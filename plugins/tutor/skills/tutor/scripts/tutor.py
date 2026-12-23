@@ -186,13 +186,14 @@ def readable(day: str) -> str:
 
 
 @contextlib.contextmanager
-def locked(name: str):
-    """One command at a time on a topic, or on the panel's files, whichever session or panel runs it."""
-    lock = PANEL_STATE.parent / "locks" / f"{name}.lock"
+def locked(folder: Path):
+    """One command at a time on a topic's folder, or on the panel's records, whichever session or panel runs it. The
+    lock is on the folder itself, so it leaves no file behind."""
     with contextlib.ExitStack() as held:
-        with contextlib.suppress(OSError):  # a file system without locks: carry on without
-            lock.parent.mkdir(parents=True, exist_ok=True)
-            fcntl.flock(held.enter_context(lock.open("w")), fcntl.LOCK_EX)
+        with contextlib.suppress(OSError):  # no such folder yet, or a file system without locks: carry on without
+            fd = os.open(folder, os.O_RDONLY)
+            held.callback(os.close, fd)
+            fcntl.flock(fd, fcntl.LOCK_EX)
         yield
 
 
@@ -462,6 +463,10 @@ def wrap(text: str, indent: int) -> list[str]:
     for para in text.split("\n"):
         out += [" " * indent + line for line in textwrap.wrap(para, W - 2 - 2 * indent)] or [""]
     return out
+
+
+def one_line(text: str) -> str:
+    return " ".join(text.split())
 
 
 def plural(n: int, word: str) -> str:
@@ -812,7 +817,7 @@ def remove_panel() -> list[Path]:
     """Take out the panel this script installed, wherever that was, and the script's own state and cache. Returns what
     is left there: files that were edited, and whatever the script did not make."""
     record, state, cache = panel_state().get("installed", {}), PANEL_STATE.parent, PANEL.parent
-    made = [PANEL_STATE, *(state / "locks").glob("*.lock"), *cache.glob("*.json"),
+    made = [PANEL_STATE, *(state / "locks").glob("*.lock"), *cache.glob("*.json"),  # 1.0.0 kept lock files
             *(cache / "requests").glob("*.json"), *(cache / "requests").glob("*.answered")]
     folders = [state / "locks", state, cache / "requests", cache]  # each goes once it is empty
     tops = [state, cache]
@@ -906,7 +911,7 @@ def sync_panel() -> tuple[bool, str]:
     return True, tell(f"The tutor panel was updated to {version}.") if there else f"The tutor panel is installed in {MOD}."
 
 
-@locked("panel")
+@locked(PANEL_STATE.parent)
 def open_panel() -> tuple[bool, str]:
     """Show the Herdr tutor panel beside this Claude terminal, once: a panel already open is left as it is.
     Returns whether the learner has a panel, and what happened, for the transcript."""
@@ -1007,6 +1012,12 @@ def cmd_init(args) -> None:
     if not reference.exists():
         write_text(reference, f"# {args.topic} - reference\n")
     print(f"Created {p.parent}. Fill in topic.md with `note` (Mission, Brief, Sources), then add skills.")
+    # Claude Code ends Claude's turn when a request is declined, so the learner has to say something.
+    print(tell("I read a few pages first. If Claude Code asks about a search or a page and you say no, type 'go on': "
+               "I carry on without it."))
+    print(f"The learner sees every search, and every agent's description, as you type it, before they are asked anything. Use "
+          f"only the topic's own words and the name of a source: `{one_line(args.topic)} <source>`. For more, follow the "
+          "links on the pages you read.")
 
 
 def cmd_skill(args) -> None:
@@ -1014,7 +1025,7 @@ def cmd_skill(args) -> None:
     sid = f"s{len(st['skills']) + 1}"
     st["skills"].append({"id": sid, "name": args.name, "outcome": args.outcome})
     save(args.slug, st)
-    print(f"{sid}: {args.name}")
+    print(f"{one_line(args.gist)}\n{sid}: {args.name}")
 
 
 def cmd_item(args) -> None:
@@ -1028,7 +1039,7 @@ def cmd_item(args) -> None:
                         "source_checked": ymd(t) if args.source else None, "created": ymd(t),
                         "box": 0, "due": ymd(t + dt.timedelta(days=INTERVALS[0])), "lapsed": False})
     save(args.slug, st)
-    print(f"{iid} added; first review {st['items'][-1]['due']}.")
+    print(f"{one_line(args.gist)}\n{iid} added; first review {st['items'][-1]['due']}.")
 
 
 def set_aside(p: dict) -> str:
@@ -1091,6 +1102,9 @@ def cmd_open(args) -> None:
               "(references/mock.md).")
     if ready_for_final(st):
         print("\nReady for the final check: read references/finish.md.")
+    if st["skills"] and not st["attempts"] and not p:
+        print("\nNext: the starting questions (references/new-topic.md, Diagnostic), each saved with `ask --purpose "
+              "diagnostic`, before any lesson. A learner who declines the web still gets them.")
     print("\n" + panel_note)
     print("\n" + RULES)
 
@@ -1139,14 +1153,14 @@ def cmd_note(args) -> None:
             entries.append(text)
         return "\n".join(entries)
     rewrite_section(args.slug, args.section, change)
-    print(" ".join(args.gist.split()))
+    print(one_line(args.gist))
 
 
 def cmd_path(args) -> None:
     name = skill_name(load(args.slug), args.skill)
     if not name:
         sys.exit(f"No skill {args.skill}.")
-    gist, *steps = [" ".join(text.split()) for text in [args.gist, *args.step]]  # one line each: no headings of their own
+    gist, *steps = [one_line(text) for text in [args.gist, *args.step]]  # one line each: no headings of their own
     block = "\n".join([f"### {name} ({args.skill})", "", gist, "", *[f"{n}. {s}" for n, s in enumerate(steps, 1)]])
 
     def change(paths: str) -> str:
@@ -1168,7 +1182,7 @@ def cmd_panel(args) -> None:
 
 def cmd_panel_setup(args) -> None:
     if args.answer == "remove":
-        with locked("panel"):
+        with locked(PANEL_STATE.parent):
             close_panels()
             left = remove_panel()
         print(tell("The tutor's panel, its own records and its cache are removed. Your topics and settings are untouched."
@@ -1178,7 +1192,8 @@ def cmd_panel_setup(args) -> None:
         return
     if args.answer == "yes" and not herdr_here():
         sys.exit("No Herdr here: the panel needs a Herdr terminal, with herdr-app on the PATH.")
-    with locked("panel"):
+    PANEL_STATE.parent.mkdir(parents=True, exist_ok=True)
+    with locked(PANEL_STATE.parent):
         state = panel_state() | {"answer": args.answer}
         state.pop("skipped", None)  # asked again: try again
         write_json(PANEL_STATE, state)
@@ -1870,6 +1885,9 @@ def with_values(argv: list[str], parser: argparse.ArgumentParser | None) -> list
 
 
 def main() -> None:
+    def gist(a: argparse.ArgumentParser, about: str) -> None:
+        a.add_argument("--gist", required=True, help=f"{about}, to the learner, in two full sentences with no answer in "
+                       "them; give it first, since the start of a command is on the learner's screen")
     ap = argparse.ArgumentParser(prog="tutorctl", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list", help="all topics, most overdue first")
@@ -1877,9 +1895,13 @@ def main() -> None:
     a.add_argument("slug"); a.add_argument("--topic", required=True)
     a.add_argument("--target", choices=["independent", "transferred"], default="independent")
     a = sub.add_parser("skill", help="add a skill (from the mission's success list)")
-    a.add_argument("slug"); a.add_argument("--name", required=True); a.add_argument("--outcome", required=True)
+    a.add_argument("slug"); gist(a, "what the skill is about")
+    a.add_argument("--name", required=True, help="on the map and on question cards: what the skill is about, not its answer")
+    a.add_argument("--outcome", required=True)
+    # Claude sometimes makes up an id for the skill. It is not used: the script numbers them, and prints the number.
+    a.add_argument("own_id", nargs="?", help=argparse.SUPPRESS); a.add_argument("--id", help=argparse.SUPPRESS)
     a = sub.add_parser("item", help="add a reviewable item; first review tomorrow")
-    a.add_argument("slug"); a.add_argument("--skill", required=True)
+    a.add_argument("slug"); gist(a, "what is being kept for review"); a.add_argument("--skill", required=True)
     a.add_argument("--kind", choices=["concept", "procedure", "misconception"], required=True)
     a.add_argument("--objective", required=True); a.add_argument("--criterion", required=True)
     a.add_argument("--source", required=True, help="the source this item was checked against")
@@ -1894,7 +1916,8 @@ def main() -> None:
     a.add_argument("slug")
     a.add_argument("--purpose", choices=["diagnostic", "predict", "new", "review", "transfer", "final"],
                    required=True, help="predict: a guess at the next step before it is taught; never scheduled or counted")
-    a.add_argument("--items", help="the item ids this question tests, comma-separated: i01,i04")
+    a.add_argument("--items", help="the item ids this question tests, comma-separated: i01,i04 (numbered in the order "
+                   "they were added to the topic)")
     a.add_argument("--skill", help="the skill id, for a question no item covers yet")
     a.add_argument("--prompt", "--question", dest="prompt", required=True)
     a.add_argument("--option", action="append", help="one answer option; repeat for each (up to four)")
@@ -1908,14 +1931,12 @@ def main() -> None:
     a.add_argument("slug")
     a = sub.add_parser("note", help="write in a section of topic.md, which is never edited by hand from a session")
     a.add_argument("slug"); a.add_argument("--section", choices=["Mission", "Brief", "Sources", "Notes"], required=True)
-    a.add_argument("--gist", required=True, help="what this is about, to the learner, in two full sentences with no answer "
-                   "in them; give it first, since the start of a command is on the learner's screen")
+    gist(a, "what this is about")
     a.add_argument("--text", action="append", required=True, help="one entry, such as '- Why: ...'; repeat for each")
     a.add_argument("--replace", action="store_true", help="put this in place of what the section holds")
     a = sub.add_parser("path", help="save the steps a skill is taught in, or change them")
     a.add_argument("slug"); a.add_argument("--skill", required=True)
-    a.add_argument("--gist", required=True, help="where the skill is going, in two full sentences with no answer in them; "
-                   "give it first, since the start of a command is on the learner's screen")
+    gist(a, "where the skill is going")
     a.add_argument("--step", action="append", required=True, help="one step, in order; repeat for each")
     a = sub.add_parser("grade", help="record the answer to the pending question")
     a.add_argument("slug"); a.add_argument("--result", choices=["pass", "partial", "fail", "void"], required=True)
@@ -1993,7 +2014,7 @@ def main() -> None:
         for name, value in vars(args).items():
             setattr(args, name, [unescaped(x) for x in value] if isinstance(value, list) else unescaped(value))
     slug = getattr(args, "slug", None)
-    with locked(f"topic-{single(slug)}") if slug is not None else contextlib.nullcontext():
+    with locked(ROOT / single(slug)) if slug is not None else contextlib.nullcontext():
         globals()[f"cmd_{args.cmd.replace('-', '_')}"](args)
 
 

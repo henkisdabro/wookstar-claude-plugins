@@ -56,7 +56,7 @@ claude plugin install tutor@wookstar-claude-plugins
 
 The four rules allow the tutor's own command, reading and editing your topics folder, and reading the tutor's instructions, so an ordinary turn also runs without stopping you. If you move the topics folder, change the two `~/tutor` rules to match. The `env` line turns prompt suggestions off in all your Claude Code sessions.
 
-Claude still asks in two cases. It asks before it searches the web or opens a new site, mostly when a topic is new, so that you decide which sites it reads. And where a question needs real sums, it may ask to run the calculation, because a wrong number is worse than a prompt.
+Claude still asks in two cases. It asks before it searches the web or opens a new site, mostly when a topic is new, so that you decide which sites it reads. If you say no, Claude Code stops and waits for you: type `go on`, and the tutor carries on without that page. And where a question needs real sums, it may ask to run the calculation, because a wrong number is worse than a prompt.
 
 **3. Ask.**
 
@@ -146,7 +146,7 @@ Then restart Claude Code. If you use the panel, your next tutoring session updat
 ## Uninstalling
 
 1. If you use Herdr, close the Tutor tab.
-2. Tell Claude: `remove the panel`, even if you never used it. This takes out the tutor's own state and cache, and the panel wherever it was installed. Files you edited or added stay, and Claude lists them.
+2. Tell Claude: `remove the panel`, even if you never used it. This takes out the tutor's own state and cache, and the panel wherever it was installed. Files you edited or added stay, and Claude lists them. Make it the last thing you ask the tutor, because it writes its cache again the next time you use it.
 3. Remove the plugin:
 
    ```

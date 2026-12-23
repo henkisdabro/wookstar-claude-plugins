@@ -4,6 +4,15 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+
+- `tutor` 1.0.1: setting up a skill or saving an idea for review no longer shows the learner what a later question asks. `skill` and `item` now start with a line written to the learner (`--gist`), as `note` and `path` do, and the rest stays out of sight.
+- `tutor` 1.0.1: web searches and skill names no longer give away the answer to a starting question. Starting a topic tells Claude to search with the topic's own words and a source's name only, and a skill is named after the question it settles.
+- `tutor` 1.0.1: fewer red "Exit code 2" lines. `skill` accepts an id Claude makes up and numbers the skill itself, and the instructions spell out the `lesson`, `skill` and `item` commands in full and say how skills and items are numbered.
+- `tutor` 1.0.1: the starting questions are not skipped after a declined web search. Opening a new topic says they come next.
+- `tutor` 1.0.1: before it reads any page, Claude says what to do if you decline one: type "go on". Claude Code stops and waits after a decline, and nothing on screen said so.
+- `tutor` 1.0.1: after "remove the panel", a later command no longer brings `~/.local/state/tutor` back. The tutor keeps no lock files any more.
+
 ## [8.3.0] - 2026-12-23
 
 New plugin: **`tutor`** teaches you a topic over days and weeks, and brings each idea back until it holds.
