@@ -33,8 +33,8 @@ def tutor(tmp_path):
         return done.stderr if refused else done.stdout
 
     run("20270101", "init", "exam", "--topic", "Exam")
-    run("20270101", "skill", "exam", "--name", "Pawns", "--outcome", "State the pawn numbers")
-    run("20270101", "item", "exam", "--skill", "s1", "--kind", "concept", "--objective", "Pawns per side",
+    run("20270101", "skill", "exam", "--gist", "g", "--name", "Pawns", "--outcome", "State the pawn numbers")
+    run("20270101", "item", "exam", "--gist", "g", "--skill", "s1", "--kind", "concept", "--objective", "Pawns per side",
         "--criterion", "8", "--source", "rule book p.3")
     return run
 
@@ -181,8 +181,8 @@ def test_a_prompt_takes_the_first_answer_only(tutor, tmp_path):
 
 
 def test_every_card_is_70_columns_wide(tutor, tmp_path):
-    tutor("20270101", "skill", "exam", "--name", "A skill with a name longer than any card has room for", "--outcome", "x")
-    tutor("20270101", "item", "exam", "--skill", "s2", "--kind", "concept", "--objective", "o", "--criterion", "c",
+    tutor("20270101", "skill", "exam", "--gist", "g", "--name", "A skill with a name longer than any card has room for", "--outcome", "x")
+    tutor("20270101", "item", "exam", "--gist", "g", "--skill", "s2", "--kind", "concept", "--objective", "o", "--criterion", "c",
           "--source", "s")
     long = "A question long enough to wrap over several lines of the card, so the frame has to pad each one. " * 2
     cards = [
@@ -380,7 +380,7 @@ def test_a_guess_never_earns_credit(tutor, tmp_path):
 
 
 def test_one_question_on_two_items_counts_once_today(tutor, tmp_path):
-    tutor("20270101", "item", "exam", "--skill", "s1", "--kind", "concept", "--objective", "Bishops per side",
+    tutor("20270101", "item", "exam", "--gist", "g", "--skill", "s1", "--kind", "concept", "--objective", "Bishops per side",
           "--criterion", "2", "--source", "rule book p.3")
     tutor("20270102", "ask", "exam", "--purpose", "review", "--items", "i01,i02", "--prompt", "Both?",
           "--rubric", "x")
@@ -713,7 +713,17 @@ def test_remove_takes_out_what_the_tutor_installed_and_nothing_else(tutor, tmp_p
     removed = tutor("20270102", "panel-setup", "remove", env_extra=herdr | {"HERDR_APP_HOME": str(tmp_path / "other")})
     assert not mod.exists() and not cache.exists() and not (tmp_path / "state").exists()
     assert "Left" not in removed and (tmp_path / "panes").read_text() == "" and other.read_text() == "// theirs"
-    assert (tmp_path / "exam" / "state.json").exists()
+    # What comes after leaves no records of its own again, and none in the topic's folder.
+    tutor("20270102", "map", "exam", env_extra=herdr)
+    tutor("20270102", "open", "exam", env_extra=herdr)
+    assert not (tmp_path / "state").exists()
+    assert sorted(p.name for p in (tmp_path / "exam").iterdir()) == ["reference.md", "state.json", "topic.md"]
+
+    tutor("20270102", "panel-setup", "yes", env_extra=herdr)
+    (tmp_path / "state" / "locks").mkdir()
+    (tmp_path / "state" / "locks" / "topic-exam.lock").touch()  # from 1.0.0
+    tutor("20270102", "panel-setup", "remove", env_extra=herdr)
+    assert not (tmp_path / "state").exists()
 
     tutor("20270102", "panel-setup", "yes", env_extra=herdr)
     (mod / "main.js").write_text("// mine")
@@ -889,7 +899,8 @@ def test_text_survives_the_shell_and_the_locale(tutor, tmp_path):
 
 def test_the_help_and_the_rules_put_what_the_learner_may_not_see_last(tutor):
     # The start of a command is on the learner's screen before the question is answered.
-    for command, hidden in (("path", "--step STEP"), ("note", "--text TEXT")):
+    for command, hidden in (("path", "--step STEP"), ("note", "--text TEXT"), ("skill", "--outcome OUTCOME"),
+                            ("item", "--objective OBJECTIVE"), ("item", "--criterion CRITERION")):
         usage = flat(tutor("20270102", command, "--help")).split(" options:")[0]
         assert usage.index("--gist GIST") < usage.index(hidden)
     usage = flat(tutor("20270102", "ask", "--help")).split(" options:")[0]
@@ -906,13 +917,35 @@ def test_tutorctl_runs_the_script(tmp_path):
 
 def test_a_new_topic_reads_as_new(tutor, tmp_path):
     tutor("20270101", "init", "My Topic; ls", "--topic", "X", refused=True)
-    tutor("20270101", "skill", "exam", "--name", "Rooks", "--outcome", "x")
+    tutor("20270101", "skill", "exam", "--gist", "g", "--name", "Rooks", "--outcome", "x")
     assert "Rooks no ideas yet" in flat(tutor("20270101", "map", "exam"))
     assert "| never |" in tutor("20270101", "list")
     assert "No skill s9" in tutor("20270101", "ask", "exam", "--purpose", "new", "--skill", "s9", "--prompt", "Q?",
                                   "--rubric", "x", refused=True)
     (tmp_path / "exam" / "topic.md").write_text("## Mission\n\n- **Why**: pass it\n")
     assert "Mission: pass it" in tutor("20270101", "open", "exam")
+
+
+def test_the_learner_hears_how_to_go_on_after_a_declined_search(tutor):
+    created = tutor("20270101", "init", "new", "--topic", "New")  # before the first search
+    assert "Tell the learner" in created and "type 'go on'" in created
+
+
+def test_a_new_topic_says_what_a_search_may_hold(tutor):
+    # A search is on the learner's screen before the starting questions, so it names the topic, not its answer.
+    created = tutor("20270101", "init", "tides", "--topic", "How tides work")
+    assert "`How tides work <source>`" in created and "every search" in created
+
+
+def test_the_starting_questions_come_before_the_first_lesson(tutor):
+    starting = "Next: the starting questions"
+    tutor("20270101", "init", "new", "--topic", "New")
+    assert starting not in tutor("20270101", "open", "new")  # no skills to ask about yet
+    assert starting in tutor("20270101", "open", "exam")
+    tutor("20270101", "ask", "exam", "--purpose", "diagnostic", "--skill", "s1", "--prompt", "Q?", "--rubric", "x")
+    assert starting not in tutor("20270101", "open", "exam")
+    tutor("20270101", "grade", "exam", "--result", "fail", "--evidence", "e")
+    assert starting not in tutor("20270101", "open", "exam")
 
 
 def test_a_note_goes_into_its_section_and_only_its_gist_is_printed(tutor, tmp_path):
@@ -967,7 +1000,7 @@ def test_a_path_is_saved_without_showing_its_steps(tutor, tmp_path):
     topic = tmp_path / "exam" / "topic.md"
     by_hand = "- Pawns: 1. they move forward; 2. they take sideways"  # how a path was written before
     topic.write_text(topic.read_text().replace("## Paths\n", f"## Paths\n\n{by_hand}\n") + "\n- my own note\n")
-    tutor("20270101", "skill", "exam", "--name", "Rooks", "--outcome", "x")
+    tutor("20270101", "skill", "exam", "--gist", "g", "--name", "Rooks", "--outcome", "x")
 
     def save(sid, gist, *steps):
         return tutor("20270102", "path", "exam", "--skill", sid, "--gist", gist, *[x for s in steps for x in ("--step", s)])
@@ -1000,6 +1033,19 @@ Where rooks go.
     assert "No skill s9" in tutor("20270102", "path", "exam", "--skill", "s9", "--gist", "g", "--step", "x", refused=True)
 
 
+def test_a_skill_and_an_item_are_saved_without_showing_what_they_hold(tutor, tmp_path):
+    added = tutor("20270102", "skill", "exam", "--gist", "How rooks\nmove.", "--name", "Rooks", "--outcome", "SECRET")
+    assert added == "How rooks move.\ns2: Rooks\n"
+    added = tutor("20270102", "item", "exam", "--gist", "Something to keep.", "--skill", "s2", "--kind", "concept",
+                  "--objective", "SECRET", "--criterion", "SECRET", "--source", "SECRET")
+    assert added == "Something to keep.\ni02 added; first review 20270103.\n"
+    # An id of Claude's own is no error: the script's number is the one that counts, and it is printed.
+    assert "s3: Kings" in tutor("20270102", "skill", "exam", "--id", "kings", "--gist", "g", "--name", "Kings", "--outcome", "x")
+    assert "s4: Queens" in tutor("20270102", "skill", "exam", "queens", "--gist", "g", "--name", "Queens", "--outcome", "x")
+    skills = json.loads((tmp_path / "exam" / "state.json").read_text())["skills"]
+    assert [sk["id"] for sk in skills] == ["s1", "s2", "s3", "s4"] and skills[1]["outcome"] == "SECRET"
+
+
 def test_open_prints_todays_row_of_the_programme(tutor, tmp_path):
     (tmp_path / "exam" / "topic.md").write_text("## Programme\n\n| Date | Day | New work |\n|---|---|---|\n"
                                                "| 20270102 | Sat | Read pp10-22 |\n| 20270103 | Sun | Mock 2 |\n")
@@ -1011,7 +1057,7 @@ def test_open_starts_on_the_item_with_the_cleanest_record(tutor):
     tutor("20270102", "ask", "exam", "--purpose", "review", "--items", "i01", "--prompt", "Pawns per side?",
           "--rubric", "8")
     tutor("20270102", "grade", "exam", "--result", "fail", "--miss", "blank", "--evidence", "nothing came")
-    tutor("20270102", "item", "exam", "--skill", "s1", "--kind", "concept", "--objective", "Bishops per side",
+    tutor("20270102", "item", "exam", "--gist", "g", "--skill", "s1", "--kind", "concept", "--objective", "Bishops per side",
           "--criterion", "2", "--source", "rule book p.3")
     opened = tutor("20270103", "open", "exam")
     assert 0 < opened.index("- i02") < opened.index("- i01")
@@ -1020,11 +1066,11 @@ def test_open_starts_on_the_item_with_the_cleanest_record(tutor):
 
 
 def test_open_mixes_skills_and_puts_misses_first_before_the_cap(tutor):
-    tutor("20270101", "skill", "exam", "--name", "Rooks", "--outcome", "x")
+    tutor("20270101", "skill", "exam", "--gist", "g", "--name", "Rooks", "--outcome", "x")
     for n in range(6):  # six older pawn items, all due before the rook item
-        tutor("20270101", "item", "exam", "--skill", "s1", "--kind", "concept", "--objective", f"Pawn {n}",
+        tutor("20270101", "item", "exam", "--gist", "g", "--skill", "s1", "--kind", "concept", "--objective", f"Pawn {n}",
               "--criterion", "x", "--source", "p")
-    tutor("20270103", "item", "exam", "--skill", "s2", "--kind", "concept", "--objective", "Castling",
+    tutor("20270103", "item", "exam", "--gist", "g", "--skill", "s2", "--kind", "concept", "--objective", "Castling",
           "--criterion", "x", "--source", "p")
     tutor("20270105", "ask", "exam", "--purpose", "review", "--items", "i03", "--prompt", "Q?", "--rubric", "x")
     tutor("20270105", "grade", "exam", "--result", "fail", "--miss", "blank", "--evidence", "e")
@@ -1049,7 +1095,7 @@ def sit_and_submit(tutor, tmp_path, day, mid, keys, picks, items=None, timed=Tru
 def test_a_mock_is_exam_evidence_not_a_lapse_or_pacing(tutor, tmp_path):
     state = tmp_path / "exam" / "state.json"
     review(tutor, "20270102")  # i01: box 1, next review 20270105
-    tutor("20270102", "item", "exam", "--skill", "s1", "--kind", "concept", "--objective", "Bishops per side",
+    tutor("20270102", "item", "exam", "--gist", "g", "--skill", "s1", "--kind", "concept", "--objective", "Bishops per side",
           "--criterion", "2", "--source", "rule book p.3")
     assert "no item i09" in tutor("20270103", "queue", "exam", "x", "--skill", "s1", "--prompt", "Q?", "--option",
                                   "a", "--option", "b", "--answer", "a", "--rubric", "r", "--items", "i09", refused=True)
@@ -1065,7 +1111,7 @@ def test_a_mock_is_exam_evidence_not_a_lapse_or_pacing(tutor, tmp_path):
 
 
 def test_readiness_needs_papers_at_target_on_separate_days_and_scores_the_mock_skill(tutor, tmp_path):
-    tutor("20270101", "skill", "exam", "--name", "Mocks", "--outcome", "19+ on two unseen papers")
+    tutor("20270101", "skill", "exam", "--gist", "g", "--name", "Mocks", "--outcome", "19+ on two unseen papers")
     tutor("20270101", "exam", "exam", "--pass", "2/3", "--target", "3/3", "--papers", "2", "--mock-skill", "s2",
           "--part", "Pawns=s1")
     for day in ("20270102", "20270105", "20270112"):  # i01 to box 3: s1 is at target and ready for the final check
@@ -1096,7 +1142,7 @@ def test_readiness_needs_papers_at_target_on_separate_days_and_scores_the_mock_s
 
 
 def test_a_paper_without_a_part_that_must_be_all_right_is_no_pass(tutor, tmp_path):
-    tutor("20270101", "skill", "exam", "--name", "Rooks", "--outcome", "x")
+    tutor("20270101", "skill", "exam", "--gist", "g", "--name", "Rooks", "--outcome", "x")
     tutor("20270101", "exam", "exam", "--pass", "1/2", "--target", "2/2", "--part", "Rooks=s2", "--all-right", "Rooks")
     result = flat(sit_and_submit(tutor, tmp_path, "20270102", "1", "ab", "a,b"))  # both on s1, and both right
     assert "NOT A PASS" in result and "Your target (2 of 2): not yet" in result
