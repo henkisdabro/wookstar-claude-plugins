@@ -1096,7 +1096,32 @@ def cmd_rubric(args) -> None:
     p = load(args.slug)["pending"]
     if not p:
         sys.exit("Nothing pending: there is no question to grade.")
-    print(p["rubric"])
+    if set_aside(p) and p["asked"] != ymd(today()):
+        sys.exit(f"A {set_aside(p)} from an earlier day is not marked: grade it `void`, and teach its step again.")
+    # Claude Code puts the first lines of a command's output on the learner's screen, and folds the rest away. They may
+    # get a second try at this question, so a dozen lines that say nothing come first.
+    print("\n".join(["The rubric is further down.", *["."] * 11, p["rubric"]]))
+
+
+def cmd_path(args) -> None:
+    """Save a skill's path under Paths in topic.md. The script writes it because the learner sees a file edit in full,
+    and the steps answer the questions to come; of this command they see only the start, the gist."""
+    name = skill_name(load(args.slug), args.skill)
+    if not name:
+        sys.exit(f"No skill {args.skill}.")
+    gist, *steps = [" ".join(text.split()) for text in [args.gist, *args.step]]  # one line each: no headings of their own
+    block = "\n".join([f"### {name} ({args.skill})", "", gist, "", *[f"{n}. {s}" for n, s in enumerate(steps, 1)]])
+    topic_md = ROOT / args.slug / "topic.md"
+    lines = read_text(topic_md).splitlines() if topic_md.exists() else []
+    if "## Paths" not in lines:
+        lines += ["", "## Paths"]
+    start = lines.index("## Paths") + 1
+    end = next((n for n in range(start, len(lines)) if lines[n].startswith("## ")), len(lines))
+    paths, replaced = re.subn(rf"(?ms)^### [^\n]*\({args.skill}\)$.*?(?=^### |\Z)", lambda _: block + "\n\n",
+                              "\n".join(lines[start:end]))
+    lines[start:end] = ["", (paths if replaced else f"{paths.strip()}\n\n{block}").strip(), ""]
+    write_text(topic_md, "\n".join(lines).rstrip() + "\n")
+    print(f"{gist}\n\nSaved. Show the learner the line above; the steps are in topic.md.")
 
 
 def cmd_panel(args) -> None:
@@ -1849,6 +1874,11 @@ def main() -> None:
                    "is on the learner's screen")
     a = sub.add_parser("rubric", help="print the pending question's rubric, once the learner has answered")
     a.add_argument("slug")
+    a = sub.add_parser("path", help="save the steps a skill is taught in, or change them")
+    a.add_argument("slug"); a.add_argument("--skill", required=True)
+    a.add_argument("--gist", required=True, help="where the skill is going, in two full sentences with no answer in them; "
+                   "give it first, since the start of a command is on the learner's screen")
+    a.add_argument("--step", action="append", required=True, help="one step, in order; repeat for each")
     a = sub.add_parser("grade", help="record the answer to the pending question")
     a.add_argument("slug"); a.add_argument("--result", choices=["pass", "partial", "fail", "void"], required=True)
     a.add_argument("--assist", choices=["none", "hint", "choice", "taught"], default="none")

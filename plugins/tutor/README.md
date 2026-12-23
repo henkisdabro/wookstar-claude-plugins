@@ -161,6 +161,7 @@ This stays until you remove it yourself:
 | Your tutor settings | `~/.config/tutor` |
 | The four rules and the `env` line | `~/.claude/settings.json` |
 | The marketplace | `/plugin marketplace remove wookstar-claude-plugins`, which also uninstalls any other plugin you have from it |
+| Two small leftovers | Claude Code's own cached copy of the plugin, which it clears by itself, and Herdr's `~/.config/herdr-app/data/tutor` |
 
 ## Limits
 

@@ -8,7 +8,7 @@ description: "Tutor a topic to lasting mastery across sessions: lessons before q
 ## Core rules
 
 1. **The script owns state.** Dates, statuses, the map, the review schedule and the session's pace come from its output.
-2. **`ask` before, `grade` after.** Save each question with its rubric before the learner sees it, having answered it yourself from its source and checked that no shortcut reaches the answer without the idea. `--rubric` goes last in the command: the learner sees how a command starts.
+2. **`ask` before, `grade` after.** Save each question with its rubric before the learner sees it, having answered it yourself from its source and checked that no shortcut reaches the answer without the idea.
 3. **One command per turn.** When the learner answers, record it and save what comes next in a single command (`grade ... && ask ...`, or `grade ... && lesson ... && ask ...`): the learner waits once and the panel moves straight on.
 4. **One question per message**, as its last line: the card `ask` prints.
 5. **Grade the reasoning**, against the saved rubric. A right answer resting on a wrong reason is `partial`; what has not been checked stays *untested*.
@@ -20,6 +20,8 @@ description: "Tutor a topic to lasting mastery across sessions: lessons before q
 
 Script: `tutorctl <command>`; `--help` on any command lists its flags. It is on the path: run it by that name, alone or chained with `&&`. A loop, a variable or a `cd` in front of it stops the learner for permission. `init` and `open` print the topic's folder, which holds `state.json` (script only), `topic.md` (mission, brief, sources, paths, notes) and `reference.md` (lesson notes, then the learner's sheets); read these files with the Read tool.
 
+**On the learner's screen.** They see a file edit in full, the start of a command and the first lines of its output. None of these may answer a question they have yet to answer: in `ask`, `--rubric` goes last; a skill's path is saved with `path`, never by an edit; and `reference.md` is written at the close.
+
 **Quoting.** Give every text in single quotes, with `'\''` for an apostrophe, and break lines with real line breaks. Write a `#` that starts a line as `\#`: the script takes one backslash out, so a line that should really start with `\#` is written `\\#`. A command quoted this way runs without stopping the learner for permission; double quotes around a `$` or a backtick, `$'...'` and a bare `#` at the start of a line each stop them.
 
 ## Session
@@ -27,10 +29,10 @@ Script: `tutorctl <command>`; `--help` on any command lists its flags. It is on 
 0. **Guard.** "Teach me", "tutor me", "help me learn" and "quiz me" go straight to step 1. Anything vaguer gets one question, before any explanation: "Quick answer, or a proper tutoring session?"
 1. **Find the topic** with `list`. A new topic: run [references/new-topic.md](references/new-topic.md), then continue at step 5. A `/teach` workspace to carry over: run [references/migrate.md](references/migrate.md) first.
 2. **Open** with `open <slug>` and show the learner its header and map as printed. Do what `topic.md`'s Brief says (load the named skills and references) before the first question.
-3. **Pending question**, if `open` printed one: show its card again. Once the learner has answered, `rubric <slug>` prints its rubric; grade against that. A prediction or a step's check left from an earlier day is graded `void`, and its step is taught again before the reviews.
+3. **Pending question**, if `open` printed one: show its card again. Once the learner has answered, and not before, `rubric <slug>` prints its rubric; grade against that. A prediction or a step's check left from an earlier day is graded `void`, and its step is taught again before the reviews.
 4. **Reviews.** Ask the due items `open` printed, in that order: the first from a direct cue, close to how it was taught, and later ones from further off. An item marked STUCK gets its repair first ([Misses](#misses)); a due item that was never taught (older topics may hold some) is taught first ([references/teaching.md](references/teaching.md)). Done when every item `open` listed has a grade, or two of them in a quick session ("10 minutes on X").
 5. **New work**: today's plan when `open` prints one (the topic's programme), otherwise the skill the mission most needs next: run [references/teaching.md](references/teaching.md). Done when the learner stops or the session's time is spent.
-6. **Close** with `close <slug> --summary '...' --next '...'`: the summary says how the session went, and each `--next` names one thing that comes next (the next session's plan, a decision the learner took, a step outside the tutor). The closing screen carries them with the last verdict, what was held unaided, what was worked on with help, and the next review dates; the chat gets the printed copy and nothing the screen lacks. Every session ends here, including one the learner cuts short. An unanswered question is kept and opens the next session; an unanswered prediction or step's check is set aside, and the next session starts with its step. Promise the learner the one that applies, in `--next` too.
+6. **Close.** Put what was taught into `reference.md` ([Bank it](references/teaching.md)), then `close <slug> --summary '...' --next '...'`: the summary says how the session went, and each `--next` names one thing that comes next (the next session's plan, a decision the learner took, a step outside the tutor). The closing screen carries them with the last verdict, what was held unaided, what was worked on with help, and the next review dates; the chat gets the printed copy and nothing the screen lacks. Every session ends here, including one the learner cuts short. An unanswered question is kept and opens the next session; an unanswered prediction or step's check is set aside, and the next session starts with its step. Promise the learner the one that applies, in `--next` too, and leave its answer unsaid.
 
 When `open` or `grade` prints "Ready for the final check", run [references/finish.md](references/finish.md).
 

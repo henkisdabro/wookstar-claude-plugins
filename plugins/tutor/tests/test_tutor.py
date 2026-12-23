@@ -310,6 +310,9 @@ def test_close_says_what_the_next_day_does_with_an_open_question(tutor, kind, fl
         assert f"A {kind} is still open: from tomorrow it is set aside" in closed
         assert f"a {kind} left open" in next_day and "teach its step again" in next_day
         assert "show its card again" not in next_day
+        refused = tutor("20270103", "rubric", "exam", refused=True)
+        assert "`void`" in refused and "teach its step again" in refused
+    assert "x" in tutor("20270102", "rubric", "exam").splitlines()  # the same day it is still marked
 
 
 def test_each_command_takes_the_other_commands_name_for_the_same_text(tutor, tmp_path):
@@ -468,7 +471,9 @@ def test_a_pending_question_is_never_silently_replaced(tutor, tmp_path):
     # Its rubric waits for the answer: `open` names the command that prints it.
     opened = tutor("20270102", "open", "exam")
     assert "SECRET-RUBRIC" not in opened and "`rubric exam`" in opened
-    assert "SECRET-RUBRIC" in tutor("20270102", "rubric", "exam")
+    # Claude Code shows the learner the first lines of a command's output, and they may still get a second try.
+    printed = tutor("20270102", "rubric", "exam").splitlines()
+    assert printed.index("SECRET-RUBRIC") >= 12 and all(line.strip() for line in printed)
     # A mock would hide it and leave every later question blocked: it is graded or set aside first.
     tutor("20270102", "queue", "exam", "1", "--paper", paper(tmp_path, "abc"))
     assert "grade` it before the mock" in tutor("20270102", "sit", "exam", "1", refused=True)
@@ -882,8 +887,10 @@ def test_text_survives_the_shell_and_the_locale(tutor, tmp_path):
     assert recorded("\\# five", "--via", "panel") == "\\# five"  # the learner's own typing, not the skill's
 
 
-def test_the_rubric_is_the_last_thing_the_help_and_the_rules_show_in_an_ask(tutor):
+def test_the_help_and_the_rules_put_what_the_learner_may_not_see_last(tutor):
     # The start of a command is on the learner's screen before the question is answered.
+    usage = flat(tutor("20270102", "path", "--help")).split(" options:")[0]
+    assert usage.index("--gist GIST") < usage.index("--step STEP")
     usage = flat(tutor("20270102", "ask", "--help")).split(" options:")[0]
     assert usage.index("--rubric RUBRIC") > max(usage.index(f"--{x}") for x in ("prompt", "option", "keep-lesson", "tag"))
     assert "--rubric '...'`" in tutor("20270102", "open", "exam")
@@ -905,6 +912,43 @@ def test_a_new_topic_reads_as_new(tutor, tmp_path):
                                   "--rubric", "x", refused=True)
     (tmp_path / "exam" / "topic.md").write_text("## Mission\n\n- **Why**: pass it\n")
     assert "Mission: pass it" in tutor("20270101", "open", "exam")
+
+
+def test_a_path_is_saved_without_showing_its_steps(tutor, tmp_path):
+    topic = tmp_path / "exam" / "topic.md"
+    by_hand = "- Pawns: 1. they move forward; 2. they take sideways"  # how a path was written before
+    topic.write_text(topic.read_text().replace("## Paths\n", f"## Paths\n\n{by_hand}\n") + "\n- my own note\n")
+    tutor("20270101", "skill", "exam", "--name", "Rooks", "--outcome", "x")
+
+    def save(sid, gist, *steps):
+        return tutor("20270102", "path", "exam", "--skill", sid, "--gist", gist, *[x for s in steps for x in ("--step", s)])
+    printed = save("s1", "Where pawns go.", "SECRET one", "SECRET two\n## not a heading")
+    assert printed.startswith("Where pawns go.\n") and "SECRET" not in printed
+    save("s2", "Where rooks go.", "straight lines")
+    save("s1", "Pawns, again.", r"a \1 step")  # changed after an answer: this skill's block only
+    assert topic.read_text().split("## Paths\n")[1] == f"""
+{by_hand}
+
+### Pawns (s1)
+
+Pawns, again.
+
+1. a \\1 step
+
+### Rooks (s2)
+
+Where rooks go.
+
+1. straight lines
+
+## Notes
+
+- my own note
+"""
+    topic.write_text("# Exam\n\nNo headings left.\n")
+    save("s2", "Where rooks go.", "straight lines")
+    assert topic.read_text().startswith("# Exam\n\nNo headings left.\n\n## Paths\n\n### Rooks (s2)\n")
+    assert "No skill s9" in tutor("20270102", "path", "exam", "--skill", "s9", "--gist", "g", "--step", "x", refused=True)
 
 
 def test_open_prints_todays_row_of_the_programme(tutor, tmp_path):
