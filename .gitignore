@@ -47,4 +47,4 @@ node_modules/
 __pycache__/
 
 # Plugin eval run output
-evals/results/
+**/evals/results/

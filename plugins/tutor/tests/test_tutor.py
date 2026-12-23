@@ -1,0 +1,758 @@
+"""Tests for the tutor skill's state script, run as a subprocess on a temp root.
+
+Run from the repo root:
+    uv run --no-project --with pytest --with pytest-xdist pytest plugins/tutor/tests -q -n 8
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import unicodedata
+from pathlib import Path
+
+import pytest
+
+PLUGIN = Path(__file__).resolve().parents[1]
+TUTOR = PLUGIN / "skills/tutor/scripts/tutor.py"
+
+
+@pytest.fixture
+def tutor(tmp_path):
+    def run(day, *args, refused=False, at=None, terminal="t9", env_extra=None, script=TUTOR):
+        env = os.environ | {"TUTOR_ROOT": str(tmp_path), "TUTOR_TODAY": day,
+                            "TUTOR_PANEL_DIR": str(tmp_path / "panel"), "TUTOR_CONFIG": str(tmp_path / "config.json"),
+                            "TUTOR_STATE_DIR": str(tmp_path / "state"), "HERDR_APP_HOME": str(tmp_path / "herdr"),
+                            "HC_TERMINAL_ID": terminal, "TUTOR_NO_PANEL": "1",
+                            "TUTOR_NOW": str(at or 1_800_000_000)} | (env_extra or {})
+        done = subprocess.run([sys.executable, "-B", str(script), *args], env=env, capture_output=True,
+                              encoding="utf-8")
+        assert (done.returncode != 0) == refused, done.stderr
+        return done.stderr if refused else done.stdout
+
+    run("20270101", "init", "exam", "--topic", "Exam")
+    run("20270101", "skill", "exam", "--name", "Pawns", "--outcome", "State the pawn numbers")
+    run("20270101", "item", "exam", "--skill", "s1", "--kind", "concept", "--objective", "Pawns per side",
+        "--criterion", "8", "--source", "rule book p.3")
+    return run
+
+
+def review(tutor, day):
+    tutor(day, "ask", "exam", "--purpose", "review", "--items", "i01", "--prompt", "Pawns per side?",
+          "--rubric", "8")
+    return tutor(day, "grade", "exam", "--result", "pass", "--confidence", "sure", "--evidence", "8")
+
+
+def test_an_idea_is_retained_only_after_two_credited_reviews(tutor, tmp_path):
+    review(tutor, "20270102")
+    once = flat(tutor("20270102", "map", "exam"))
+    assert "Pawns ◐ 0/1" in once  # one mark per tracked idea: recalled once
+    assert "0 of 1 tracked ideas retained" in once and "0 of 1 skill all retained" in once
+
+    review(tutor, "20270105")
+    # The panel gets the change as status keys, so its celebration never depends on display wording.
+    assert json.loads((tmp_path / "panel" / "t9.json").read_text())["changes"] == [
+        {"skill": "Pawns", "from": "learning", "to": "independent"}]
+    done = flat(tutor("20270105", "map", "exam"))
+    assert "Pawns ● 1/1" in done
+    assert "1 of 1 tracked ideas retained" in done and "1 of 1 skill all retained" in done
+
+    # A miss sends the idea to recheck: no longer retained, though its box stays above zero.
+    tutor("20270112", "ask", "exam", "--purpose", "review", "--items", "i01", "--prompt", "Pawns?", "--rubric", "8")
+    tutor("20270112", "grade", "exam", "--result", "fail", "--miss", "blank", "--confidence", "sure", "--evidence", "6")
+    missed = flat(tutor("20270112", "map", "exam"))
+    assert "Pawns ! 0/1" in missed and "0 of 1 skill all retained" in missed
+
+
+def flat(card):
+    """A card's words without its frame or line breaks, to find a sentence that wraps."""
+    return " ".join(card.replace("│", " ").split())
+
+
+def paper(tmp_path, keys):
+    """A paper file: one three-option question per key, on skill s1, its rubric naming the key."""
+    f = tmp_path / "paper.json"
+    f.write_text(json.dumps([{"skill": "s1", "prompt": f"Question {n}?", "options": ["one", "two", "three"],
+                              "answer": key, "rubric": f"SECRET-KEY-{n}"} for n, key in enumerate(keys, 1)]))
+    return str(f)
+
+
+def test_mock_is_marked_against_the_key(tutor, tmp_path):
+    panel = tmp_path / "panel" / "t9.json"
+    tutor("20270102", "exam", "exam", "--pass", "2/3", "--part", "Part one=s1", "--all-right", "Part one")
+    tutor("20270102", "queue", "exam", "1", "--paper", paper(tmp_path, "abc"))
+    tutor("20270102", "sit", "exam", "1")
+    shown = json.loads(panel.read_text())
+    assert shown["phase"] == "mock" and "SECRET-KEY" not in panel.read_text() and '"answer"' not in panel.read_text()
+    assert [q["prompt"] for q in shown["mock"]["questions"]] == ["Question 1?", "Question 2?", "Question 3?"]
+    assert "no result before submission" in tutor("20270102", "mock", "exam", "1", refused=True)
+    assert "2 picks for 3 questions" in tutor("20270102", "submit", "exam", "1", "--picks", "a,c", refused=True)
+    assert "Question 2: 'd' is not a letter or x" in tutor("20270102", "submit", "exam", "1", "--picks", "a,d,c",
+                                                          refused=True)
+    assert "Question 3: '' is not" in tutor("20270102", "submit", "exam", "1", "--picks", "a,c,", refused=True)
+
+    tutor("20270102", "progress", "exam", "1", "--flags", "3")  # question 3 marked unsure, and answered right
+    result = tutor("20270102", "submit", "exam", "1", "--picks", "a,c,c")
+    assert "Continue button sends" in result  # the learner reads the result before the debrief starts
+    assert "MOCK 1 · 2 of 3" in result and "Missed: 2" in result and "picked c, key b" in result
+    assert "Right but marked unsure: question 3" in result and "SECRET-KEY-3" in result
+    assert "NOT A PASS - the rule: pass with 2 of 3, and every question right in Part one" in flat(result)
+    shown = json.loads(panel.read_text())
+    assert (shown["phase"], shown["result"]["right"], shown["result"]["passed"]) == ("mock-result", 2, False)
+    assert shown["result"]["parts"] == [{"name": "Part one", "right": 2, "total": 3, "all_right": True}]
+    assert shown["result"]["misses"][0] | {"options": None} == {
+        "n": 2, "prompt": "Question 2?", "options": None, "picked": "c", "key": "b",
+        "explanation": "SECRET-KEY-2", "part": "Pawns", "unsure": False, "must": True, "items": []}
+    # A miss no item covers would leave its skill's status untouched: the result says to add one once taught.
+    assert "No item covers this idea" in result
+    # every question comes back: the unsure hit to confirm, the sure hit on request
+    assert [(x["n"], x["explanation"]) for x in shown["result"]["unsure"]] == [(3, "SECRET-KEY-3")]
+    assert [x["n"] for x in shown["result"]["sure"]] == [1]
+
+    # Through the debrief the result stays one click away, above each question; not on another day.
+    tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "Why b?", "--rubric", "x")
+    shown = json.loads(panel.read_text())
+    assert (shown["phase"], shown["result"]["id"], shown["result"]["right"]) == ("question", "1", 2)
+    tutor("20270102", "grade", "exam", "--result", "pass", "--confidence", "sure", "--evidence", "e")
+    tutor("20270103", "open", "exam")
+    assert "result" not in json.loads(panel.read_text())
+
+    again = tutor("20270102", "submit", "exam", "1", "--picks", "a,b,c")  # a second try cannot improve the score
+    assert "already submitted" in again and "MOCK 1 · 2 of 3" in again
+    state = json.loads((tmp_path / "exam" / "state.json").read_text())
+    assert sum(a["purpose"] == "mock" for a in state["attempts"]) == 3
+    assert "MOCK 1 · 2 of 3" in tutor("20270102", "mock", "exam", "1")
+    assert "already submitted" in tutor("20270102", "progress", "exam", "1", "--picks", "a,b,c", refused=True)
+
+
+def test_an_interrupted_sitting_resumes_and_the_clock_decides_the_timed_result(tutor, tmp_path):
+    t0 = 1_800_000_000
+    tutor("20270102", "queue", "exam", "1", "--paper", paper(tmp_path, "abc"))
+    tutor("20270102", "sit", "exam", "1", at=t0)
+    tutor("20270102", "progress", "exam", "1", "--start", at=t0)
+    tutor("20270102", "progress", "exam", "1", "--picks", "a,c,", "--flags", "2", "--pos", "2", at=t0 + 600)
+    assert "Question 3: 'q' is not a letter, or nothing" in tutor("20270102", "progress", "exam", "1", "--picks",
+                                                                   "a,c,q", at=t0 + 601, refused=True)
+
+    # The panel closed and the session ended: a new session in another terminal finds the sitting as it was.
+    opened = tutor("20270102", "open", "exam", terminal="t10", at=t0 + 900)
+    assert "Mock 1 is under way (2 of 3 answered, 1 flagged, 30:00 left)" in opened
+    shown = json.loads((tmp_path / "panel" / "t10.json").read_text())
+    assert (shown["phase"], shown["mock"]["picks"], shown["mock"]["flags"], shown["mock"]["pos"]) == \
+        ("mock", ["a", "c", ""], [2], 2)
+    assert shown["mock"]["deadline"] == t0 + 45 * 60 and not shown["mock"]["time_up"]
+
+    # Past 45 minutes the answers saved before it are the timed result; later changes are overtime practice.
+    tutor("20270102", "progress", "exam", "1", "--picks", "a,b,c", at=t0 + 46 * 60, terminal="t10")
+    result = tutor("20270102", "submit", "exam", "1", "--picks", "a,b,c", at=t0 + 47 * 60, terminal="t10")
+    assert "MOCK 1 · 1 of 3" in result
+    assert "Overtime practice, not the result: 3 of 3 (2 answers changed after the time was up)" in flat(result)
+    assert "skipped, key c" in result
+
+
+def test_a_prompt_takes_the_first_answer_only(tutor, tmp_path):
+    review(tutor, "20270102")  # the verdict stays on show above the menu that follows it
+    asked = tutor("20270102", "prompt", "--slug", "exam", "--question", "Quick or full session?",
+                  "--option", "Quick", "--option", "Full")
+    rid = asked.split("(request ")[1].split(")")[0]
+    assert f"[panel answer {rid}]" in asked
+    shown = json.loads((tmp_path / "panel" / "t9.json").read_text())
+    assert (shown["phase"], shown["prompt"]["question"], shown["prompt"]["options"], shown["prompt"]["answer"]) == \
+        ("prompt", "Quick or full session?", ["Quick", "Full"], None)
+    assert shown["last"]["prompt"] == "Pawns per side?" and shown["last"]["feedback"]["result"] == "pass"
+    assert "another session" in tutor("20270102", "answer", rid, "--text", "Quick", "--via", "panel",
+                                      terminal="t3", refused=True)
+    assert "Recorded (panel): Quick" in tutor("20270102", "answer", rid, "--text", "Quick", "--via", "panel")
+    late = tutor("20270102", "answer", rid, "--text", "Full", refused=True)
+    assert 'Already answered in the panel: "Quick"' in late
+    shown = json.loads((tmp_path / "panel" / "t9.json").read_text())
+    assert (shown["prompt"]["answer"], shown["prompt"]["via"]) == ("Quick", "panel")
+    # An open question has no buttons, only the box; one with neither is refused.
+    tutor("20270102", "prompt", "--slug", "exam", "--question", "Why do you want this?")
+    shown = json.loads((tmp_path / "panel" / "t9.json").read_text())
+    assert (shown["prompt"]["options"], shown["prompt"]["free"]) == ([], True)
+    tutor("20270102", "prompt", "--question", "Q?", "--no-free", refused=True)
+    assert "AskUserQuestion" in tutor("20270102", "prompt", "--question", "Q?", "--option", "a", "--option", "b",
+                                      terminal="", refused=True)
+
+
+def test_every_card_is_70_columns_wide(tutor):
+    long = "A question long enough to wrap over several lines of the card, so the frame has to pad each one. " * 2
+    cards = [
+        tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--pos", "1 of 3", "--tag", "Apply",
+              "--prompt", long, "--option", long, "--option", "short", "--option", "third", "--rubric", "b"),
+        tutor("20270102", "followup", "exam", "--result", "partial", "--say", long, "--question", long),
+        tutor("20270102", "grade", "exam", "--result", "fail", "--assist", "choice", "--miss", "blank",
+              "--evidence", "a", "--feedback", long, "--feedback", "Source: rule book p.3"),
+        tutor("20270102", "ask", "exam", "--purpose", "predict", "--skill", "s1", "--prompt", long, "--rubric", "b"),
+        tutor("20270102", "map", "exam"),
+    ]
+    for card in cards:
+        fenced = card.split("```")[1].strip("\n").splitlines()
+        widths = {sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in line) for line in fenced}
+        assert widths == {70}, card
+
+
+def test_panel_shows_the_question_and_verdict_but_never_the_rubric(tutor, tmp_path):
+    panel = tmp_path / "panel" / "t9.json"
+    tutor("20270102", "ask", "exam", "--purpose", "review", "--items", "i01", "--prompt", "Pawns per side?",
+          "--rubric", "SECRET-RUBRIC", "--option", "six", "--option", "eight", "--pos", "1 of 1")
+    asked = panel.read_text()
+    assert "SECRET-RUBRIC" not in asked
+    shown = json.loads(asked)
+    assert (shown["phase"], shown["question"]["prompt"], shown["question"]["options"]) == \
+        ("question", "Pawns per side?", ["six", "eight"])
+
+    tutor("20270102", "followup", "exam", "--result", "fail", "--say", "Six counts only the middle files.",
+          "--question", "How many does Black start with?")
+    nudged = json.loads(panel.read_text())
+    assert (nudged["phase"], nudged["question"]["prompt"]) == ("question", "Pawns per side?")
+    assert nudged["question"]["followups"] == [{"result": "fail", "verdict": "✗ NOT YET",
+        "paragraphs": ["Six counts only the middle files."], "question": "How many does Black start with?"}]
+    assert "SECRET-RUBRIC" not in panel.read_text()
+
+    tutor("20270102", "grade", "exam", "--result", "pass", "--confidence", "sure", "--evidence", "eight",
+          "--feedback", "Right: 8 per side.")
+    graded = json.loads(panel.read_text())
+    assert graded["phase"] == "feedback"
+    assert graded["feedback"]["verdict"] == "✓ RIGHT"
+    assert graded["question"]["prompt"] == "Pawns per side?"
+    assert graded["today"] == ["pass"]
+    assert graded["feedback"]["review_on"] == "20270105"  # box 1, 3 days: the follow-up left the schedule alone
+    assert "SECRET-RUBRIC" not in panel.read_text()
+
+    tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "Next?", "--rubric", "x")
+    nxt = json.loads(panel.read_text())
+    assert (nxt["question"]["prompt"], nxt["last"]["feedback"]["verdict"]) == ("Next?", "✓ RIGHT")
+    assert nxt["question"]["followups"] == []  # a new question starts without the last one's follow-ups
+
+    # A verdict also stays above a lesson that follows it, and above that lesson's check.
+    tutor("20270102", "grade", "exam", "--result", "partial", "--miss", "mixup", "--evidence", "16",
+          "--feedback", "Not 16.")
+    tutor("20270102", "lesson", "exam", "--skill", "s1", "--title", "Two short-range pieces", "--part", "Side by side.",
+          "--source", "rule book p.3")
+    assert json.loads(panel.read_text())["last"]["feedback"]["verdict"] == "~ PARTLY"
+    tutor("20270102", "ask", "exam", "--purpose", "review", "--items", "i01", "--keep-lesson",
+          "--prompt", "Which piece moves straight but takes diagonally?", "--rubric", "The pawn")
+    repair = json.loads(panel.read_text())
+    assert (repair["lesson"]["title"], repair["last"]["feedback"]["verdict"]) == ("Two short-range pieces", "~ PARTLY")
+
+    # Practice (asked again today, with its lesson on show) is not recall: the schedule and "held" ignore it.
+    practised = tutor("20270102", "grade", "exam", "--result", "pass", "--confidence", "sure", "--evidence", "Pawns")
+    assert "i01: practice logged" in practised
+    tutor("20270102", "close", "exam", "--summary", "done", "--next", "Mock 3 first")
+    closed = json.loads(panel.read_text())
+    assert (closed["phase"], closed["held"], closed["practised"]) == ("closed", ["Pawns per side"], [])
+    # The closing screen keeps the last verdict (graded in the same command) and says what comes next.
+    assert (closed["last"]["feedback"]["verdict"], closed["next"]) == ("✓ RIGHT", ["Mock 3 first"])
+    assert (closed["skills"][0]["tracked"], closed["skills"][0]["retained"]) == (1, 0)  # i01 is in box 1: not solid yet
+    assert closed["skills"][0]["idea_states"] == ["once"]  # one block, recalled once
+
+
+def test_lesson_shows_in_the_panel_and_leaves_the_schedule_alone(tutor, tmp_path):
+    state = tmp_path / "exam" / "state.json"
+    before = json.loads(state.read_text())["items"]
+    printed = tutor("20270102", "lesson", "exam", "--skill", "s1", "--title", "The pawns",
+                    "--part", "| Who | Pawns |\n|---|---|\n| Each side | 8 |", "--source", "rule book p.3")
+    assert "| Each side | 8 |" in printed
+    shown = json.loads((tmp_path / "panel" / "t9.json").read_text())
+    assert (shown["phase"], shown["lesson"]) == ("lesson", {"skill": "Pawns", "title": "The pawns",
+        "parts": ["| Who | Pawns |\n|---|---|\n| Each side | 8 |"], "source": "rule book p.3"})
+    assert json.loads(state.read_text())["items"] == before
+
+    # A step's check applies the step, so the step stays on show above it until the answer is graded.
+    tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--keep-lesson",
+          "--prompt", "A piece can move back a square. Is it a pawn?", "--rubric", "No: a king")
+    shown = json.loads((tmp_path / "panel" / "t9.json").read_text())
+    assert (shown["phase"], shown["lesson"]["title"]) == ("question", "The pawns")
+    tutor("20270102", "grade", "exam", "--result", "pass", "--confidence", "sure", "--evidence", "a king")
+    assert "lesson" not in json.loads((tmp_path / "panel" / "t9.json").read_text())
+
+
+def test_a_prediction_is_never_counted_or_scheduled(tutor, tmp_path):
+    state = tmp_path / "exam" / "state.json"
+    before = json.loads(state.read_text())["items"]
+    card = tutor("20270102", "ask", "exam", "--purpose", "predict", "--skill", "s1",
+                 "--prompt", "White moves first. Which side gets more pawns?", "--rubric", "Neither: 8 each")
+    assert "a guess is fine" in card
+    graded = tutor("20270102", "grade", "exam", "--result", "fail", "--evidence", "said White")
+    assert "Today:" not in graded
+    assert "Pawns ○ 0/1" in flat(tutor("20270102", "map", "exam"))  # still not recalled
+    shown = json.loads((tmp_path / "panel" / "t9.json").read_text())
+    assert (shown["feedback"]["verdict"], shown["today"]) == ("○ NOT AS PREDICTED", [])
+    assert json.loads(state.read_text())["items"] == before
+
+
+def test_an_item_missed_on_two_days_is_stuck_until_it_is_repaired(tutor):
+    for day in ("20270102", "20270103"):
+        tutor(day, "ask", "exam", "--purpose", "review", "--items", "i01", "--prompt", "Pawns per side?",
+              "--rubric", "8")
+        graded = tutor(day, "grade", "exam", "--result", "pass", "--assist", "hint", "--miss", "mixup",
+                       "--evidence", "said 16, then 8 after a hint")
+        assert "Today: 0 of 1 right without help." in graded
+    opened = tutor("20270104", "open", "exam")
+    assert "STUCK: missed on 2 days (mixed up with a near-twin) - repair it first" in opened
+
+    # The repair: a lesson, then a question with it on show. Practice, so the box and the due date hold.
+    tutor("20270104", "lesson", "exam", "--skill", "s1", "--title", "Two short-range pieces", "--part", "Side by side.",
+          "--source", "rule book p.3")
+    tutor("20270104", "ask", "exam", "--purpose", "review", "--items", "i01", "--keep-lesson",
+          "--prompt", "Which piece moves straight but takes diagonally?", "--rubric", "Pawns")
+    assert "practice logged" in tutor("20270104", "grade", "exam", "--result", "pass", "--confidence", "sure",
+                                      "--evidence", "Pawns")
+    # Anything more today is practice too, so the map points to tomorrow, not "due today".
+    later = tutor("20270104", "map", "exam")
+    assert "Pawns" in later and "tomorrow" in later and "no reviews due" in later
+    reopened = tutor("20270105", "open", "exam")
+    assert "STUCK" not in reopened
+    assert "missed on 2 days (mixed up with a near-twin), repaired since: ask it plainly" in reopened
+    assert "due 20270104, box 0" in reopened
+
+
+def test_two_misses_in_five_ask_for_an_easier_question(tutor):
+    # The middle answer is a correct pick from options: no credit towards the schedule, but not a miss either.
+    for result, extra in [("partial", ["--miss", "blank"]), ("pass", ["--assist", "choice"]),
+                          ("fail", ["--miss", "slip"])]:
+        tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "Q?", "--rubric", "x")
+        graded = tutor("20270102", "grade", "exam", "--result", result, "--confidence", "think", "--evidence", "e",
+                       *extra)
+    assert "Today: 1 of 3 right without help. Below four in five: make the next one easier" in graded
+
+
+def test_a_guess_never_earns_credit(tutor):
+    tutor("20270102", "ask", "exam", "--purpose", "diagnostic", "--skill", "s1", "--prompt", "How many?",
+          "--rubric", "8")
+    placed = tutor("20270102", "grade", "exam", "--result", "pass", "--confidence", "guess", "--evidence", "8?",
+                   "--feedback", "Right, though you were guessing.")
+    assert "~ PARTLY THERE" in placed and "ALREADY YOURS" not in placed
+
+    tutor("20270102", "ask", "exam", "--purpose", "final", "--skill", "s1", "--prompt", "Final?", "--rubric", "x")
+    tutor("20270102", "grade", "exam", "--result", "pass", "--confidence", "guess", "--evidence", "lucky")
+    assert "finished" not in tutor("20270102", "list")
+
+    tutor("20270102", "ask", "exam", "--purpose", "final", "--skill", "s1", "--prompt", "Final?", "--rubric", "x")
+    tutor("20270102", "grade", "exam", "--result", "pass", "--confidence", "sure", "--evidence", "knew it")
+    assert "finished" in tutor("20270102", "list")
+
+
+def test_one_question_on_two_items_counts_once_today(tutor, tmp_path):
+    tutor("20270101", "item", "exam", "--skill", "s1", "--kind", "concept", "--objective", "Bishops per side",
+          "--criterion", "2", "--source", "rule book p.3")
+    tutor("20270102", "ask", "exam", "--purpose", "review", "--items", "i01,i02", "--prompt", "Both?",
+          "--rubric", "x")
+    tutor("20270102", "grade", "exam", "--result", "pass", "--confidence", "sure", "--evidence", "8 and 2")
+    assert json.loads((tmp_path / "panel" / "t9.json").read_text())["today"] == ["pass"]
+
+
+def test_topics_lists_each_topic_with_its_numbers(tutor):
+    topics = json.loads(tutor("20270102", "topics"))
+    assert [(x["slug"], x["due"], x["skills"], x["at_target"]) for x in topics] == [("exam", 1, 1, 0)]
+
+
+def test_a_pending_question_is_never_silently_replaced(tutor, tmp_path):
+    tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "First?", "--rubric", "x")
+    refusal = tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "Second?",
+                    "--rubric", "y", refused=True)
+    assert "A question is pending" in refusal
+    assert json.loads((tmp_path / "exam" / "state.json").read_text())["pending"]["prompt"] == "First?"
+    # A mock would hide it and leave every later question blocked: it is graded or set aside first.
+    tutor("20270102", "queue", "exam", "1", "--paper", paper(tmp_path, "abc"))
+    assert "grade` it before the mock" in tutor("20270102", "sit", "exam", "1", refused=True)
+    # Whatever the panel shows, `panel` brings the pending question back.
+    panel = tmp_path / "panel" / "t9.json"
+    panel.write_text(json.dumps(json.loads(panel.read_text()) | {"phase": "mock-result"}))
+    tutor("20270102", "panel", "exam")
+    assert json.loads(panel.read_text())["question"]["prompt"] == "First?"
+    assert json.loads(panel.read_text())["phase"] == "question"
+    # A question asked while a mock is under way is the newer of the two: it is shown first, then the mock again.
+    tutor("20270102", "grade", "exam", "--result", "void", "--evidence", "x")
+    tutor("20270102", "sit", "exam", "1")
+    tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "Third?", "--rubric", "x")
+    tutor("20270103", "open", "exam")
+    assert json.loads(panel.read_text())["phase"] == "question"
+    tutor("20270103", "grade", "exam", "--result", "void", "--evidence", "x")
+    tutor("20270103", "sit", "exam", "1")
+    assert json.loads(panel.read_text())["phase"] == "mock"
+
+
+def test_a_miss_stays_a_recheck_until_a_credited_review(tutor):
+    review(tutor, "20270102")
+    review(tutor, "20270105")
+    tutor("20270112", "ask", "exam", "--purpose", "review", "--items", "i01", "--prompt", "Pawns?", "--rubric", "8")
+    tutor("20270112", "grade", "exam", "--result", "fail", "--miss", "blank", "--evidence", "6")
+    tutor("20270113", "ask", "exam", "--purpose", "new", "--items", "i01", "--prompt", "Black's?", "--rubric", "8")
+    assert "recall is tested on 20270114" in tutor("20270113", "grade", "exam", "--result", "pass", "--confidence",
+                                                   "sure", "--evidence", "8")
+    assert "Pawns ! 0/1" in flat(tutor("20270113", "map", "exam"))
+    review(tutor, "20270114")
+    assert "Pawns ! 0/1" not in flat(tutor("20270114", "map", "exam"))
+
+
+def test_the_closing_screen_reports_only_this_session(tutor, tmp_path):
+    def shown():
+        return json.loads((tmp_path / "panel" / "t9.json").read_text())
+    review(tutor, "20270102")
+    tutor("20270105", "open", "exam")
+    tutor("20270105", "ask", "exam", "--purpose", "new", "--items", "i01", "--prompt", "Flawed?", "--rubric", "8")
+    tutor("20270105", "grade", "exam", "--result", "void", "--evidence", "misread")
+    review(tutor, "20270105")
+    tutor("20270105", "open", "exam")  # opened again: still the same session
+    tutor("20270105", "close", "exam", "--summary", "s")
+    assert [c["to"] for c in shown()["changes"]] == ["independent"]
+    assert (shown()["held"], shown()["practised"]) == (["Pawns per side"], [])
+    tutor("20270105", "close", "exam", "--summary", "again")
+    assert shown()["changes"] == []
+    # A set-aside question is not work done, and an overdue item answered as practice comes back tomorrow, not in the past.
+    tutor("20270120", "open", "exam")
+    tutor("20270120", "ask", "exam", "--purpose", "new", "--items", "i01", "--prompt", "Q?", "--rubric", "8")
+    tutor("20270120", "grade", "exam", "--result", "void", "--evidence", "misread")
+    tutor("20270120", "close", "exam", "--summary", "s")
+    assert shown()["practised"] == []
+    tutor("20270120", "ask", "exam", "--purpose", "new", "--items", "i01", "--prompt", "Q?", "--rubric", "8")
+    tutor("20270120", "grade", "exam", "--result", "pass", "--confidence", "sure", "--evidence", "8")
+    assert shown()["feedback"]["review_on"] == "20270121"
+    # The day counts towards the streak though it was never closed.
+    assert "streak 1 day" in flat(tutor("20270121", "map", "exam"))
+
+
+def test_a_hint_leaves_the_question_as_asked_and_survives_a_break(tutor, tmp_path):
+    tutor("20270102", "ask", "exam", "--purpose", "review", "--items", "i01", "--prompt", "Pawns per side?",
+          "--option", "6", "--option", "8", "--rubric", "the key is eight")
+    tutor("20270102", "followup", "exam", "--result", "partial", "--say", "No question", refused=True)
+    card = tutor("20270102", "followup", "exam", "--result", "hint", "--say", "Both sides have the same number.")
+    assert "─ HINT ─" in card and "NOT YET" not in card
+    question = json.loads((tmp_path / "panel" / "t9.json").read_text())["question"]
+    assert question["options"] == ["6", "8"] and question["followups"][0]["question"] is None
+    opened = tutor("20270103", "open", "exam")
+    assert "Since asked: Both sides have the same number." in opened
+    assert "--assist hint" in tutor("20270103", "grade", "exam", "--result", "pass", "--assist", "choice",
+                                    "--evidence", "8", refused=True)
+
+
+def stand_in(tmp_path, name, body):
+    """A program called `name` for the script to find: the PATH that has it."""
+    program = tmp_path / "bin" / name
+    program.parent.mkdir(exist_ok=True)
+    program.write_text(f"#!{sys.executable}\nimport json, os, pathlib, sys\ntmp = pathlib.Path({str(tmp_path)!r})\n{body}",
+                       encoding="utf-8")
+    program.chmod(0o755)
+    return f"{program.parent}:/usr/bin:/bin"
+
+
+@pytest.fixture
+def herdr(tmp_path):
+    """The environment of a Herdr terminal, with a stand-in for herdr-app: one terminal on screen, a pane list in the
+    file `panes`, an error for a pane that is gone, a check that fails while `broken` exists, and a first split that
+    comes too soon after an install (`fresh`)."""
+    path = stand_in(tmp_path, "herdr-app", """
+panes = tmp / "panes"
+have = panes.read_text().split() if panes.exists() else []
+if sys.argv[1] == "ls":
+    print(json.dumps({"spaces": [{"tabs": [{"terminals": [{"terminal": "t9", "pane": "p0"}]}]}]})); sys.exit()
+if sys.argv[1] == "check":
+    (tmp / "fresh").touch()
+    (pathlib.Path(sys.argv[2]) / "gpui-kit.d.ts").write_text("written by the check")
+    sys.exit("main.js: unexpected token" if (tmp / "broken").exists() else 0)
+command, args = sys.argv[2], json.loads(sys.argv[3])
+if command == "pane.split" and (tmp / "fresh").exists():
+    (tmp / "fresh").unlink(); print(json.dumps({"error": 'no mod "tutor" in mods/'})); sys.exit(1)
+elif command == "pane.split":
+    have.append(f"p{len(have) + 1}"); panes.write_text(" ".join(have)); print(json.dumps({"pane": have[-1]}))
+elif command == "pane.rename" and args["pane"] not in have:
+    print(json.dumps({"error": "no pane"})); sys.exit(1)
+else:
+    print(json.dumps({"ok": True}))
+""")
+    return {"TUTOR_NO_PANEL": "", "PATH": path}
+
+
+ASKED = "has not been asked about the tutor's panel"
+
+
+def test_the_panel_opens_once_and_a_missing_one_is_never_claimed(tutor, tmp_path, herdr):
+    assert "Opened the tutor panel" in tutor("20270102", "panel-setup", "yes", env_extra=herdr)
+    assert "is open beside" in tutor("20270102", "open", "exam", env_extra=herdr)
+    assert "is open beside" in tutor("20270102", "panel", "exam", env_extra=herdr)
+    assert (tmp_path / "panes").read_text() == "p1"
+    (tmp_path / "panes").write_text("closed-by-the-learner")
+    assert "Opened the tutor panel" in tutor("20270102", "open", "exam", env_extra=herdr)
+    # Without the app, or for a terminal it does not show, the skill is sent to the chat instead.
+    tutor("20270102", "queue", "exam", "1", "--paper", paper(tmp_path, "abc"))
+    (tmp_path / "bin" / "herdr-app").unlink()
+    assert "AskUserQuestion" in tutor("20270102", "prompt", "--question", "Q?", refused=True, env_extra=herdr)
+    assert not list((tmp_path / "panel" / "requests").glob("*.json"))
+    sat = tutor("20270102", "sit", "exam", "1", env_extra=herdr)
+    assert "herdr-app is not installed" in sat and "AskUserQuestion" in sat
+
+
+def test_the_panel_question_is_asked_once_and_no_keeps_everything_in_the_chat(tutor, tmp_path, herdr):
+    for asked in (tutor("20270102", "list", env_extra=herdr), tutor("20270102", "open", "exam", env_extra=herdr),
+                  tutor("20270102", "prompt", "--question", "Q?", refused=True, env_extra=herdr)):
+        assert ASKED in asked and "`hc`" in asked and "tutorctl panel-setup no" in asked
+        assert "AskUserQuestion instead" not in asked
+    assert ASKED not in tutor("20270102", "list")  # started from the Tutor tab
+    assert ASKED not in tutor("20270102", "list", terminal="", env_extra=herdr)  # not a Herdr terminal
+
+    tutor("20270102", "panel-setup", "no", env_extra=herdr)
+    assert ASKED not in tutor("20270102", "list", env_extra=herdr)
+    assert "chose the chat" in tutor("20270102", "open", "exam", env_extra=herdr)
+    assert "AskUserQuestion" in tutor("20270102", "prompt", "--question", "Q?", refused=True, env_extra=herdr)
+    assert not (tmp_path / "herdr").exists()
+    # Nothing printed sends the learner to a panel they do not have.
+    lesson = tutor("20270102", "lesson", "exam", "--skill", "s1", "--title", "T", "--part", "P", "--source", "S",
+                   env_extra=herdr)
+    assert "in the panel" not in lesson
+    tutor("20270102", "queue", "exam", "1", "--paper", paper(tmp_path, "ab"))
+    tutor("20270102", "sit", "exam", "1", env_extra=herdr)
+    result = tutor("20270102", "submit", "exam", "1", "--picks", "a,a", env_extra=herdr)
+    assert "in the panel" not in result and "Relay the result" in result
+
+    assert "is installed" in tutor("20270102", "panel-setup", "yes", env_extra=herdr)  # the answer can change
+
+
+def test_yes_installs_a_panel_that_runs_on_its_own(tutor, tmp_path, herdr):
+    settings = tmp_path / "herdr" / "settings.json"
+    settings.parent.mkdir()
+    settings.write_text("{}")
+    os.utime(settings, (0, 0))
+    mod = tmp_path / "herdr" / "mods" / "tutor"
+
+    (tmp_path / "broken").touch()
+    failed = tutor("20270102", "panel-setup", "yes", env_extra=herdr)
+    assert "failed Herdr's check: main.js: unexpected token" in failed and "Carry on in the chat" in failed
+    assert not mod.exists()
+    (tmp_path / "broken").unlink()
+    assert "`tutorctl panel-setup yes` tries again" in tutor("20270102", "open", "exam", env_extra=herdr)
+    assert not mod.exists()  # not tried again until the learner asks, or the plugin is updated
+
+    tutor("20270102", "panel-setup", "yes", env_extra=herdr)
+    source = PLUGIN / "herdr" / "tutor"
+    bundled = {str(p.relative_to(source)) for p in source.rglob("*") if p.is_file()} - {"gpui-kit.d.ts", "jsconfig.json"}
+    assert {str(p.relative_to(mod)) for p in mod.rglob("*") if p.is_file()} == bundled | {"tutor.py"}
+    assert settings.read_text() == "{}" and settings.stat().st_mtime > 0  # touched, so Herdr loads the font
+    topics = json.loads(tutor("20270102", "topics", script=mod / "tutor.py"))
+    assert [x["slug"] for x in topics] == ["exam"]
+
+
+def test_a_plugin_update_refreshes_only_a_panel_nobody_edited(tutor, tmp_path, herdr):
+    mod = tmp_path / "herdr" / "mods" / "tutor"
+
+    def version(number):
+        """A copy of the plugin at another version, its panel changed: the path of its script."""
+        plugin = tmp_path / "plugins" / number
+        shutil.copytree(PLUGIN, plugin)
+        manifest = plugin / ".claude-plugin" / "plugin.json"
+        manifest.write_text(json.dumps(json.loads(manifest.read_text(encoding="utf-8")) | {"version": number}))
+        (plugin / "herdr" / "tutor" / "main.js").write_text(f"// {number}")
+        (plugin / "herdr" / "tutor" / "star.svg").unlink()
+        return plugin / "skills" / "tutor" / "scripts" / "tutor.py"
+
+    tutor("20270102", "panel-setup", "yes", env_extra=herdr)
+    (mod / "jsconfig.json").write_text("written by Herdr")  # not part of the panel, so not an edit
+    newer = version("9.0.1")
+    assert "The tutor panel was updated to 9.0.1." in tutor(
+        "20270102", "open", "exam", env_extra=herdr | {"TUTOR_NO_PANEL": "1"}, script=newer)  # from the Tutor tab too
+    assert (mod / "main.js").read_text() == "// 9.0.1" and not (mod / "star.svg").exists()
+    assert "updated" not in tutor("20270102", "open", "exam", env_extra=herdr, script=newer)
+
+    (mod / "main.js").write_text("// mine")
+    newest = version("9.0.2")
+    told = tutor("20270102", "open", "exam", env_extra=herdr, script=newest)
+    assert "was edited, so it was left alone" in told and "is open beside" in told  # and still used
+    assert "was edited" not in tutor("20270102", "open", "exam", env_extra=herdr, script=newest)
+    assert (mod / "main.js").read_text() == "// mine"
+
+
+def test_a_panel_the_tutor_did_not_install_is_never_touched(tutor, tmp_path, herdr):
+    theirs = tmp_path / "herdr" / "mods" / "tutor" / "main.js"
+    theirs.parent.mkdir(parents=True)
+    theirs.write_text("// theirs")
+    assert "did not install" in tutor("20270102", "panel-setup", "yes", env_extra=herdr)
+    assert "did not install" in tutor("20270102", "open", "exam", env_extra=herdr)
+    assert [p.name for p in theirs.parent.iterdir()] == ["main.js"] and theirs.read_text() == "// theirs"
+
+
+def started(tutor, tmp_path, *slug, program):
+    """Run the command the Tutor tab is given, with a stand-in for `program` that records what reached it."""
+    path = stand_in(tmp_path, program, """
+(tmp / "ran").write_text(json.dumps({"args": sys.argv[1:], "cwd": os.getcwd(), "env": dict(os.environ)}))
+""")
+    argv = json.loads(tutor("20270102", "start", *slug, env_extra={"SHELL": "/bin/bash"}))
+    env = {"PATH": path, "HOME": str(tmp_path), "HC_TERMINAL_ID": "t9"}
+    done = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
+                          start_new_session=True)
+    assert done.returncode == 0, done.stderr
+    ran = json.loads((tmp_path / "ran").read_text(encoding="utf-8"))
+    # Whatever starts: this pane is its panel, and no grey suggestion shows the answer.
+    assert (ran["env"]["TUTOR_NO_PANEL"], ran["env"]["CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION"]) == ("1", "false")
+    return ran
+
+
+def test_the_tutor_tab_starts_claude_in_the_topics_folder(tutor, tmp_path):
+    tutor("20270102", "open", "exam")
+    screen = tmp_path / "panel" / "t9.json"
+    assert screen.exists()
+    ran = started(tutor, tmp_path, "exam", program="claude")
+    assert ran["args"][-2:] == ["--", "/tutor:tutor exam"] and "Bash(tutorctl *)" in ran["args"]
+    assert os.path.samefile(ran["cwd"], tmp_path)
+    assert not screen.exists()  # the screen of an earlier session in this terminal
+    assert started(tutor, tmp_path, program="claude")["args"][-1] == "/tutor:tutor"  # a new topic has no slug yet
+    assert "No topic 'nope'" in tutor("20270102", "start", "nope", refused=True)
+
+
+def test_a_launch_command_gets_the_slug_as_one_argument(tutor, tmp_path):
+    slug = "a b; touch $(echo pwned)"  # a folder made by hand can have any name
+    shutil.copytree(tmp_path / "exam", tmp_path / slug)
+    (tmp_path / "config.json").write_text(json.dumps({"launch": "learn --quietly"}))
+    ran = started(tutor, tmp_path, slug, program="learn")
+    assert ran["args"] == ["--quietly", slug]
+    assert not (tmp_path / "pwned").exists()
+
+
+def test_settings_place_the_topics_and_a_wrong_file_is_named(tutor, tmp_path):
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"root": str(tmp_path / "élan"), "timezone": "Pacific/Kiritimati"}), encoding="utf-8")
+    env = {"TUTOR_ROOT": ""}
+    assert str(tmp_path / "élan") in tutor("20270102", "init", "knots", "--topic", "Knots", env_extra=env)
+    tutor("", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "Q?", "--rubric", "x")
+    assert json.loads((tmp_path / "panel" / "t9.json").read_text(encoding="utf-8"))["updated"].endswith("+14:00")
+
+    for text, problem in [("{", "Expecting"), ("[]", "JSON object"), ('{"rot": "~/x"}', "unknown setting 'rot'"),
+                          ('{"root": 3}', "root must be text"), ('{"root": "topics"}', "root must be a full path"),
+                          ('{"timezone": "Mars/Olympus"}', "no timezone 'Mars/Olympus'")]:
+        config.write_text(text)
+        refusal = tutor("20270102", "list", refused=True)
+        assert str(config) in refusal and problem in refusal
+
+
+def test_text_survives_the_shell_and_the_locale(tutor, tmp_path):
+    # Claude Code stops for permission on a quoted line that starts with #, so the skill writes it as \\#.
+    printed = tutor("20270102", "lesson", "exam", "--skill", "s1", "--title", "Comments — naïve ✓",
+                    "--part", "\\# Heading\n\n```sh\n  \\# a comment\necho \\# kept\n```", "--source", "manual",
+                    env_extra={"PYTHONIOENCODING": "ascii"})
+    assert "# Heading\n\n```sh\n  # a comment\necho \\# kept\n```" in printed and "naïve ✓" in printed
+    assert "naïve ✓" in (tmp_path / "exam" / "state.json").read_text(encoding="utf-8")
+
+
+def test_tutorctl_runs_the_script(tmp_path):
+    env = {name: str(tmp_path / name) for name in ("TUTOR_ROOT", "TUTOR_PANEL_DIR", "TUTOR_CONFIG", "TUTOR_STATE_DIR")}
+    done = subprocess.run([str(PLUGIN / "bin" / "tutorctl"), "list"], env=os.environ | env | {"HC_TERMINAL_ID": ""},
+                          capture_output=True, encoding="utf-8")
+    assert done.stdout == f"No topics yet in {tmp_path / 'TUTOR_ROOT'}.\n", done.stderr
+
+
+def test_a_new_topic_reads_as_new(tutor, tmp_path):
+    tutor("20270101", "init", "My Topic; ls", "--topic", "X", refused=True)
+    tutor("20270101", "skill", "exam", "--name", "Rooks", "--outcome", "x")
+    assert "Rooks no ideas yet" in flat(tutor("20270101", "map", "exam"))
+    assert "| never |" in tutor("20270101", "list")
+    assert "No skill s9" in tutor("20270101", "ask", "exam", "--purpose", "new", "--skill", "s9", "--prompt", "Q?",
+                                  "--rubric", "x", refused=True)
+    (tmp_path / "exam" / "topic.md").write_text("## Mission\n\n- **Why**: pass it\n")
+    assert "Mission: pass it" in tutor("20270101", "open", "exam")
+
+
+def test_open_prints_todays_row_of_the_programme(tutor, tmp_path):
+    (tmp_path / "exam" / "topic.md").write_text("## Programme\n\n| Date | Day | New work |\n|---|---|---|\n"
+                                               "| 20270102 | Sat | Read pp10-22 |\n| 20270103 | Sun | Mock 2 |\n")
+    assert "Today's plan (topic.md programme): Sat · Read pp10-22" in tutor("20270102", "open", "exam")
+    assert "Today's plan" not in tutor("20270104", "open", "exam")
+
+
+def test_open_starts_on_the_item_with_the_cleanest_record(tutor):
+    tutor("20270102", "ask", "exam", "--purpose", "review", "--items", "i01", "--prompt", "Pawns per side?",
+          "--rubric", "8")
+    tutor("20270102", "grade", "exam", "--result", "fail", "--miss", "blank", "--evidence", "nothing came")
+    tutor("20270102", "item", "exam", "--skill", "s1", "--kind", "concept", "--objective", "Bishops per side",
+          "--criterion", "2", "--source", "rule book p.3")
+    opened = tutor("20270103", "open", "exam")
+    assert 0 < opened.index("- i02") < opened.index("- i01")
+    # The first open in a terminal started from the Tutor tab (TUTOR_NO_PANEL) uses that tab as its panel.
+    assert "Using the existing Tutor panel." in tutor("20270103", "open", "exam", terminal="t11")
+
+
+def test_open_mixes_skills_and_puts_misses_first_before_the_cap(tutor):
+    tutor("20270101", "skill", "exam", "--name", "Rooks", "--outcome", "x")
+    for n in range(6):  # six older pawn items, all due before the rook item
+        tutor("20270101", "item", "exam", "--skill", "s1", "--kind", "concept", "--objective", f"Pawn {n}",
+              "--criterion", "x", "--source", "p")
+    tutor("20270103", "item", "exam", "--skill", "s2", "--kind", "concept", "--objective", "Castling",
+          "--criterion", "x", "--source", "p")
+    tutor("20270105", "ask", "exam", "--purpose", "review", "--items", "i03", "--prompt", "Q?", "--rubric", "x")
+    tutor("20270105", "grade", "exam", "--result", "fail", "--miss", "blank", "--evidence", "e")
+    opened = tutor("20270106", "open", "exam", "--cap", "3")
+    due = [line.split()[1] for line in opened.splitlines() if line.startswith("- i")]
+    # Capped after choosing: the lapsed pawn item, the rook item, then one more pawn item.
+    assert len(due) == 3 and {"i03", "i08"} <= set(due)
+
+
+def sit_and_submit(tutor, tmp_path, day, mid, keys, picks, items=None, timed=True):
+    rows = json.loads(Path(paper(tmp_path, keys)).read_text())
+    for row, linked in zip(rows, items or []):
+        row["items"] = linked
+    (tmp_path / "paper.json").write_text(json.dumps(rows))
+    tutor(day, "queue", "exam", mid, "--paper", str(tmp_path / "paper.json"))
+    tutor(day, "sit", "exam", mid)
+    if timed:
+        tutor(day, "progress", "exam", mid, "--start")
+    return tutor(day, "submit", "exam", mid, "--picks", picks)
+
+
+def test_a_mock_is_exam_evidence_not_a_lapse_or_pacing(tutor, tmp_path):
+    state = tmp_path / "exam" / "state.json"
+    review(tutor, "20270102")  # i01: box 1, next review 20270105
+    tutor("20270102", "item", "exam", "--skill", "s1", "--kind", "concept", "--objective", "Bishops per side",
+          "--criterion", "2", "--source", "rule book p.3")
+    assert "no item i09" in tutor("20270103", "queue", "exam", "x", "--skill", "s1", "--prompt", "Q?", "--option",
+                                  "a", "--option", "b", "--answer", "a", "--rubric", "r", "--items", "i09", refused=True)
+    result = sit_and_submit(tutor, tmp_path, "20270103", "1", "ab", "b,b", items=[["i01"], ["i02"]])
+    assert "Debrief each miss" in result
+    items = {i["id"]: i for i in json.loads(state.read_text())["items"]}
+    # The miss on i01 is not a lapse: the box holds, and recall is tested tomorrow, after the debrief and repair.
+    assert (items["i01"]["box"], items["i01"]["lapsed"], items["i01"]["due"]) == (1, False, "20270104")
+    assert (items["i02"]["box"], items["i02"]["due"]) == (0, "20270103")  # a right pick moves nothing
+    tutor("20270103", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "Q?", "--rubric", "x")
+    assert "Today: 1 of 1 right without help." in tutor("20270103", "grade", "exam", "--result", "pass",
+                                                        "--confidence", "sure", "--evidence", "e")
+
+
+def test_readiness_needs_papers_at_target_on_separate_days_and_scores_the_mock_skill(tutor, tmp_path):
+    tutor("20270101", "skill", "exam", "--name", "Mocks", "--outcome", "19+ on two unseen papers")
+    tutor("20270101", "exam", "exam", "--pass", "2/3", "--target", "3/3", "--papers", "2", "--mock-skill", "s2",
+          "--part", "Pawns=s1")
+    for day in ("20270102", "20270105", "20270112"):  # i01 to box 3: s1 is at target and ready for the final check
+        review(tutor, day)
+    assert "Mocks" in tutor("20270112", "map", "exam") and "Ready for the final" not in tutor("20270112", "open", "exam")
+
+    assert "Your target (3 of 3): not yet" in flat(sit_and_submit(tutor, tmp_path, "20270112", "1", "abc", "a,b,a"))
+    sit_and_submit(tutor, tmp_path, "20270112", "2", "abc", "a,b,c")
+    sit_and_submit(tutor, tmp_path, "20270112", "3", "abc", "a,b,c")  # the same day: still one day at target
+    shown = json.loads((tmp_path / "panel" / "t9.json").read_text())
+    assert shown["result"]["readiness"]["line"] == "Timed mock days at your target (3/3): 1 of 2"
+    assert [p["at_target"] for p in shown["result"]["readiness"]["papers"]] == [False, True, True]
+    sit_and_submit(tutor, tmp_path, "20270113", "4", "abc", "a,b,c", timed=False)  # untimed: never qualifies
+    assert "Timed mock days at your target (3/3): 1 of 2" in flat(tutor("20270113", "map", "exam"))
+    sit_and_submit(tutor, tmp_path, "20270114", "5", "abc", "a,b,c")
+    mapped = flat(tutor("20270114", "map", "exam"))
+    assert "Timed mock days at your target (3/3): 2 of 2" in mapped and "Mocks mock papers" in mapped
+
+    # The trap, explained unaided after a paper, completes the mock skill; it has no items to hold back the final.
+    assert "Status: Mocks: in progress -> all retained" in tutor("20270114", "trap", "exam", "5", "--result", "pass",
+                                                                  "--evidence", "spotted that one option was true but off the point")
+    assert "Ready for the final check" in tutor("20270114", "open", "exam")
+
+
+def test_a_mock_marked_before_records_existed_is_imported_untimed(tutor, tmp_path):
+    state = tmp_path / "exam" / "state.json"
+    st = json.loads(state.read_text())
+    st["attempts"] += [{"id": f"a{n:03d}", "date": "20270102", "item": None, "skill": "s1", "purpose": "mock",
+                        "assist": "choice", "confidence": None, "result": "pass" if n < 3 else "fail",
+                        "evidence": "e", "family": None, "mock": "mock1", "prompt": "Q?", "rubric": "r"}
+                       for n in range(1, 4)]
+    state.write_text(json.dumps(st))
+    tutor("20270103", "exam", "exam", "--pass", "2/3")
+    assert "Timed mock days at your target (2/3): 0 of 1 (20270102: 2/3 ✓, untimed)" in flat(
+        tutor("20270103", "map", "exam"))
+    saved = json.loads(state.read_text())["mocks"]
+    assert [(m["id"], m["right"], m["total"], m["timed"]) for m in saved] == [("mock1", 2, 3, False)]

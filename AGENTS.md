@@ -1,8 +1,9 @@
 # wookstar-claude-plugins
 
 A Claude Code plugin marketplace. No build step: every plugin is a directory under `plugins/`, and
-it does not exist until it also has an entry in `.claude-plugin/marketplace.json`. The only unit
-tests are the message plugin's - `bun run test` in `plugins/message/skills/message/scripts/`. CI
+it does not exist until it also has an entry in `.claude-plugin/marketplace.json`. Two plugins have
+unit tests: message (`bun run test` in `plugins/message/skills/message/scripts/`) and tutor
+(`uv run --no-project --with pytest --with pytest-xdist pytest plugins/tutor/tests -n 8`). CI
 (`.github/workflows/ci.yml`) runs those, the validator and the personal-info scan below on every
 pull request.
 

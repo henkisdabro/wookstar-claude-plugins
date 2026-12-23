@@ -4,7 +4,7 @@
 [![Licence: MIT](https://img.shields.io/github/license/henkisdabro/wookstar-claude-plugins?color=green)](./LICENSE)
 [![Claude Code](https://img.shields.io/badge/built%20for-Claude%20Code-d97757)](https://code.claude.com/docs)
 
-A curated collection of [Claude Code](https://code.claude.com/docs) plugins, published as a plugin marketplace - **32 active plugins** across development, analytics, content, data and ops. 🎯 Pick what you need; every plugin installs on its own.
+A curated collection of [Claude Code](https://code.claude.com/docs) plugins, published as a plugin marketplace - **33 active plugins** across development, analytics, content, data and ops. 🎯 Pick what you need; every plugin installs on its own.
 
 > 🧪 **New in 8.2.0:** `prune-tests` finds and removes tests that guard no behaviour - dead, tautological, implementation-coupled or duplicated - in one cheap pass. Type `/prune-tests:prune-tests` to run it.
 >
@@ -27,7 +27,7 @@ A curated collection of [Claude Code](https://code.claude.com/docs) plugins, pub
 | 🛠️ [Development](#development) | 7 | PRP planning and containerisation, git and GitHub Actions with releases, test-suite pruning, React/Next.js rules, Shopify themes, browser userscripts, Google Apps Script |
 | 📊 [Analytics](#analytics) | 3 | GTM and GA4 guardrails that work with a CLI or the vendor's MCP server, GA4 BigQuery querying, Google Ads automation |
 | 🤖 [AI](#ai) | 2 | Claude model ID upgrades, Perplexity search MCP server |
-| ⚡ [Productivity](#productivity) | 4 | Rich-text email drafts, Gmail/Drive/Calendar, n8n, Excalidraw |
+| ⚡ [Productivity](#productivity) | 5 | Rich-text email drafts, a tutor with spaced reviews and mock tests, Gmail/Drive/Calendar, n8n, Excalidraw |
 | 📝 [Content](#content) | 6 | PDF extraction, OCR and parsing, Typst, Quarto slide decks, FFmpeg, YouTube search and transcription, AI-text humaniser |
 | 💹 [Data](#data) | 3 | Stocks, crypto, FX rates |
 | 🔧 [Utilities](#utilities) | 2 | MikroTik routers, weather |
@@ -73,6 +73,7 @@ A curated collection of [Claude Code](https://code.claude.com/docs) plugins, pub
 ### ⚡ Productivity
 
 - **`message`** - Email, WhatsApp, Slack and social-post drafts with **live browser preview** across 22 destinations. Triggered by phrases like "draft an email to…", "write a WhatsApp message…" or "write a tweet…". Bun-powered preview server starts automatically.
+- **`tutor`** - Teaches you a topic over days and weeks: a lesson before every question, answers graded on their reasoning, spaced reviews and timed mock tests. Works in any terminal, with an optional panel in the Herdr desktop app.
 - **`mcp-google-workspace`** - Gmail, Drive and Calendar through your own Google OAuth client; 38 tools, several of which act as you. If you only need read access, Claude's built-in Google connectors are less setup.
 - **`mcp-n8n`** - n8n node and template lookup, workflow validation, and reading and writing workflows on your instance.
 - **`mcp-excalidraw`** - Hand-drawn diagrams with streaming animations, fullscreen editing, checkpoint/restore, export to excalidraw.com. Third-party hosted server.
@@ -194,6 +195,7 @@ A few more things to ask once the matching plugin is installed:
 | `model-id-upgrade` | *"A new Claude model is out - upgrade the model IDs in this repo."* |
 | `prune-tests` | `/prune-tests:prune-tests src/billing` |
 | `quarto-revealjs` | *"Turn these meeting notes into a slide deck."* |
+| `tutor` | *"Teach me how tides work, and quiz me until it sticks."* |
 
 If a plugin needs an API key or URL, Claude Code asks for it when you enable the plugin - see [Credentials](#credentials).
 
@@ -212,6 +214,7 @@ Skill-only plugins such as `shopify-developer`, `tampermonkey`, `humanise`, `pru
 | `typst` | Typst |
 | `quarto-revealjs` | Quarto |
 | `git-github` | uv, and the `gh` CLI for releases |
+| `tutor` | Python 3.9 or later, on macOS or Linux |
 | `model-id-upgrade` | uv and ripgrep |
 | `developer` | Docker or Podman for `/containerize` |
 | `mcp-coingecko`, `mcp-n8n`, `mcp-open-meteo`, `mcp-perplexity` | Node.js (`npx`) |
@@ -413,7 +416,7 @@ claude plugin validate .
 claude plugin eval plugins/developer
 ```
 
-Every pull request runs the validator, a personal-info scan and the `message` tests in CI. Each model-invoked skill has a trigger eval under its plugin's `evals/`.
+Every pull request runs the validator, a personal-info scan and the `message` and `tutor` tests in CI. Each model-invoked skill has a trigger eval under its plugin's `evals/`.
 
 For contributor guidelines (manifest rules, where servers are declared, version bumps, skill style), see **[AGENTS.md](./AGENTS.md)**.
 
@@ -423,7 +426,7 @@ For contributor guidelines (manifest rules, where servers are declared, version 
 
 Per-plugin READMEs:
 
-- **Toolkits** - [developer](./plugins/developer/README.md) · [documents](./plugins/documents/README.md) · [shopify-developer](./plugins/shopify-developer/README.md) · [humanise](./plugins/humanise/README.md) · [message](./plugins/message/README.md) · [react-best-practices](./plugins/react-best-practices/README.md) · [ffmpeg](./plugins/ffmpeg/README.md) · [google-tagmanager](./plugins/google-tagmanager/README.md) · [google-analytics](./plugins/google-analytics/README.md) · [google-ads-scripts](./plugins/google-ads-scripts/README.md) · [google-apps-script](./plugins/google-apps-script/README.md) · [tampermonkey](./plugins/tampermonkey/README.md) · [git-github](./plugins/git-github/README.md) · [model-id-upgrade](./plugins/model-id-upgrade/README.md) · [prune-tests](./plugins/prune-tests/README.md) · [typst](./plugins/typst/README.md) · [quarto-revealjs](./plugins/quarto-revealjs/README.md) · [media-tools](./plugins/media-tools/README.md)
+- **Toolkits** - [developer](./plugins/developer/README.md) · [documents](./plugins/documents/README.md) · [shopify-developer](./plugins/shopify-developer/README.md) · [humanise](./plugins/humanise/README.md) · [message](./plugins/message/README.md) · [react-best-practices](./plugins/react-best-practices/README.md) · [ffmpeg](./plugins/ffmpeg/README.md) · [google-tagmanager](./plugins/google-tagmanager/README.md) · [google-analytics](./plugins/google-analytics/README.md) · [google-ads-scripts](./plugins/google-ads-scripts/README.md) · [google-apps-script](./plugins/google-apps-script/README.md) · [tampermonkey](./plugins/tampermonkey/README.md) · [git-github](./plugins/git-github/README.md) · [model-id-upgrade](./plugins/model-id-upgrade/README.md) · [prune-tests](./plugins/prune-tests/README.md) · [typst](./plugins/typst/README.md) · [quarto-revealjs](./plugins/quarto-revealjs/README.md) · [media-tools](./plugins/media-tools/README.md) · [tutor](./plugins/tutor/README.md)
 - **MCP servers** - [mcp-excalidraw](./plugins/mcp-excalidraw/README.md) · [mcp-google-workspace](./plugins/mcp-google-workspace/README.md) · [mcp-mikrotik](./plugins/mcp-mikrotik/README.md) · [mcp-n8n](./plugins/mcp-n8n/README.md) · [mcp-open-meteo](./plugins/mcp-open-meteo/README.md) · [mcp-perplexity](./plugins/mcp-perplexity/README.md) · [mcp-alphavantage](./plugins/mcp-alphavantage/README.md) · [mcp-coingecko](./plugins/mcp-coingecko/README.md) · [mcp-currency-conversion](./plugins/mcp-currency-conversion/README.md)
 - **LSP servers** - [lsp-bash](./plugins/lsp-bash/README.md) · [lsp-css](./plugins/lsp-css/README.md) · [lsp-html](./plugins/lsp-html/README.md) · [lsp-json](./plugins/lsp-json/README.md) · [lsp-yaml](./plugins/lsp-yaml/README.md)
 
