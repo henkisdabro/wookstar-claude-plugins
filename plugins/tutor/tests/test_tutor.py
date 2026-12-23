@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -345,9 +346,21 @@ def test_one_question_on_two_items_counts_once_today(tutor, tmp_path):
     assert json.loads((tmp_path / "panel" / "t9.json").read_text())["today"] == ["pass"]
 
 
-def test_topics_lists_each_topic_with_its_numbers(tutor):
+def test_topics_lists_each_topic_with_its_numbers_and_nothing_else_in_the_folder(tutor, tmp_path):
+    (tmp_path / "README.md").write_text("my notes")
+    (tmp_path / "other").mkdir()
+    (tmp_path / "other" / "state.json").write_text('{"serial": 3}')  # another program's
     topics = json.loads(tutor("20270102", "topics"))
     assert [(x["slug"], x["due"], x["skills"], x["at_target"]) for x in topics] == [("exam", 1, 1, 0)]
+    listed = tutor("20270102", "list")
+    assert "`exam`" in listed and "README" not in listed and "other" not in listed
+
+
+def test_two_sessions_can_write_the_same_files_at_once(tutor, tmp_path):
+    with ThreadPoolExecutor(8) as pool:  # a command that fails raises here
+        list(pool.map(lambda _n: tutor("20270102", "open", "exam"), range(24)))
+    assert json.loads((tmp_path / "exam" / "state.json").read_text())["last_session"] == "20270102"
+    assert [p.name for p in (tmp_path / "exam").iterdir() if "tmp" in p.name] == []
 
 
 def test_a_pending_question_is_never_silently_replaced(tutor, tmp_path):
@@ -489,7 +502,8 @@ def test_the_panel_opens_once_and_a_missing_one_is_never_claimed(tutor, tmp_path
 def test_the_panel_question_is_asked_once_and_no_keeps_everything_in_the_chat(tutor, tmp_path, herdr):
     for asked in (tutor("20270102", "list", env_extra=herdr), tutor("20270102", "open", "exam", env_extra=herdr),
                   tutor("20270102", "prompt", "--question", "Q?", refused=True, env_extra=herdr)):
-        assert ASKED in asked and "`hc`" in asked and "tutorctl panel-setup no" in asked
+        assert ASKED in asked and "tutorctl panel-setup no" in asked
+        assert all(program in asked for program in ("Python", "`hc`", "`herdr-app`", "your shell", "`claude`"))
         assert "AskUserQuestion instead" not in asked
     assert ASKED not in tutor("20270102", "list")  # started from the Tutor tab
     assert ASKED not in tutor("20270102", "list", terminal="", env_extra=herdr)  # not a Herdr terminal
@@ -521,6 +535,7 @@ def test_yes_installs_a_panel_that_runs_on_its_own(tutor, tmp_path, herdr):
     (tmp_path / "broken").touch()
     failed = tutor("20270102", "panel-setup", "yes", env_extra=herdr)
     assert "failed Herdr's check: main.js: unexpected token" in failed and "Carry on in the chat" in failed
+    assert "`tutorctl panel-setup yes` tries again" in failed
     assert not mod.exists()
     (tmp_path / "broken").unlink()
     assert "`tutorctl panel-setup yes` tries again" in tutor("20270102", "open", "exam", env_extra=herdr)
@@ -535,33 +550,77 @@ def test_yes_installs_a_panel_that_runs_on_its_own(tutor, tmp_path, herdr):
     assert [x["slug"] for x in topics] == ["exam"]
 
 
+def test_a_settings_file_herdr_cannot_be_nudged_with_does_not_stop_the_install(tutor, tmp_path, herdr):
+    (tmp_path / "herdr").mkdir()
+    (tmp_path / "herdr" / "settings.json").symlink_to("/etc/hosts")  # somebody else's: it cannot be touched
+    assert "Opened the tutor panel" in tutor("20270102", "panel-setup", "yes", env_extra=herdr)
+
+
+def plugin_at(tmp_path, number):
+    """A copy of the plugin at another version, its panel changed (main.js and moon.svg differ, star.svg is gone,
+    extra.svg is new): the path of its script."""
+    plugin = tmp_path / "plugins" / number
+    shutil.copytree(PLUGIN, plugin)
+    manifest = plugin / ".claude-plugin" / "plugin.json"
+    manifest.write_text(json.dumps(json.loads(manifest.read_text(encoding="utf-8")) | {"version": number}))
+    (plugin / "herdr" / "tutor" / "main.js").write_text(f"// {number}")
+    (plugin / "herdr" / "tutor" / "star.svg").unlink()
+    for name in ("moon.svg", "extra.svg"):
+        (plugin / "herdr" / "tutor" / name).write_text(f"<!-- {number} -->")
+    return plugin / "skills" / "tutor" / "scripts" / "tutor.py"
+
+
 def test_a_plugin_update_refreshes_only_a_panel_nobody_edited(tutor, tmp_path, herdr):
     mod = tmp_path / "herdr" / "mods" / "tutor"
-
-    def version(number):
-        """A copy of the plugin at another version, its panel changed: the path of its script."""
-        plugin = tmp_path / "plugins" / number
-        shutil.copytree(PLUGIN, plugin)
-        manifest = plugin / ".claude-plugin" / "plugin.json"
-        manifest.write_text(json.dumps(json.loads(manifest.read_text(encoding="utf-8")) | {"version": number}))
-        (plugin / "herdr" / "tutor" / "main.js").write_text(f"// {number}")
-        (plugin / "herdr" / "tutor" / "star.svg").unlink()
-        return plugin / "skills" / "tutor" / "scripts" / "tutor.py"
-
     tutor("20270102", "panel-setup", "yes", env_extra=herdr)
     (mod / "jsconfig.json").write_text("written by Herdr")  # not part of the panel, so not an edit
-    newer = version("9.0.1")
-    assert "The tutor panel was updated to 9.0.1." in tutor(
+    newer = plugin_at(tmp_path, "9.0.9")
+    assert "The tutor panel was updated to 9.0.9." in tutor(
         "20270102", "open", "exam", env_extra=herdr | {"TUTOR_NO_PANEL": "1"}, script=newer)  # from the Tutor tab too
-    assert (mod / "main.js").read_text() == "// 9.0.1" and not (mod / "star.svg").exists()
-    assert "updated" not in tutor("20270102", "open", "exam", env_extra=herdr, script=newer)
+    assert (mod / "main.js").read_text() == "// 9.0.9" and not (mod / "star.svg").exists()
+    # A session still on the older version leaves the newer panel in place.
+    for older in (plugin_at(tmp_path, "9.0.1"), TUTOR):
+        assert "updated" not in tutor("20270102", "open", "exam", env_extra=herdr, script=older)
+        assert (mod / "main.js").read_text() == "// 9.0.9"
 
     (mod / "main.js").write_text("// mine")
-    newest = version("9.0.2")
+    newest = plugin_at(tmp_path, "9.0.10")
     told = tutor("20270102", "open", "exam", env_extra=herdr, script=newest)
     assert "was edited, so it was left alone" in told and "is open beside" in told  # and still used
     assert "was edited" not in tutor("20270102", "open", "exam", env_extra=herdr, script=newest)
     assert (mod / "main.js").read_text() == "// mine"
+
+
+def test_a_file_the_person_added_to_the_panel_is_never_overwritten(tutor, tmp_path, herdr):
+    mod = tmp_path / "herdr" / "mods" / "tutor"
+    tutor("20270102", "panel-setup", "yes", env_extra=herdr)
+    (mod / "extra.svg").write_text("mine")  # a name the next version starts to use
+    told = tutor("20270102", "open", "exam", env_extra=herdr, script=plugin_at(tmp_path, "9.0.1"))
+    assert "was edited, so it was left alone" in told
+    assert (mod / "extra.svg").read_text() == "mine" and (mod / "star.svg").exists()
+
+
+@pytest.mark.parametrize("installed", [False, True])
+def test_an_install_or_update_killed_partway_is_finished_by_the_next_session(tutor, tmp_path, herdr, installed):
+    mod = tmp_path / "herdr" / "mods" / "tutor"
+    if installed:
+        tutor("20270102", "panel-setup", "yes", env_extra=herdr)
+    script = plugin_at(tmp_path, "9.0.1")
+    files = sum(p.is_file() for p in (script.parents[3] / "herdr" / "tutor").rglob("*"))
+    (tmp_path / "killed.py").write_text(f"""
+import os, runpy, shutil, sys
+copy, left = shutil.copyfile, [2 * ({files} + 1)]  # the copy Herdr checks, then all of the panel but its last file
+def copyfile(*args, **more):
+    left[0] -= 1
+    return copy(*args, **more) if left[0] else os._exit(9)
+shutil.copyfile = copyfile
+sys.argv = [{str(script)!r}, "panel-setup", "yes"]
+runpy.run_path(sys.argv[0], run_name="__main__")
+""")
+    assert "Traceback" not in tutor("20270102", refused=True, env_extra=herdr, script=tmp_path / "killed.py")
+    done = tutor("20270102", "open", "exam", env_extra=herdr, script=script)
+    assert ("updated to 9.0.1" if installed else "The tutor panel is installed") in done
+    assert (mod / "main.js").read_text() == "// 9.0.1" and not (mod / "star.svg").exists()
 
 
 def test_a_panel_the_tutor_did_not_install_is_never_touched(tutor, tmp_path, herdr):
@@ -620,6 +679,8 @@ def test_settings_place_the_topics_and_a_wrong_file_is_named(tutor, tmp_path):
 
     for text, problem in [("{", "Expecting"), ("[]", "JSON object"), ('{"rot": "~/x"}', "unknown setting 'rot'"),
                           ('{"root": 3}', "root must be text"), ('{"root": "topics"}', "root must be a full path"),
+                          ('{"root": "~nobody-here/x"}', "root must be a full path"),
+                          (json.dumps({"root": str(config)}), "is not a folder"),
                           ('{"timezone": "Mars/Olympus"}', "no timezone 'Mars/Olympus'")]:
         config.write_text(text)
         refusal = tutor("20270102", "list", refused=True)
@@ -633,6 +694,20 @@ def test_text_survives_the_shell_and_the_locale(tutor, tmp_path):
                     env_extra={"PYTHONIOENCODING": "ascii"})
     assert "# Heading\n\n```sh\n  # a comment\necho \\# kept\n```" in printed and "naïve ✓" in printed
     assert "naïve ✓" in (tmp_path / "exam" / "state.json").read_text(encoding="utf-8")
+
+    # One backslash comes out, so \\\\# still gives a line that starts with \\#. The --name=text form is the same.
+    def recorded(text, *via):
+        rid = tutor("20270102", "prompt", "--question", "Q?").split("(request ")[1].split(")")[0]
+        return tutor("20270102", "answer", rid, f"--text={text}", *via).split(": ", 1)[1].rstrip("\n")
+    assert recorded("\\# five") == "# five" and recorded("\\\\# five") == "\\# five"
+    assert recorded("\\# five", "--via", "panel") == "\\# five"  # the learner's own typing, not the skill's
+
+
+def test_the_rubric_is_the_last_thing_the_help_and_the_rules_show_in_an_ask(tutor):
+    # The start of a command is on the learner's screen before the question is answered.
+    usage = flat(tutor("20270102", "ask", "--help")).split(" options:")[0]
+    assert usage.index("--rubric RUBRIC") > max(usage.index(f"--{x}") for x in ("prompt", "option", "keep-lesson", "tag"))
+    assert "--rubric '...'`" in tutor("20270102", "open", "exam")
 
 
 def test_tutorctl_runs_the_script(tmp_path):

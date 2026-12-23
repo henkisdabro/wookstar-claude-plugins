@@ -16,6 +16,8 @@ A script, not the model, keeps the dates, the schedule and the scores, so they s
 
 You need Claude Code on macOS or Linux, and Python 3.9 or later.
 
+**1. Install it.**
+
 ```
 /plugin marketplace add henkisdabro/wookstar-claude-plugins
 /plugin install tutor@wookstar-claude-plugins
@@ -23,20 +25,13 @@ You need Claude Code on macOS or Linux, and Python 3.9 or later.
 
 On Claude Code 2.1.275 or later, in one step: `/plugin install tutor --marketplace henkisdabro/wookstar-claude-plugins`
 
-Then ask:
-
-> Teach me how tides work
-
-Claude asks why you want to learn it, finds sources, asks a few questions to see where to start, and teaches the first step. Next time, say `what am I learning` or `/tutor:tutor <topic>`: the session opens on the reviews that are due.
-
-Things you can say at any point: `hint`, `just tell me`, `teach me first`, `easier`, `harder`, `show progress`, `mock test`, `stop`.
-
-### Fewer permission prompts
-
-Claude Code asks before it runs a new command or edits a file, and a tutoring session does both on most turns. To have an ordinary turn run without a prompt, add these rules to `~/.claude/settings.json`:
+**2. Keep the answers off your screen.** Claude saves each question together with its marking notes, in one command. Without the settings below, Claude Code shows you that command and asks your permission, so you can read the answer before you have tried the question. Grey prompt suggestions can give it away too. Add this to `~/.claude/settings.json`, then restart Claude Code:
 
 ```json
 {
+  "env": {
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
+  },
   "permissions": {
     "allow": [
       "Bash(tutorctl *)",
@@ -47,7 +42,15 @@ Claude Code asks before it runs a new command or edits a file, and a tutoring se
 }
 ```
 
-They allow the tutor's own command, edits in your topics folder, and reading the tutor's instructions. If you move the topics folder, change the second rule to match. Claude still asks before it searches the web for sources, mostly when a topic is new.
+The three rules allow the tutor's own command, edits in your topics folder, and reading the tutor's instructions, so an ordinary turn also runs without stopping you. If you move the topics folder, change the second rule to match. The `env` line turns prompt suggestions off in all your Claude Code sessions. Claude still asks before it searches the web for sources, mostly when a topic is new.
+
+**3. Ask.**
+
+> Teach me how tides work
+
+Claude asks why you want to learn it, finds sources, asks a few questions to see where to start, and teaches the first step. Next time, say `what am I learning` or `/tutor:tutor <topic>`: the session opens on the reviews that are due.
+
+Things you can say at any point: `hint`, `just tell me`, `teach me first`, `easier`, `harder`, `show progress`, `mock test`, `stop`.
 
 ## The same session, in the chat or in a panel
 
@@ -68,13 +71,13 @@ Nothing is missing in the chat. This is the lesson and question from the picture
 
 ### Turning the panel on or off
 
-The first time you use the tutor inside Herdr, Claude asks once whether you want the panel. If you say yes, the plugin copies a Herdr mod to `~/.config/herdr-app/mods/tutor`, and only after Herdr's own check has passed. The panel runs three programs: Python for the tutor's script, `hc` to send your answers to Claude, and `claude` to start sessions from the Tutor tab.
+The first time you use the tutor inside Herdr, Claude asks once whether you want the panel. If you say yes, the plugin copies a Herdr mod to `~/.config/herdr-app/mods/tutor`, and only after Herdr's own check has passed. The panel runs Python for the tutor's script, `hc` to send your answers to Claude, `herdr-app` to open panes, and your shell, which starts `claude` (or your own `launch` command) from the Tutor tab.
 
 Change your mind by telling Claude `panel on` or `panel off`. After "off", the files stay where they are; delete the folder if you want the panel out of Herdr too.
 
 To open the Tutor tab, choose **Tutor: topics and practice** in Herdr's command palette. It lists your topics with what is due, and picking one starts Claude underneath it. The first time, Claude Code asks in that lower pane whether you trust the topics folder; answer it there.
 
-A plugin update also updates the panel, and says so in one line. If you have edited the panel, or already had a mod called `tutor`, your files are left alone and Claude tells you.
+A plugin update also updates the panel, and says so in one line. If you have edited the panel or added a file it needs, or already had a mod called `tutor`, your files are left alone and Claude tells you.
 
 ## Your topics
 
@@ -86,7 +89,7 @@ Each topic is a folder of plain files in `~/tutor`:
 | `reference.md` | Your study notes, which grow as you learn |
 | `state.json` | The questions, answers and review dates. Written by the script only |
 
-Back the folder up, or keep it in git, like any other notes. Nothing in it is sent anywhere, beyond what Claude reads during a session.
+Back the folder up, or keep it in git, like any other notes. Your own files in it are never listed as topics, moved or renamed. Two things leave your computer: what Claude reads in a session, and a page you ask it to publish.
 
 ## Settings
 
@@ -104,9 +107,9 @@ All optional. Create `~/.config/tutor/config.json` with the ones you want:
 |---|---|---|
 | `root` | The folder your topics are in | `~/tutor` |
 | `timezone` | Where your day starts and ends, for review dates | The computer's own |
-| `launch` | A shell command the Tutor tab runs to start a session, with the topic's name as its argument | Plain `claude`, in the topics folder, with the rules above allowed |
+| `launch` | A shell command the Tutor tab runs to start a session, with the topic's name as its argument. It runs in zsh or bash, whichever is your shell, and in bash if yours is another | Plain `claude`, in the topics folder, with the three rules above allowed |
 
-For `launch`, a function in your shell's startup file works well. This one starts every session on Opus:
+For `launch`, a function in your `~/.zshrc` or `~/.bashrc` works well. This one starts every session on Opus:
 
 ```bash
 learn() { claude --model opus -- "/tutor:tutor $1"; }

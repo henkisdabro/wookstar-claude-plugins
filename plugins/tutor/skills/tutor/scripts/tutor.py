@@ -31,6 +31,7 @@ every test sets all four. TUTOR_TODAY (YYYYMMDD) and TUTOR_NOW (epoch seconds) o
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -66,8 +67,11 @@ def read_config() -> dict:
                 raise ValueError(f"unknown setting '{key}': there are root, timezone and launch")
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{key} must be text")
-        if not Path(config.get("root", "~")).expanduser().is_absolute():
-            raise ValueError("root must be a full path, or start with ~")
+        root = Path(os.path.expanduser(config.get("root", "~")))  # leaves the ~ of a user who does not exist
+        if not root.is_absolute():
+            raise ValueError("root must be a full path, or start with ~/")
+        if root.exists() and not root.is_dir():
+            raise ValueError(f"root is not a folder: {root}")
         if "timezone" in config:
             try:
                 ZoneInfo(config["timezone"])
@@ -111,7 +115,8 @@ MISSES = {"blank": "nothing came", "mixup": "mixed up with a near-twin", "slip":
 RULES = """Core rules: The script owns state. `ask` before, `grade` after. One question per message, as its last line.
 Relay every card the script prints exactly as printed, fence included.
 Grade the reasoning. Verdict first; name the miss (`--miss`); the smallest hint that unblocks goes by `followup`; then its repair.
-One turn, one command: `grade ... && ask ...`. Aim for four in five right without help.
+One turn, one command: `grade ... && ask ... --rubric '...'`, the rubric last, since the chat shows how a command starts.
+Aim for four in five right without help.
 Reviews: a new surface form, no skill label. Sourced: cite a read source, or say unverified."""
 
 
@@ -137,11 +142,25 @@ def read_json(p: Path) -> dict:
     return json.loads(read_text(p))
 
 
-def write_json(p: Path, data: dict) -> None:
+@contextlib.contextmanager
+def replacing(p: Path):
+    """Write a file whole or not at all: yields a temp file of this process's own, which then takes `p`'s place."""
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, p)
+    tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
+    try:
+        yield tmp
+        os.replace(tmp, p)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def write_text(p: Path, text: str) -> None:
+    with replacing(p) as tmp:
+        tmp.write_text(text, encoding="utf-8")
+
+
+def write_json(p: Path, data: dict) -> None:
+    write_text(p, json.dumps(data, indent=1, ensure_ascii=False) + "\n")
 
 
 def ymd(d: dt.date) -> str:
@@ -656,19 +675,24 @@ def next_review(state: dict, asked: dict, result: str) -> str | None:
     return None if result == "void" else min((next_due(state, i) for i in state["items"] if i["id"] in ids), default=None)
 
 
+def topics() -> list[tuple[str, dict]]:
+    """Every topic: its slug and its state. Whatever else the person keeps in the folder is none of the tutor's."""
+    found = [(d.name, read_json(d / "state.json")) for d in (sorted(ROOT.iterdir()) if ROOT.exists() else [])
+             if (d / "state.json").exists()]
+    return [(slug, st) for slug, st in found if isinstance(st, dict) and "skills" in st]
+
+
 def topics_overview() -> list[dict]:
     """Every topic's headline numbers, for the panel's Topics view."""
     out = []
-    for d in sorted(ROOT.iterdir()) if ROOT.exists() else []:
-        if (d / "state.json").exists():
-            st = read_json(d / "state.json")
-            dl = st.get("deadline")
-            left = (parse(dl["date"]) - today()).days if dl else None
-            out.append({"slug": d.name, "topic": st["topic"], "due": len(due_items(st)), "target_word": SHOWN[st["target"]],
-                        "retained": retained(st["items"]), "tracked": len(st["items"]),
-                        "at_target": count_at_target(st), "skills": len(st["skills"]),
-                        "last": st.get("last_session"), "streak": streak(st), "finished": bool(st.get("finished")),
-                        "deadline": {"label": dl["label"], "days": left} if dl and left >= 0 else None})
+    for slug, st in topics():
+        dl = st.get("deadline")
+        left = (parse(dl["date"]) - today()).days if dl else None
+        out.append({"slug": slug, "topic": st["topic"], "due": len(due_items(st)), "target_word": SHOWN[st["target"]],
+                    "retained": retained(st["items"]), "tracked": len(st["items"]),
+                    "at_target": count_at_target(st), "skills": len(st["skills"]),
+                    "last": st.get("last_session"), "streak": streak(st), "finished": bool(st.get("finished")),
+                    "deadline": {"label": dl["label"], "days": left} if dl and left >= 0 else None})
     return out
 
 
@@ -688,8 +712,8 @@ def herdr_app(*args: str, timeout: int = 10) -> subprocess.CompletedProcess:
 PANEL_QUESTION = f"""This is Herdr, and the learner has not been asked about the tutor's panel. Ask now, before anything else, with
 AskUserQuestion:
   Question: "Show lessons and questions in a panel beside Claude? You read and answer there. It is a Herdr mod, copied
-  to {MOD}, and it runs three programs: Python for the tutor's script, `hc` to send your answers to Claude, and
-  `claude` to start sessions from its Tutor tab."
+  to {MOD}. It runs Python for the tutor's script, `hc` to send your answers to Claude, `herdr-app` to open panes, and
+  your shell, which starts `claude` (or your own `launch` command) from its Tutor tab."
   Options: "Yes, add the panel" and "No, stay in the chat"
 Record the answer with `tutorctl panel-setup yes` or `tutorctl panel-setup no`, run your last tutorctl command again, then
 carry on. It is asked only once."""
@@ -733,10 +757,14 @@ def digest(p: Path) -> str | None:
     return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
 
 
+def version_number(version: str) -> tuple[int, ...]:
+    return tuple(map(int, re.findall(r"\d+", version)))
+
+
 def copy_mod(files: dict[str, Path], folder: Path) -> None:
     for name in sorted(files, key=lambda n: n == "main.js"):  # last, so Herdr reloads a complete panel
-        (folder / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(files[name], folder / name)
+        with replacing(folder / name) as tmp:
+            shutil.copyfile(files[name], tmp)
 
 
 def mod_problem(files: dict[str, Path]) -> str:
@@ -761,7 +789,7 @@ def sync_panel() -> tuple[bool, str]:
     had, there = record.get("files", {}), bool(record)
     if MOD.exists() and not there:
         return False, f"No Herdr panel: the tutor did not install {MOD}, so it was left alone."
-    if record.get("version") == version:
+    if there and version_number(record["version"]) >= version_number(version):  # a session may still run an older plugin
         return True, ""
     if state.get("skipped") == version:  # reported when it happened
         return there, "" if there else "No Herdr panel: it failed Herdr's check. `tutorctl panel-setup yes` tries again."
@@ -769,28 +797,37 @@ def sync_panel() -> tuple[bool, str]:
     files = {str(p.relative_to(source)): p for p in source.rglob("*") if p.is_file() and not p.name.startswith(".")
              and p.name not in ("gpui-kit.d.ts", "jsconfig.json")}  # Herdr's check writes these two into a mod
     files["tutor.py"] = Path(__file__).resolve()
+    hashes = {name: digest(p) for name, p in files.items()}
     problem = ""
-    if any(digest(MOD / name) != was for name, was in had.items()):
+    # Unedited: as it was installed, or already as this version has it, which is what an update cut short leaves.
+    if there and any(digest(MOD / name) not in (had.get(name), hashes.get(name)) for name in had.keys() | hashes.keys()):
         problem = (f"Tutor {version} has a newer panel, but the installed one was edited, so it was left alone. To "
                    f"replace it, delete {MOD} and run `tutorctl panel-setup yes`.")
     elif wrong := mod_problem(files):
-        problem = f"The tutor panel {version} was not installed, because it failed Herdr's check: {wrong}"
+        problem = (f"The tutor panel {version} was not installed, because it failed Herdr's check: {wrong}. "
+                   "`tutorctl panel-setup yes` tries again.")
     if problem:
         write_json(PANEL_STATE, state | {"skipped": version})
         return there, problem
+    installed = state | {"installed": {"folder": str(MOD), "version": version, "files": hashes}}
     try:
-        copy_mod(files, MOD)
+        if there:
+            copy_mod(files, MOD)
+            for name in had.keys() - files.keys():  # files this version no longer has
+                (MOD / name).unlink(missing_ok=True)
+            write_json(PANEL_STATE, installed)
+        else:
+            MOD.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=".tutor-", dir=MOD.parent) as tmp:
+                copy_mod(files, Path(tmp) / "tutor")
+                write_json(PANEL_STATE, installed)  # first: a folder with no record would read as somebody else's
+                os.rename(Path(tmp) / "tutor", MOD)
     except OSError as e:
-        if not there:
-            shutil.rmtree(MOD, ignore_errors=True)  # half a panel would read as somebody else's next time
         return there, f"The tutor panel could not be installed: {e}."
-    for name in had.keys() - files.keys():  # files this version no longer has
-        (MOD / name).unlink()
-    hashes = {name: digest(p) for name, p in files.items()}
-    write_json(PANEL_STATE, state | {"installed": {"folder": str(MOD), "version": version, "files": hashes}})
     settings = MOD.parents[1] / "settings.json"
-    if settings.exists():
-        settings.touch()  # Herdr re-reads its look, which is when it loads the panel's font
+    with contextlib.suppress(OSError):  # not the person's to touch: the font loads when Herdr next starts
+        if settings.exists():
+            settings.touch()  # Herdr re-reads its look, which is when it loads the panel's font
     return True, f"The tutor panel was updated to {version}." if there else f"The tutor panel is installed in {MOD}."
 
 
@@ -823,7 +860,7 @@ def split_panel(term: str) -> tuple[bool, str]:
                 herdr("pane.rename", pane=read_text(PANE).strip(), name="Tutor")  # fails once the pane is closed
                 return True, "The tutor panel is open beside this session."
             except ValueError:
-                PANE.unlink()
+                PANE.unlink(missing_ok=True)
         ls = json.loads(herdr_app("ls").stdout)
         pane = next((x["pane"] for sp in ls["spaces"] for tab in sp["tabs"] for x in tab["terminals"]
                      if x["terminal"] == term), None)
@@ -841,8 +878,7 @@ def split_panel(term: str) -> tuple[bool, str]:
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as e:
         return False, f"Could not open the tutor panel: {e}."
     try:
-        PANE.parent.mkdir(parents=True, exist_ok=True)
-        PANE.write_text(made["pane"], encoding="utf-8")
+        write_text(PANE, made["pane"])
         herdr("pane.rename", pane=made["pane"], name="Tutor")
         herdr("pane.focus", terminal=term)
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -855,31 +891,24 @@ def split_panel(term: str) -> tuple[bool, str]:
 def cmd_list(_args) -> None:
     if panel_unasked():
         print(PANEL_QUESTION + "\n")
-    rows, legacy = [], []
-    for d in sorted(ROOT.iterdir()) if ROOT.exists() else []:
-        if d.is_file() and d.suffix == ".md":
-            legacy.append(d.name)
-        elif (d / "state.json").exists():
-            st = read_json(d / "state.json")
-            last = st.get("last_session")
-            gap = (today() - parse(last)).days if last else None
-            at = count_at_target(st)
-            miscon = sum(i["kind"] == "misconception" and i["box"] < INDEPENDENT_BOX for i in st["items"])
-            rows.append((len(due_items(st)), -1 if gap is None else gap, d.name, st["topic"], at, len(st["skills"]), miscon,
-                         "finished" if st.get("finished") else ""))
-    if not rows and not legacy:
+    rows = []
+    for slug, st in topics():
+        last = st.get("last_session")
+        gap = (today() - parse(last)).days if last else None
+        at = count_at_target(st)
+        miscon = sum(i["kind"] == "misconception" and i["box"] < INDEPENDENT_BOX for i in st["items"])
+        rows.append((len(due_items(st)), -1 if gap is None else gap, slug, st["topic"], at, len(st["skills"]), miscon,
+                     "finished" if st.get("finished") else ""))
+    if not rows:
         print(f"No topics yet in {ROOT}.")
         return
-    if rows:
-        print("| Topic | At target | Due | Open misconceptions | Last session |")
-        print("|---|---|---|---|---|")
-        for due, gap, slug, topic, at, total, miscon, fin in sorted(rows, reverse=True):
-            print(f"| {topic} (`{slug}`) {fin} | {at}/{total} | {due} | {miscon} | {'never' if gap < 0 else f'{gap}d ago'} |")
-        top = max(rows)
-        if top[0]:
-            print(f"\nMost overdue: `{top[2]}` ({top[0]} due).")
-    for name in legacy:
-        print(f"Legacy single-file topic: {ROOT / name} - migrate it first (references/migrate.md).")
+    print("| Topic | At target | Due | Open misconceptions | Last session |")
+    print("|---|---|---|---|---|")
+    for due, gap, slug, topic, at, total, miscon, fin in sorted(rows, reverse=True):
+        print(f"| {topic} (`{slug}`) {fin} | {at}/{total} | {due} | {miscon} | {'never' if gap < 0 else f'{gap}d ago'} |")
+    top = max(rows)
+    if top[0]:
+        print(f"\nMost overdue: `{top[2]}` ({top[0]} due).")
 
 
 def cmd_init(args) -> None:
@@ -895,12 +924,12 @@ def cmd_init(args) -> None:
                      "attempts": [], "pending": None, "log": [], "session": None})
     topic_md = p.parent / "topic.md"
     if not topic_md.exists():
-        topic_md.write_text(f"---\ntopic: {args.topic}\nstarted: {t}\n---\n\n# {args.topic}\n\n"
-                            "## Mission\n\n- Why:\n- Success looks like:\n- Constraints:\n- Out of scope:\n\n"
-                            "## Brief\n\n## Sources\n\n## Paths\n\n## Notes\n", encoding="utf-8")
+        write_text(topic_md, f"---\ntopic: {args.topic}\nstarted: {t}\n---\n\n# {args.topic}\n\n"
+                             "## Mission\n\n- Why:\n- Success looks like:\n- Constraints:\n- Out of scope:\n\n"
+                             "## Brief\n\n## Sources\n\n## Paths\n\n## Notes\n")
     reference = p.parent / "reference.md"
     if not reference.exists():
-        reference.write_text(f"# {args.topic} - reference\n", encoding="utf-8")
+        write_text(reference, f"# {args.topic} - reference\n")
     print(f"Created {p.parent}. Fill topic.md (Mission, Brief, Sources), then add skills.")
 
 
@@ -1657,6 +1686,12 @@ def cmd_close(args) -> None:
         print("A question is still pending; it opens the next session.")
 
 
+def unescaped(value):
+    """Claude Code stops to ask about a command with a quoted line that starts with #, so the skill puts a backslash
+    in front. One comes out here: a line meant to start with \\# is written \\\\#."""
+    return re.sub(r"(?m)^([ \t]*)\\(\\*#)", r"\1\2", value) if isinstance(value, str) else value
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="tutorctl", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1684,12 +1719,14 @@ def main() -> None:
                    required=True, help="predict: a guess at the next step before it is taught; never scheduled or counted")
     a.add_argument("--items", help="the item ids this question tests, comma-separated: i01,i04")
     a.add_argument("--skill", help="the skill id, for a question no item covers yet")
-    a.add_argument("--prompt", required=True); a.add_argument("--rubric", required=True)
+    a.add_argument("--prompt", required=True)
     a.add_argument("--option", action="append", help="one answer option; repeat for each (up to four)")
     a.add_argument("--pos", help="position in the run, such as '2 of 4'")
     a.add_argument("--tag", help="Predict, Explain why, Spot the flaw, Apply, Connect, Recall or Build")
     a.add_argument("--keep-lesson", action="store_true",
                    help="keep the lesson on show above this question: a step's check applies the step, it does not recall it")
+    a.add_argument("--rubric", required=True, help="what a right answer holds; give it last, since the start of a command "
+                   "is on the learner's screen")
     a = sub.add_parser("grade", help="record the answer to the pending question")
     a.add_argument("slug"); a.add_argument("--result", choices=["pass", "partial", "fail", "void"], required=True)
     a.add_argument("--assist", choices=["none", "hint", "choice", "taught"], default="none")
@@ -1759,8 +1796,10 @@ def main() -> None:
     a.add_argument("slug"); a.add_argument("--summary", required=True)
     a.add_argument("--next", action="append",
                    help="what comes next, shown on the closing screen: the next session's plan, a decision made; repeat")
-    # Claude Code stops to ask about a command with a quoted line that starts with #, so the skill writes it as \#.
-    args = ap.parse_args([re.sub(r"(?m)^([ \t]*)\\#", r"\1#", a) for a in sys.argv[1:]])
+    args = ap.parse_args()
+    if getattr(args, "via", None) != "panel":  # the learner's own typing arrives as it is
+        for name, value in vars(args).items():
+            setattr(args, name, [unescaped(x) for x in value] if isinstance(value, list) else unescaped(value))
     globals()[f"cmd_{args.cmd.replace('-', '_')}"](args)
 
 
