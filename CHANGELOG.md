@@ -4,14 +4,42 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [8.3.0] - 2026-12-23
+
+New plugin: **`tutor`** teaches you a topic over days and weeks, and brings each idea back until it holds.
+
+It is my opinionated take on how Claude should teach. It combines what I liked best in three projects:
+
+- [`socratic-tutor`](https://github.com/janestreet/agent_skills) by Jane Street: questions that make you predict and explain, and strict grading
+- [`teach`](https://github.com/mattpocock/skills) by Matt Pocock: your mission first, and lessons from trusted sources before any question
+- [LearnHarness](https://github.com/amosblomqvist/learnharness) by Amos Blomqvist, for ideas only: predict, learn one step, use it, with a repair for each kind of miss
+
+What it adds: a script keeps the dates, credit and review schedule, so they do not drift; an idea counts as retained only once you have recalled it without help on two later days; you say how sure you are, so a lucky guess is not taken for knowledge; and exams get timed mock papers marked against their own pass rule. [Where it comes from](https://github.com/henkisdabro/wookstar-claude-plugins/blob/main/plugins/tutor/README.md#where-it-comes-from) has the full comparison, and says when one of the three suits you better.
+
+**To get it**, if you already use this marketplace:
+
+1. In your terminal: `claude plugin marketplace update wookstar-claude-plugins`, then `claude plugin install tutor@wookstar-claude-plugins`.
+2. Add the settings from [step 2 of its README](https://github.com/henkisdabro/wookstar-claude-plugins/blob/main/plugins/tutor/README.md#two-minute-start). They keep the answers off your screen and stop most permission prompts.
+3. Restart Claude Code and say "Teach me how tides work".
+
+That is all: it runs in the terminal you already use, and needs only Python 3.9 or later on macOS or Linux.
+
+**If you already use [Herdr](https://herdr.dev)**, the tutor can also show lessons and questions in a panel beside Claude. Start Claude Code in a Herdr terminal, and Claude offers it once. If you don't use Herdr, you miss nothing you need. [More about the panel](https://github.com/henkisdabro/wookstar-claude-plugins/blob/main/plugins/tutor/README.md#if-you-already-use-herdr).
+
+Nothing to do for your existing plugins - update as usual.
+
 ### Added
 
 - `tutor` 1.0.0: a new plugin that teaches a topic across sessions. Claude teaches a step before it asks about it, grades the reasoning rather than the answer, gives the smallest hint first, repairs each kind of miss in its own way, and brings every idea back on a growing schedule until it holds. Multiple-choice exams get timed mock tests against a pass rule you set. Topics are plain files in `~/tutor`. It works in any terminal; inside the [Herdr](https://herdr.dev) desktop app it can also show lessons and questions in a panel beside Claude, which it offers once and installs only if you say yes. Needs Python 3.9 or later on macOS or Linux. claude.ai and Cowork do not install it, because it ships a command in `bin/`.
+- `message` 4.6.0: a check before every preview (each point answered, plain words, links Gmail accepts, a word count), a second opinion on a high-stakes email, and the `humanise` skill run before the first preview. The skill also triggers on replies that start from reading a thread, and links meant for WhatsApp go on their own line.
+- `google-tagmanager` 3.1.0: a hook asks before risky `gtm` CLI commands (publishing a version, any delete, a workspace sync, `--force`) and blocks `gtm built-in-variables disable` on `gtm` 1.5.8 and older, where it is broken. The CLI reference drops two claims `gtm` contradicts and gains a list of pitfalls.
 - `google-analytics` 3.1.0: an Attribution pitfall group (session-scoped traffic dimensions are always last non-direct click; only the unprefixed dimensions follow the attribution model, and only for key events), custom definition limits the Admin API enforces, how to read an Admin API method's scopes, and a note that `ga reports run` caps rows unless `--limit` is set.
 - `message` 4.5.0: a draft can carry images. `![alt](shot.png)` shows in the preview where it sits in the text, and Copy for Gmail, the mail app, Teams or iMessage pastes it inline (Gmail and Outlook on the web store it as an inline attachment; Apple Mail, Outlook for Mac, Teams and Messages show it too). Every other destination takes the text only, and the preview adds a Copy image button per image (shortcut I) that puts the image alone on the clipboard for a second paste - the way Slack, WhatsApp and Telegram accept one. A missing file or a format other than PNG, JPEG or GIF is a build error instead of a broken image, and a screenshot wider than 1200 px is scaled down. Before this, an image built without error into a link no mail client could load.
 
 ### Fixed
 
+- `prune-tests` 1.0.9: fewer wrong deletions. Table-driven cases count as one only when a break shows their values are interchangeable, a test added by a bug fix is always a close call, and a case that must not match counts as a boundary. The self-check no longer asks the impossible of a test that never guarded anything.
+- `google-analytics` 3.0.2: the reference no longer says every `ga` write has `--dry-run`. Where the flag is missing, Claude shows the command and its payload for approval instead.
 - `message` 4.4.4: when a draft fails to build, the hook writes the `Build error:` line to `.claude/.message-preview-note`, so Claude fixes the fragment instead of falling back without knowing why, and it deletes its temporary log files.
 - `message` 4.4.3: the Copy button no longer reads "undefined" after two copies within a second and a half (C twice, or Copy then Open). Switching destination while "Copied" shows now restores the new destination's label, and in a thread the button moves on to the next post instead of going back to the one just copied.
 - `humanise` 4.7.2: text the user wrote, or whose layout they asked for, keeps its bold, labelled bullets, headings and tables. Patterns 14, 15 and 25 change only its wording there.
@@ -27,6 +55,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ### Changed
 
+- `humanise` 4.7.1: patterns brought up to date with Wikipedia's "Signs of AI writing" and its sources as of 7 December 2026.
 - `message` 4.4.0: SKILL.md reads the URL without a spurious exit 1, routes every fragment change through Write or Edit, gives a recipe for a dead preview and a Teams row, says where recipient addresses may come from, and adds brevity and plain-voice defaults to Structure and tone.
 
 ## [8.2.0] - 2026-11-18
