@@ -588,12 +588,15 @@ def todays_plan(slug: str) -> str:
     return ""
 
 
+WHY = re.compile(r"- (?:\*\*)?Why(?:\*\*:|:\*\*|:)\s*(\S.*)")  # the Mission's line the learner sees as their goal
+
+
 def mission_line(slug: str) -> str:
     topic_md = ROOT / slug / "topic.md"
     if topic_md.exists():
         lines = read_text(topic_md).splitlines()
         for n, line in enumerate(lines):
-            if (m := re.match(r"- (?:\*\*)?Why(?:\*\*:|:\*\*|:)\s*(\S.*)", line)):
+            if (m := WHY.match(line)):
                 why = [m[1].strip()]
                 for more in lines[n + 1:]:  # a Why wrapped onto indented lines
                     if not more.startswith("  ") or more.lstrip().startswith("- "):
@@ -1003,7 +1006,7 @@ def cmd_init(args) -> None:
     reference = p.parent / "reference.md"
     if not reference.exists():
         write_text(reference, f"# {args.topic} - reference\n")
-    print(f"Created {p.parent}. Fill topic.md (Mission, Brief, Sources), then add skills.")
+    print(f"Created {p.parent}. Fill in topic.md with `note` (Mission, Brief, Sources), then add skills.")
 
 
 def cmd_skill(args) -> None:
@@ -1103,24 +1106,53 @@ def cmd_rubric(args) -> None:
     print("\n".join(["The rubric is further down.", *["."] * 11, p["rubric"]]))
 
 
+def rewrite_section(slug: str, title: str, change) -> None:
+    """Put `change` of what stands under a heading of topic.md in its place, and leave the rest of the file alone.
+    Claude writes the file only this way: the learner sees a file edit in full, and what the file holds answers the
+    questions to come. Of a command they see the start, which is the gist."""
+    topic_md, heading = ROOT / slug / "topic.md", f"## {title}"
+    lines = read_text(topic_md).splitlines() if topic_md.exists() else []
+    if heading not in lines:
+        lines += ["", heading]
+    start = lines.index(heading) + 1
+    end = next((n for n in range(start, len(lines)) if lines[n].startswith("## ")), len(lines))
+    lines[start:end] = ["", change("\n".join(lines[start:end]).strip()).strip(), ""]
+    write_text(topic_md, "\n".join(lines).rstrip() + "\n")
+
+
+def cmd_note(args) -> None:
+    load(args.slug)
+    texts = [re.sub(r"(?m)^##? ", "### ", text).strip() for text in args.text]  # no sections of their own
+    if args.section == "Mission" and args.replace and not any(WHY.match(x) for text in texts for x in text.splitlines()):
+        sys.exit("Keep a `- Why: ...` line in the Mission: the learner sees it as their goal.")
+
+    def change(body: str) -> str:
+        entries = [] if args.replace else body.splitlines()
+        for text in texts:
+            bare = text[2:] if text.startswith("- ") else text
+            label = f"- {bare.partition(':')[0].replace('*', '').strip()}:"
+            if label in entries:  # one `init` left to fill in
+                entries[entries.index(label)] = f"- {bare}"
+                continue
+            if entries and not (text.startswith("- ") and entries[-1].startswith(("- ", "  "))):
+                entries.append("")
+            entries.append(text)
+        return "\n".join(entries)
+    rewrite_section(args.slug, args.section, change)
+    print(" ".join(args.gist.split()))
+
+
 def cmd_path(args) -> None:
-    """Save a skill's path under Paths in topic.md. The script writes it because the learner sees a file edit in full,
-    and the steps answer the questions to come; of this command they see only the start, the gist."""
     name = skill_name(load(args.slug), args.skill)
     if not name:
         sys.exit(f"No skill {args.skill}.")
     gist, *steps = [" ".join(text.split()) for text in [args.gist, *args.step]]  # one line each: no headings of their own
     block = "\n".join([f"### {name} ({args.skill})", "", gist, "", *[f"{n}. {s}" for n, s in enumerate(steps, 1)]])
-    topic_md = ROOT / args.slug / "topic.md"
-    lines = read_text(topic_md).splitlines() if topic_md.exists() else []
-    if "## Paths" not in lines:
-        lines += ["", "## Paths"]
-    start = lines.index("## Paths") + 1
-    end = next((n for n in range(start, len(lines)) if lines[n].startswith("## ")), len(lines))
-    paths, replaced = re.subn(rf"(?ms)^### [^\n]*\({args.skill}\)$.*?(?=^### |\Z)", lambda _: block + "\n\n",
-                              "\n".join(lines[start:end]))
-    lines[start:end] = ["", (paths if replaced else f"{paths.strip()}\n\n{block}").strip(), ""]
-    write_text(topic_md, "\n".join(lines).rstrip() + "\n")
+
+    def change(paths: str) -> str:
+        paths, replaced = re.subn(rf"(?ms)^### [^\n]*\({args.skill}\)$.*?(?=^### |\Z)", lambda _: block + "\n\n", paths)
+        return paths if replaced else f"{paths}\n\n{block}"
+    rewrite_section(args.slug, "Paths", change)
     print(f"{gist}\n\nSaved. Show the learner the line above; the steps are in topic.md.")
 
 
@@ -1874,6 +1906,12 @@ def main() -> None:
                    "is on the learner's screen")
     a = sub.add_parser("rubric", help="print the pending question's rubric, once the learner has answered")
     a.add_argument("slug")
+    a = sub.add_parser("note", help="write in a section of topic.md, which is never edited by hand from a session")
+    a.add_argument("slug"); a.add_argument("--section", choices=["Mission", "Brief", "Sources", "Notes"], required=True)
+    a.add_argument("--gist", required=True, help="what this is about, to the learner, in two full sentences with no answer "
+                   "in them; give it first, since the start of a command is on the learner's screen")
+    a.add_argument("--text", action="append", required=True, help="one entry, such as '- Why: ...'; repeat for each")
+    a.add_argument("--replace", action="store_true", help="put this in place of what the section holds")
     a = sub.add_parser("path", help="save the steps a skill is taught in, or change them")
     a.add_argument("slug"); a.add_argument("--skill", required=True)
     a.add_argument("--gist", required=True, help="where the skill is going, in two full sentences with no answer in them; "

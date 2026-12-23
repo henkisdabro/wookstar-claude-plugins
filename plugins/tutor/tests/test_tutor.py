@@ -889,8 +889,9 @@ def test_text_survives_the_shell_and_the_locale(tutor, tmp_path):
 
 def test_the_help_and_the_rules_put_what_the_learner_may_not_see_last(tutor):
     # The start of a command is on the learner's screen before the question is answered.
-    usage = flat(tutor("20270102", "path", "--help")).split(" options:")[0]
-    assert usage.index("--gist GIST") < usage.index("--step STEP")
+    for command, hidden in (("path", "--step STEP"), ("note", "--text TEXT")):
+        usage = flat(tutor("20270102", command, "--help")).split(" options:")[0]
+        assert usage.index("--gist GIST") < usage.index(hidden)
     usage = flat(tutor("20270102", "ask", "--help")).split(" options:")[0]
     assert usage.index("--rubric RUBRIC") > max(usage.index(f"--{x}") for x in ("prompt", "option", "keep-lesson", "tag"))
     assert "--rubric '...'`" in tutor("20270102", "open", "exam")
@@ -912,6 +913,54 @@ def test_a_new_topic_reads_as_new(tutor, tmp_path):
                                   "--rubric", "x", refused=True)
     (tmp_path / "exam" / "topic.md").write_text("## Mission\n\n- **Why**: pass it\n")
     assert "Mission: pass it" in tutor("20270101", "open", "exam")
+
+
+def test_a_note_goes_into_its_section_and_only_its_gist_is_printed(tutor, tmp_path):
+    topic = tmp_path / "exam" / "topic.md"
+    topic.write_text(topic.read_text() + "\nWritten by hand.\n")
+
+    def note(section, gist, *texts, more=(), refused=False):
+        return tutor("20270102", "note", "exam", "--section", section, "--gist", gist,
+                     *[x for text in texts for x in ("--text", text)], *more, refused=refused)
+    # The labels `init` left empty are filled where they stand, with or without their dash.
+    assert note("Mission", "What you are after.", "- Why: win\n  at chess", "Constraints: SECRET") == "What you are after.\n"
+    note("Sources", "Where the lessons come from.", "- Rule book: SECRET pawns take sideways", "- A second book")
+    note("Sources", "One more source.", "- A third book")
+    note("Notes", "How you like to learn.", "| 20270102 | Sat | Rooks |\n## not a section")
+    assert topic.read_text().split("# Exam\n", 1)[1] == """
+## Mission
+
+- Why: win
+  at chess
+- Success looks like:
+- Constraints: SECRET
+- Out of scope:
+
+## Brief
+
+## Sources
+
+- Rule book: SECRET pawns take sideways
+- A second book
+- A third book
+
+## Paths
+
+## Notes
+
+Written by hand.
+
+| 20270102 | Sat | Rooks |
+### not a section
+"""
+    opened = tutor("20270102", "open", "exam")
+    assert "Mission: win at chess" in opened and "Sat · Rooks" in opened
+
+    assert "`- Why: ...`" in note("Mission", "Changed.", "- Constraints: none", more=["--replace"], refused=True)
+    note("Mission", "Changed.", "- Why: draw", more=["--replace"])
+    note("Sources", "Changed.", "- One book", more=["--replace"])
+    assert "## Mission\n\n- Why: draw\n\n## Brief\n\n## Sources\n\n- One book\n\n## Paths\n" in topic.read_text()
+    assert "Written by hand." in topic.read_text()
 
 
 def test_a_path_is_saved_without_showing_its_steps(tutor, tmp_path):

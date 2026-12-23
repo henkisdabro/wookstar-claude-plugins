@@ -20,9 +20,9 @@ description: "Tutor a topic to lasting mastery across sessions: lessons before q
 
 Script: `tutorctl <command>`; `--help` on any command lists its flags. It is on the path: run it by that name, alone or chained with `&&`. A loop, a variable or a `cd` in front of it stops the learner for permission. `init` and `open` print the topic's folder, which holds `state.json` (script only), `topic.md` (mission, brief, sources, paths, notes) and `reference.md` (lesson notes, then the learner's sheets); read these files with the Read tool.
 
-**On the learner's screen.** They see a file edit in full, the start of a command and the first lines of its output. None of these may answer a question they have yet to answer: in `ask`, `--rubric` goes last; a skill's path is saved with `path`, never by an edit; and `reference.md` is written at the close.
+**On the learner's screen.** They see a file edit in full, the start of a command and the first lines of its output. None of these may answer a question they have yet to answer: in `ask`, `--rubric` goes last; `topic.md` is written with `note` and `path` only, which show the learner their `--gist` and keep the rest out of sight; and `reference.md` is written at the close.
 
-**Quoting.** Give every text in single quotes, with `'\''` for an apostrophe, and break lines with real line breaks. Write a `#` that starts a line as `\#`: the script takes one backslash out, so a line that should really start with `\#` is written `\\#`. A command quoted this way runs without stopping the learner for permission; double quotes around a `$` or a backtick, `$'...'` and a bare `#` at the start of a line each stop them.
+**Quoting.** Give every text in single quotes, with `'\''` for an apostrophe, and break lines with real line breaks. Write a `#` that starts a line as `\#`: the script takes one backslash out, so a line that should really start with `\#` is written `\\#`. A command quoted this way runs without stopping the learner for permission; double quotes around a `$` or a backtick, `$'...'`, a bare `#` at the start of a line, and a backslash before a space or at the end of a line (in a drawn diagram, use `╲`) each stop them.
 
 ## Session
 
