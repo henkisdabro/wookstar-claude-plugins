@@ -49,7 +49,7 @@ def test_an_idea_is_retained_only_after_two_credited_reviews(tutor, tmp_path):
     review(tutor, "20270102")
     once = flat(tutor("20270102", "map", "exam"))
     assert "Pawns ◐ 0/1" in once  # one mark per tracked idea: recalled once
-    assert "0 of 1 tracked ideas retained" in once and "0 of 1 skill all retained" in once
+    assert "0 of 1 tracked ideas retained" in once and "0 of 1 skill fully retained" in once
 
     review(tutor, "20270105")
     # The panel gets the change as status keys, so its celebration never depends on display wording.
@@ -57,13 +57,13 @@ def test_an_idea_is_retained_only_after_two_credited_reviews(tutor, tmp_path):
         {"skill": "Pawns", "from": "learning", "to": "independent"}]
     done = flat(tutor("20270105", "map", "exam"))
     assert "Pawns ● 1/1" in done
-    assert "1 of 1 tracked ideas retained" in done and "1 of 1 skill all retained" in done
+    assert "1 of 1 tracked ideas retained" in done and "1 of 1 skill fully retained" in done
 
     # A miss sends the idea to recheck: no longer retained, though its box stays above zero.
     tutor("20270112", "ask", "exam", "--purpose", "review", "--items", "i01", "--prompt", "Pawns?", "--rubric", "8")
     tutor("20270112", "grade", "exam", "--result", "fail", "--miss", "blank", "--confidence", "sure", "--evidence", "6")
     missed = flat(tutor("20270112", "map", "exam"))
-    assert "Pawns ! 0/1" in missed and "0 of 1 skill all retained" in missed
+    assert "Pawns ! 0/1" in missed and "0 of 1 skill fully retained" in missed
 
 
 def flat(card):
@@ -174,8 +174,10 @@ def test_a_prompt_takes_the_first_answer_only(tutor, tmp_path):
     shown = json.loads((tmp_path / "panel" / "t9.json").read_text())
     assert (shown["prompt"]["options"], shown["prompt"]["free"]) == ([], True)
     tutor("20270102", "prompt", "--question", "Q?", "--no-free", refused=True)
-    assert "AskUserQuestion" in tutor("20270102", "prompt", "--question", "Q?", "--option", "a", "--option", "b",
-                                      terminal="", refused=True)
+    before = sorted((tmp_path / "panel" / "requests").iterdir())
+    assert "Ask it in the chat" in tutor("20270102", "prompt", "--question", "Q?", "--option", "a", "--option", "b",
+                                         terminal="")  # an ordinary answer, not an error
+    assert sorted((tmp_path / "panel" / "requests").iterdir()) == before
 
 
 def test_every_card_is_70_columns_wide(tutor):
@@ -285,6 +287,33 @@ def test_a_prediction_is_never_counted_or_scheduled(tutor, tmp_path):
     assert json.loads(state.read_text())["items"] == before
 
 
+@pytest.mark.parametrize("kind, flags", [("question", ["--purpose", "new"]), ("prediction", ["--purpose", "predict"]),
+                                         ("step's check", ["--purpose", "new", "--keep-lesson"])])
+def test_close_says_what_the_next_day_does_with_an_open_question(tutor, kind, flags):
+    tutor("20270102", "lesson", "exam", "--skill", "s1", "--title", "T", "--part", "P", "--source", "S")
+    tutor("20270102", "ask", "exam", *flags, "--skill", "s1", "--prompt", "Still open?", "--rubric", "x")
+    closed = tutor("20270102", "close", "exam", "--summary", "s")
+    same_day, next_day = (tutor(day, "open", "exam") for day in ("20270102", "20270103"))
+    assert "show its card again" in same_day
+    if kind == "question":
+        assert "it is kept, and opens the next session" in closed and "show its card again" in next_day
+    else:
+        assert f"A {kind} is still open: from tomorrow it is set aside" in closed
+        assert f"a {kind} left open" in next_day and "teach its step again" in next_day
+        assert "show its card again" not in next_day
+
+
+def test_each_command_takes_the_other_commands_name_for_the_same_text(tutor, tmp_path):
+    tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--question", "Asked?", "--rubric", "x")
+    assert "Say more" in tutor("20270102", "followup", "exam", "--result", "partial", "--feedback", "Say more",
+                               "--prompt", "And then?")
+    assert "Well done" in tutor("20270102", "grade", "exam", "--result", "pass", "--assist", "none", "--evidence", "e",
+                                "--say", "Well done")
+    tutor("20270102", "prompt", "--slug", "exam", "--prompt", "Which topic?")
+    shown = json.loads((tmp_path / "panel" / "t9.json").read_text())
+    assert (shown["prompt"]["question"], shown["last"]["prompt"]) == ("Which topic?", "Asked?")
+
+
 def test_an_item_missed_on_two_days_is_stuck_until_it_is_repaired(tutor):
     for day in ("20270102", "20270103"):
         tutor(day, "ask", "exam", "--purpose", "review", "--items", "i01", "--prompt", "Pawns per side?",
@@ -321,12 +350,13 @@ def test_two_misses_in_five_ask_for_an_easier_question(tutor):
     assert "Today: 1 of 3 right without help. Below four in five: make the next one easier" in graded
 
 
-def test_a_guess_never_earns_credit(tutor):
+def test_a_guess_never_earns_credit(tutor, tmp_path):
     tutor("20270102", "ask", "exam", "--purpose", "diagnostic", "--skill", "s1", "--prompt", "How many?",
           "--rubric", "8")
     placed = tutor("20270102", "grade", "exam", "--result", "pass", "--confidence", "guess", "--evidence", "8?",
                    "--feedback", "Right, though you were guessing.")
     assert "~ PARTLY THERE" in placed and "ALREADY YOURS" not in placed
+    assert json.loads((tmp_path / "panel" / "t9.json").read_text())["today"] == []  # a starting question is not counted
 
     tutor("20270102", "ask", "exam", "--purpose", "final", "--skill", "s1", "--prompt", "Final?", "--rubric", "x")
     tutor("20270102", "grade", "exam", "--result", "pass", "--confidence", "guess", "--evidence", "lucky")
@@ -493,7 +523,7 @@ def test_the_panel_opens_once_and_a_missing_one_is_never_claimed(tutor, tmp_path
     # Without the app, or for a terminal it does not show, the skill is sent to the chat instead.
     tutor("20270102", "queue", "exam", "1", "--paper", paper(tmp_path, "abc"))
     (tmp_path / "bin" / "herdr-app").unlink()
-    assert "AskUserQuestion" in tutor("20270102", "prompt", "--question", "Q?", refused=True, env_extra=herdr)
+    assert "Ask it in the chat" in tutor("20270102", "prompt", "--question", "Q?", env_extra=herdr)
     assert not list((tmp_path / "panel" / "requests").glob("*.json"))
     sat = tutor("20270102", "sit", "exam", "1", env_extra=herdr)
     assert "herdr-app is not installed" in sat and "AskUserQuestion" in sat
@@ -501,17 +531,17 @@ def test_the_panel_opens_once_and_a_missing_one_is_never_claimed(tutor, tmp_path
 
 def test_the_panel_question_is_asked_once_and_no_keeps_everything_in_the_chat(tutor, tmp_path, herdr):
     for asked in (tutor("20270102", "list", env_extra=herdr), tutor("20270102", "open", "exam", env_extra=herdr),
-                  tutor("20270102", "prompt", "--question", "Q?", refused=True, env_extra=herdr)):
+                  tutor("20270102", "prompt", "--question", "Q?", env_extra=herdr)):
         assert ASKED in asked and "tutorctl panel-setup no" in asked
         assert all(program in asked for program in ("Python", "`hc`", "`herdr-app`", "your shell", "`claude`"))
-        assert "AskUserQuestion instead" not in asked
+        assert "Ask it in the chat" not in asked
     assert ASKED not in tutor("20270102", "list")  # started from the Tutor tab
     assert ASKED not in tutor("20270102", "list", terminal="", env_extra=herdr)  # not a Herdr terminal
 
     tutor("20270102", "panel-setup", "no", env_extra=herdr)
     assert ASKED not in tutor("20270102", "list", env_extra=herdr)
     assert "chose the chat" in tutor("20270102", "open", "exam", env_extra=herdr)
-    assert "AskUserQuestion" in tutor("20270102", "prompt", "--question", "Q?", refused=True, env_extra=herdr)
+    assert "Ask it in the chat" in tutor("20270102", "prompt", "--question", "Q?", env_extra=herdr)
     assert not (tmp_path / "herdr").exists()
     # Nothing printed sends the learner to a panel they do not have.
     lesson = tutor("20270102", "lesson", "exam", "--skill", "s1", "--title", "T", "--part", "P", "--source", "S",
@@ -534,11 +564,11 @@ def test_yes_installs_a_panel_that_runs_on_its_own(tutor, tmp_path, herdr):
 
     (tmp_path / "broken").touch()
     failed = tutor("20270102", "panel-setup", "yes", env_extra=herdr)
-    assert "failed Herdr's check: main.js: unexpected token" in failed and "Carry on in the chat" in failed
-    assert "`tutorctl panel-setup yes` tries again" in failed
+    assert "Tell the learner" in failed and "Herdr's check: main.js: unexpected token" in failed and "panel on" in failed
     assert not mod.exists()
     (tmp_path / "broken").unlink()
-    assert "`tutorctl panel-setup yes` tries again" in tutor("20270102", "open", "exam", env_extra=herdr)
+    again = tutor("20270102", "open", "exam", env_extra=herdr)
+    assert "`panel on`" in again and "Tell the learner" not in again  # told once
     assert not mod.exists()  # not tried again until the learner asks, or the plugin is updated
 
     tutor("20270102", "panel-setup", "yes", env_extra=herdr)
@@ -575,7 +605,7 @@ def test_a_plugin_update_refreshes_only_a_panel_nobody_edited(tutor, tmp_path, h
     tutor("20270102", "panel-setup", "yes", env_extra=herdr)
     (mod / "jsconfig.json").write_text("written by Herdr")  # not part of the panel, so not an edit
     newer = plugin_at(tmp_path, "9.0.9")
-    assert "The tutor panel was updated to 9.0.9." in tutor(
+    assert 'Tell the learner: "The tutor panel was updated to 9.0.9."' in tutor(
         "20270102", "open", "exam", env_extra=herdr | {"TUTOR_NO_PANEL": "1"}, script=newer)  # from the Tutor tab too
     assert (mod / "main.js").read_text() == "// 9.0.9" and not (mod / "star.svg").exists()
     # A session still on the older version leaves the newer panel in place.
@@ -586,7 +616,8 @@ def test_a_plugin_update_refreshes_only_a_panel_nobody_edited(tutor, tmp_path, h
     (mod / "main.js").write_text("// mine")
     newest = plugin_at(tmp_path, "9.0.10")
     told = tutor("20270102", "open", "exam", env_extra=herdr, script=newest)
-    assert "was edited, so it was left alone" in told and "is open beside" in told  # and still used
+    assert "Tell the learner" in told and "was edited, so it was left alone" in told and "panel on" in told
+    assert "is open beside" in told  # and still used
     assert "was edited" not in tutor("20270102", "open", "exam", env_extra=herdr, script=newest)
     assert (mod / "main.js").read_text() == "// mine"
 
@@ -627,8 +658,9 @@ def test_a_panel_the_tutor_did_not_install_is_never_touched(tutor, tmp_path, her
     theirs = tmp_path / "herdr" / "mods" / "tutor" / "main.js"
     theirs.parent.mkdir(parents=True)
     theirs.write_text("// theirs")
-    assert "did not install" in tutor("20270102", "panel-setup", "yes", env_extra=herdr)
-    assert "did not install" in tutor("20270102", "open", "exam", env_extra=herdr)
+    told = tutor("20270102", "panel-setup", "yes", env_extra=herdr)
+    assert "Tell the learner" in told and "did not install" in told and "panel on" in told
+    assert "Tell the learner" not in tutor("20270102", "open", "exam", env_extra=herdr)  # told once
     assert [p.name for p in theirs.parent.iterdir()] == ["main.js"] and theirs.read_text() == "// theirs"
 
 
@@ -813,7 +845,7 @@ def test_readiness_needs_papers_at_target_on_separate_days_and_scores_the_mock_s
     assert "Timed mock days at your target (3/3): 2 of 2" in mapped and "Mocks mock papers" in mapped
 
     # The trap, explained unaided after a paper, completes the mock skill; it has no items to hold back the final.
-    assert "Status: Mocks: in progress -> all retained" in tutor("20270114", "trap", "exam", "5", "--result", "pass",
+    assert "Status: Mocks: in progress -> fully retained" in tutor("20270114", "trap", "exam", "5", "--result", "pass",
                                                                   "--evidence", "spotted that one option was true but off the point")
     assert "Ready for the final check" in tutor("20270114", "open", "exam")
 

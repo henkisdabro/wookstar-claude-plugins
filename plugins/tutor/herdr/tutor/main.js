@@ -32,13 +32,13 @@
 //
 // Keys outside the answer box: Enter on a lesson asks for questions, Enter on a mock result or a waiting screen continues, a-d pick an option, space shows the choices of a recall-first review, 1-3 set
 // confidence, Enter sends, m shows or hides the skills, and - = 0 make the panel smaller, larger and 100% again.
-// In a mock: a-d pick, left and right move, f flags. On a prompt: 1-4 choose. On the topics: 1-9 open one, n starts a new one.
+// In a mock: a-d pick, left and right move, f flags, Enter on the last question asks whether to finish. On a prompt: 1-4 choose. On the topics: 1-9 open one, n starts a new one.
 // In the box every key is text: Enter sends, Shift+Enter is a new line, Esc leaves the box.
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea, TextView } from "gpui-base";
 import { props, theme, home, appHome, hc, exec, readTextFile, watchFolder, checking, terminals, nextCommand, run, spaces,
-  panes, focused, shared, setShared } from "herdr";
+  panes, focused, settings, shared, setShared } from "herdr";
 import * as fs from "fs/promises";
 
 // --- the look ---------------------------------------------------------------
@@ -267,6 +267,7 @@ export default class Tutor extends View {
     this.topicList = null;    // home: every topic
     this.starting = null;     // home: slug being started
     this.session = this.home ? JSON.parse(localStorage.getItem("session") ?? "null") : null; // {terminal, pane, slug}
+    this.settling = 0;        // home: until when a session's terminal may still be missing from Herdr's list
     if (this.launcher) return;
     this.answer = TextareaState.new({ placeholder: "Your answer, and why…", rows: 3 });
     this.answer.set_auto_grow(3, 10);
@@ -319,7 +320,8 @@ export default class Tutor extends View {
     if (this.home) {
       cx.timer.every(60_000, (cx) => cx.spawn(async (cx) => { await this.loadTopics(); cx.notify(); }));
       cx.timer.every(2_000, (cx) => { // the Claude session ended (exit, closed pane): back to the topics
-        if (this.session && terminals().length && !terminals().some((x) => x.address === this.session.terminal)) this.finish(cx);
+        if (this.session && Date.now() > this.settling && terminals().length
+          && !terminals().some((x) => x.address === this.session.terminal)) this.finish(cx);
       });
     }
     cx.spawn(async (cx) => {
@@ -381,6 +383,7 @@ export default class Tutor extends View {
     if (this.session || this.starting) return;
     const me = panes().find((x) => x.mod === "tutor" && x.focused)?.pane ?? focused()?.pane;
     if (!me) { this.error = "Click inside the Tutor pane first."; cx.notify(); return; }
+    const height = (this.height ?? 0) / (settings().zoom ?? 1); // before the split; sizes come in window px
     this.starting = slug ?? NEW_TOPIC;
     this.error = null;
     cx.notify();
@@ -392,7 +395,9 @@ export default class Tutor extends View {
         const r = await exec("herdr-app", ["do", "pane.split", JSON.stringify(split)]);
         const made = JSON.parse(r.stdout || "{}");
         if (!made.terminal) throw new Error(made.error ?? (r.stderr.trim() || "no terminal"));
+        this.settling = Date.now() + 10_000; // Herdr takes a moment to list a new terminal
         this.setSession({ terminal: made.terminal, pane: made.pane, slug });
+        run("pane.resize", { pane: me, direction: "down", px: Math.round(height / 6) }); // from half to two thirds
         this.data = null;
         this.seen = null;
       } catch (e) {
@@ -717,6 +722,7 @@ export default class Tutor extends View {
       else if (k === "f") this.flagMock(cx);
       else if (k === "left") this.goMock(mk.pos - 1, cx);
       else if (k === "right") this.goMock(mk.pos + 1, cx);
+      else if (k === "enter" && mk.pos === this.data.mock.questions.length - 1) mk.confirm = true;
       else return;
       cx.stop_propagation();
       cx.notify();
@@ -934,7 +940,7 @@ export default class Tutor extends View {
     const graded = d.today ?? [];
     const facts = [
       ...(d.tracked ? [retainedLine(d.retained, d.tracked)] : []),
-      `${d.at_target} of ${plural(d.skills.length, "skill")} ${d.target_word ?? "all retained"}`,
+      `${d.at_target} of ${plural(d.skills.length, "skill")} ${d.target_word ?? "fully retained"}`,
       ...(graded.length ? [`${graded.filter((r) => r === "pass").length} correct of ${graded.length} graded today`] : [])];
     return v_flex().w_full().border_b(S.rule).border_color(PALETTE.line).bg(PALETTE.page).child(
       v_flex().w_full().max_w(S.column).mx_auto().gap(S.close).px(S.wide).pt(S.roomy).pb(S.base)
@@ -1265,7 +1271,8 @@ export default class Tutor extends View {
         .child(div().flex_1())
         .child(me.pos < n - 1
           ? this.button("mock-next", "Next →", { primary: true, onClick: (cx) => { this.goMock(me.pos + 1, cx); cx.notify(); } })
-          : this.button("mock-finish", "Finish test", { primary: true, onClick: (cx) => { me.confirm = true; cx.notify(); } })));
+          : h_flex().gap(S.close).items_center().child(this.keycap("↵"))
+            .child(this.button("mock-finish", "Finish test", { primary: true, onClick: (cx) => { me.confirm = true; cx.notify(); } }))));
     const clock = over ? `Time's up · practice ${mmss(left)}` : `${mmss(left)} left`;
     const nav = h_flex().gap(S.tight).flex_wrap().children(m.questions.map((_q, i) => {
       const done = Boolean(me.picks[i]);
@@ -1471,7 +1478,8 @@ export default class Tutor extends View {
       const pick = d.prompt?.options?.length;
       const keys = { prompt: this.waitingOnClaude() ? [["↵", "continue"]] : [...(pick ? [[`1–${pick}`, "choose"]] : []),
         ...(d.prompt?.free ? [["↵", "write"]] : [])], "mock-result": [["↵", ""]] }[d.phase]
-        ?? [["A–D", "answer"], ["← →", "move"], ["F", "unsure"]];
+        ?? [["A–D", "answer"], ["← →", "move"], ["F", "unsure"],
+          ...(this.mock?.pos === d.mock?.questions.length - 1 ? [["↵", "finish"]] : [])];
       return this.footerBar(
         h_flex().w_full().max_w(S.column).mx_auto().gap(S.tight).px(S.wide).py(S.close).items_center().flex_wrap()
           .text_size(T.micro).text_color(PALETTE.faint)
@@ -1523,7 +1531,7 @@ export default class Tutor extends View {
       const dueChip = x.finished ? this.chip("finished", PALETTE.good)
         : x.due ? this.chip(`${x.due} due`, PALETTE.mid) : x.tracked ? this.chip("up to date", PALETTE.good) : this.chip("just started", PALETTE.muted);
       const facts = [retainedLine(x.retained, x.tracked),
-        ...(x.skills ? [`${x.at_target} of ${plural(x.skills, "skill")} ${x.target_word ?? "all retained"}`] : []),
+        ...(x.skills ? [`${x.at_target} of ${plural(x.skills, "skill")} ${x.target_word ?? "fully retained"}`] : []),
         x.last ? `last practised ${ago(x.last)}` : "not practised yet"];
       return v_flex().id(`home-${x.slug}`).gap(S.close).p(S.roomy).rounded(S.radius).border(S.frame).border_color(PALETTE.line)
         .cursor_pointer().hover((s) => s.border_color(PALETTE.accent))
@@ -1546,7 +1554,7 @@ export default class Tutor extends View {
         .child(h_flex().items_start().flex_wrap().gap(S.close).child(this.hero("Tutor")).child(div().flex_1()).child(this.themeControl()).child(this.zoomControl()))
         .child(div().text_size(T.label).text_color(PALETTE.muted).pt(S.nudge).pb(S.tight).child(
           !list ? (this.error ? "Your topics could not be read. You can still start a new one." : "Loading your topics…") : !list.length ? "No topics yet. Start your first one below."
-            : due ? `${plural(due, "review")} waiting across your topics. Pick one to practise.` : "Everything is reviewed. Pick a topic to go further."))
+            : due ? `${plural(due, "review")} waiting across your topics. Pick one to practise.` : "Nothing is due. Pick a topic to go further."))
         .when(Boolean(this.error), (el) => el.child(div().text_size(T.small).text_color(PALETTE.bad).child(this.error)))
         .children((list ?? []).map(card))
         .when(Boolean(list || this.error), (el) => el.child(h_flex().gap(S.close).items_center().pt(S.nudge)
@@ -1564,7 +1572,7 @@ export default class Tutor extends View {
     T = atZoom(TYPE, zoom);
     S = atZoom(SPACE, zoom);
     const d = this.data;
-    const root = v_flex().id("tutor").track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
+    const root = v_flex().id("tutor").on_size_change((size) => { this.height = size.height; }).track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
       .size_full().bg(PALETTE.page).text_color(PALETTE.text).font_family(FONT).text_size(T.body);
     if (this.home && !this.session) return this.homeView(root);
     if (this.home && !d) {

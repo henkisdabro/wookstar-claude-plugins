@@ -107,7 +107,7 @@ PREDICTED = {"pass": "✓ AS YOU PREDICTED", "partial": "~ PARTLY AS PREDICTED",
              "void": "NOT COUNTED"}
 PLACED = {"pass": "✓ ALREADY YOURS", "partial": "~ PARTLY THERE", "fail": "○ WE START HERE", "void": "NOT COUNTED"}
 # What the learner sees for each status: "independent" and "transferred" are the tutor's terms.
-SHOWN = {"untested": "no check yet", "learning": "in progress", "independent": "all retained", "transferred": "applied"}
+SHOWN = {"untested": "no check yet", "learning": "in progress", "independent": "fully retained", "transferred": "applied"}
 MISSES = {"blank": "nothing came", "mixup": "mixed up with a near-twin", "slip": "right idea, slipped in the working",
           "model": "the idea itself is wrong"}
 # Echo of SKILL.md's core rules, printed after every state change so they
@@ -349,11 +349,13 @@ def streak(state: dict) -> int:
 
 
 def asked_today(state: dict) -> list[dict]:
-    """One attempt per question graded today, in order. A prediction or a mock pick is not a graded question."""
+    """One attempt per question graded today, in order. Mock picks have a score of their own, and a prediction or a
+    starting question cannot be failed: none of them counts."""
     out, seen, t = [], set(), ymd(today())
     for a in state["attempts"]:
         key = a.get("question") or a["id"]
-        if a["date"] == t and a["result"] != "void" and a["purpose"] not in ("mock", "predict") and key not in seen:
+        if a["date"] == t and a["result"] != "void" and a["purpose"] not in ("mock", "predict", "diagnostic") \
+                and key not in seen:
             seen.add(key)
             out.append(a)
     return out
@@ -361,7 +363,7 @@ def asked_today(state: dict) -> list[dict]:
 
 def pace(state: dict) -> str:
     """Today's count of questions right without help, and what the next question should do to hold four in five."""
-    asked = [a for a in asked_today(state) if a["purpose"] != "diagnostic"]  # a diagnostic is meant to find misses
+    asked = asked_today(state)
     if not asked:
         return ""
     right = [unaided(a, picks=True) for a in asked]
@@ -742,6 +744,11 @@ def panel_on() -> bool:
     return from_tab() or panel_state().get("answer") == "yes" and PANE.exists()
 
 
+def tell(message: str) -> str:
+    """The script's output is Claude's to read: this marks what the learner has to hear."""
+    return f'Tell the learner: "{message}"'
+
+
 def no_panel(note: str, otherwise: str) -> str:
     """What to do instead, once the learner has been asked whether they want the panel."""
     return note if note == PANEL_QUESTION else f"{note} {otherwise}"
@@ -787,12 +794,10 @@ def sync_panel() -> tuple[bool, str]:
     state = panel_state()
     record = installed_panel(state)
     had, there = record.get("files", {}), bool(record)
-    if MOD.exists() and not there:
-        return False, f"No Herdr panel: the tutor did not install {MOD}, so it was left alone."
     if there and version_number(record["version"]) >= version_number(version):  # a session may still run an older plugin
         return True, ""
-    if state.get("skipped") == version:  # reported when it happened
-        return there, "" if there else "No Herdr panel: it failed Herdr's check. `tutorctl panel-setup yes` tries again."
+    if state.get("skipped") == version:  # the learner was told when it happened
+        return there, "" if there else "No Herdr panel: it could not be installed. The learner can say `panel on` to try again."
     source = plugin / "herdr/tutor"
     files = {str(p.relative_to(source)): p for p in source.rglob("*") if p.is_file() and not p.name.startswith(".")
              and p.name not in ("gpui-kit.d.ts", "jsconfig.json")}  # Herdr's check writes these two into a mod
@@ -800,15 +805,18 @@ def sync_panel() -> tuple[bool, str]:
     hashes = {name: digest(p) for name, p in files.items()}
     problem = ""
     # Unedited: as it was installed, or already as this version has it, which is what an update cut short leaves.
-    if there and any(digest(MOD / name) not in (had.get(name), hashes.get(name)) for name in had.keys() | hashes.keys()):
-        problem = (f"Tutor {version} has a newer panel, but the installed one was edited, so it was left alone. To "
-                   f"replace it, delete {MOD} and run `tutorctl panel-setup yes`.")
+    if MOD.exists() and not there:
+        problem = (f"There is a mod in {MOD} that the tutor did not install, so it was left alone and the tutor's panel "
+                   "is off. To use the panel, move that folder away and say 'panel on'.")
+    elif there and any(digest(MOD / name) not in (had.get(name), hashes.get(name)) for name in had.keys() | hashes.keys()):
+        problem = (f"Tutor {version} has a newer panel, but yours was edited, so it was left alone. To take the new "
+                   f"one, delete {MOD} and say 'panel on'.")
     elif wrong := mod_problem(files):
-        problem = (f"The tutor panel {version} was not installed, because it failed Herdr's check: {wrong}. "
-                   "`tutorctl panel-setup yes` tries again.")
+        problem = (f"The tutor panel {version} was not installed, because it did not pass Herdr's check: {wrong}. To "
+                   "try again, say 'panel on'.")
     if problem:
         write_json(PANEL_STATE, state | {"skipped": version})
-        return there, problem
+        return there, tell(problem)
     installed = state | {"installed": {"folder": str(MOD), "version": version, "files": hashes}}
     try:
         if there:
@@ -823,12 +831,12 @@ def sync_panel() -> tuple[bool, str]:
                 write_json(PANEL_STATE, installed)  # first: a folder with no record would read as somebody else's
                 os.rename(Path(tmp) / "tutor", MOD)
     except OSError as e:
-        return there, f"The tutor panel could not be installed: {e}."
+        return there, tell(f"The tutor panel could not be installed: {e}.")
     settings = MOD.parents[1] / "settings.json"
     with contextlib.suppress(OSError):  # not the person's to touch: the font loads when Herdr next starts
         if settings.exists():
             settings.touch()  # Herdr re-reads its look, which is when it loads the panel's font
-    return True, f"The tutor panel was updated to {version}." if there else f"The tutor panel is installed in {MOD}."
+    return True, tell(f"The tutor panel was updated to {version}.") if there else f"The tutor panel is installed in {MOD}."
 
 
 def open_panel() -> tuple[bool, str]:
@@ -955,6 +963,11 @@ def cmd_item(args) -> None:
     print(f"{iid} added; first review {st['items'][-1]['due']}.")
 
 
+def set_aside(p: dict) -> str:
+    """What a question is called if it is not kept for another day: its step is taught again instead."""
+    return "prediction" if p["purpose"] == "predict" else "step's check" if p.get("keep_lesson") else ""
+
+
 def cmd_open(args) -> None:
     st = load(args.slug)
     t = today()
@@ -988,8 +1001,11 @@ def cmd_open(args) -> None:
                 else f" | last miss{why or ': unnamed'}"
             print(f"- {i['id']} [{i['kind']}] {i['objective']} | criterion: {i['criterion']} | due {i['due']}, "
                   f"box {i['box']}{flag}")
-    if st["pending"]:
-        p = st["pending"]
+    p = st["pending"]
+    if p and set_aside(p) and p["asked"] != ymd(t):
+        print(f"\nOn {p['asked']} a {set_aside(p)} left open: \"{p['prompt']}\" Grade it `void`, and teach its step "
+              "again before the reviews.")
+    elif p:
         print(f"\nPending question (asked {p['asked']}) - show its card again first, before the reviews:")
         print(question_card(st, p))
         if ups := p.get("followups"):
@@ -1048,7 +1064,7 @@ def cmd_start(args) -> None:
     run, given = CONFIG.get("launch"), [args.slug] if args.slug else []
     if not run:
         run = "claude"  # allowed what a normal turn does, so that it runs without a permission prompt
-        given = ["--allowedTools", "Bash(tutorctl *)", "Edit(./**)",
+        given = ["--allowedTools", "Bash(tutorctl *)", "Read(./**)", "Edit(./**)",
                  "Read(~/.claude/plugins/cache/wookstar-claude-plugins/tutor/**)", "--",
                  " ".join(["/tutor:tutor", *given])]
     # A terminal's name can come back after a restart: the screen left from its last session goes first. Prompt
@@ -1614,7 +1630,8 @@ def cmd_prompt(args) -> None:
         sys.exit("Give two to four --option lines, or none for an answer in the learner's own words.")
     up, note = open_panel()
     if not up:
-        sys.exit(no_panel(note, "Ask with AskUserQuestion instead."))
+        print(no_panel(note, "Ask it in the chat: AskUserQuestion for a choice, a plain message for an open question."))
+        return
     rid = uuid.uuid4().hex[:8]
     req = {"id": rid, "question": args.question, "options": options, "free": not args.no_free,
            "terminal": os.environ["HC_TERMINAL_ID"], "asked": local_now().isoformat(timespec="seconds"),
@@ -1682,8 +1699,9 @@ def cmd_close(args) -> None:
         print("Next reviews: " + ", ".join(upcoming))
     for n in args.next or []:
         print(f"Next time: {n}")
-    if st["pending"]:
-        print("A question is still pending; it opens the next session.")
+    if p := st["pending"]:
+        print(f"A {set_aside(p)} is still open: from tomorrow it is set aside, and the next session starts by teaching "
+              "its step." if set_aside(p) else "A question is still open: it is kept, and opens the next session.")
 
 
 def unescaped(value):
@@ -1719,7 +1737,7 @@ def main() -> None:
                    required=True, help="predict: a guess at the next step before it is taught; never scheduled or counted")
     a.add_argument("--items", help="the item ids this question tests, comma-separated: i01,i04")
     a.add_argument("--skill", help="the skill id, for a question no item covers yet")
-    a.add_argument("--prompt", required=True)
+    a.add_argument("--prompt", "--question", dest="prompt", required=True)
     a.add_argument("--option", action="append", help="one answer option; repeat for each (up to four)")
     a.add_argument("--pos", help="position in the run, such as '2 of 4'")
     a.add_argument("--tag", help="Predict, Explain why, Spot the flaw, Apply, Connect, Recall or Build")
@@ -1734,14 +1752,14 @@ def main() -> None:
     a.add_argument("--evidence", required=True); a.add_argument("--family")
     a.add_argument("--miss", choices=list(MISSES), help="the kind of miss, on a partial, a fail or a hinted pass: "
                    + "; ".join(f"{k} = {v}" for k, v in MISSES.items()))
-    a.add_argument("--feedback", action="append", help="one paragraph of the feedback card; repeat for each")
+    a.add_argument("--feedback", "--say", dest="feedback", action="append", help="one paragraph of the feedback card; repeat for each")
     a = sub.add_parser("followup", help="a hint, or a verdict and one narrowing question (or a re-ask after teaching), "
                        "for the pending question; the schedule is unchanged and `grade` follows")
     a.add_argument("slug")
     a.add_argument("--result", choices=["partial", "fail", "hint"], required=True,
                    help="the verdict on what they answered; hint: they asked for help before answering")
-    a.add_argument("--say", action="append", help="a paragraph before the question, such as what was right; repeat for each")
-    a.add_argument("--question", help="the narrowing question, or the re-ask; leave it out with a hint and the question, "
+    a.add_argument("--say", "--feedback", dest="say", action="append", help="a paragraph before the question, such as what was right; repeat for each")
+    a.add_argument("--question", "--prompt", dest="question", help="the narrowing question, or the re-ask; leave it out with a hint and the question, "
                    "with its options and the learner's draft, stays as asked")
     sub.add_parser("topics", help="every topic's headline numbers as JSON (the Herdr panel's home screen)")
     a = sub.add_parser("panel", help="open the Herdr tutor panel again (open does it once per terminal)")
@@ -1786,7 +1804,8 @@ def main() -> None:
     a.add_argument("slug"); a.add_argument("id"); a.add_argument("--result", choices=["pass", "fail"], required=True)
     a.add_argument("--evidence", required=True, help="the learner's words in brief")
     a = sub.add_parser("prompt", help="put an ungraded question to the learner in the panel (not AskUserQuestion)")
-    a.add_argument("--slug", help="the topic, if one is open"); a.add_argument("--question", required=True)
+    a.add_argument("--slug", help="the topic, if one is open")
+    a.add_argument("--question", "--prompt", dest="question", required=True)
     a.add_argument("--option", action="append", help="a button; repeat, two to four; none for free text only")
     a.add_argument("--no-free", action="store_true", help="buttons only, no free-text answer")
     a = sub.add_parser("answer", help="record the answer to a prompt; the first answer wins")

@@ -4,7 +4,7 @@ Learn a topic with Claude and still know it months later. The tutor teaches a st
 
 ![The tutor panel beside Claude: a lesson step with a question under it](./docs/panel-light.png)
 
-- **Taught before tested.** New material comes as a short lesson from a source Claude has read. You are never quizzed on something you were not taught.
+- **Taught before tested.** New material comes as a short lesson from a source Claude has read. You are only tested on what you were taught, apart from a few questions at the start that find where to begin, and a mock test you ask for early.
 - **Your reasoning is graded.** A right answer for a wrong reason counts as partly right. You also say how sure you are, and a lucky guess earns no credit.
 - **Help comes in small steps.** First the smallest hint that could unblock you, then a repair that fits the miss: nothing came, two things mixed up, a slip, or a wrong idea.
 - **Reviews are spaced.** An idea returns after 1, 3, 7, 16, 35 and 70 days. It counts as retained once you have recalled it without help on two later days.
@@ -35,6 +35,7 @@ On Claude Code 2.1.275 or later, in one step: `/plugin install tutor --marketpla
   "permissions": {
     "allow": [
       "Bash(tutorctl *)",
+      "Read(~/tutor/**)",
       "Edit(~/tutor/**)",
       "Read(~/.claude/plugins/cache/wookstar-claude-plugins/tutor/**)"
     ]
@@ -42,7 +43,9 @@ On Claude Code 2.1.275 or later, in one step: `/plugin install tutor --marketpla
 }
 ```
 
-The three rules allow the tutor's own command, edits in your topics folder, and reading the tutor's instructions, so an ordinary turn also runs without stopping you. If you move the topics folder, change the second rule to match. The `env` line turns prompt suggestions off in all your Claude Code sessions. Claude still asks before it searches the web for sources, mostly when a topic is new.
+The four rules allow the tutor's own command, reading and editing your topics folder, and reading the tutor's instructions, so an ordinary turn also runs without stopping you. If you move the topics folder, change the two `~/tutor` rules to match. The `env` line turns prompt suggestions off in all your Claude Code sessions.
+
+Claude still asks in two cases. It asks before it searches the web or opens a new site, mostly when a topic is new, so that you decide which sites it reads. And where a question needs real sums, it may ask to run the calculation, because a wrong number is worse than a prompt.
 
 **3. Ask.**
 
@@ -77,7 +80,7 @@ Change your mind by telling Claude `panel on` or `panel off`. After "off", the f
 
 To open the Tutor tab, choose **Tutor: topics and practice** in Herdr's command palette. It lists your topics with what is due, and picking one starts Claude underneath it. The first time, Claude Code asks in that lower pane whether you trust the topics folder; answer it there.
 
-A plugin update also updates the panel, and says so in one line. If you have edited the panel or added a file it needs, or already had a mod called `tutor`, your files are left alone and Claude tells you.
+If you already had a mod called `tutor`, it is left alone and Claude tells you.
 
 ## Your topics
 
@@ -107,7 +110,7 @@ All optional. Create `~/.config/tutor/config.json` with the ones you want:
 |---|---|---|
 | `root` | The folder your topics are in | `~/tutor` |
 | `timezone` | Where your day starts and ends, for review dates | The computer's own |
-| `launch` | A shell command the Tutor tab runs to start a session, with the topic's name as its argument. It runs in zsh or bash, whichever is your shell, and in bash if yours is another | Plain `claude`, in the topics folder, with the three rules above allowed |
+| `launch` | A shell command the Tutor tab runs to start a session, with the topic's name as its argument. It runs in zsh or bash, whichever is your shell, and in bash if yours is another | Plain `claude`, in the topics folder, with the four rules above allowed |
 
 For `launch`, a function in your `~/.zshrc` or `~/.bashrc` works well. This one starts every session on Opus:
 
@@ -117,19 +120,40 @@ learn() { claude --model opus -- "/tutor:tutor $1"; }
 
 A mistake in the file stops the tutor with a message that names the file and the problem.
 
-## Uninstalling
+## Updating
 
-```
-/plugin uninstall tutor@wookstar-claude-plugins
-```
-
-If you used the panel, remove its files too:
+Claude Code does not update plugins from this marketplace by itself, unless you turn on auto-update for it (`/plugin`, **Marketplaces** tab). To update by hand, in your terminal:
 
 ```bash
-rm -r ~/.config/herdr-app/mods/tutor ~/.local/state/tutor ~/.cache/tutor
+claude plugin marketplace update wookstar-claude-plugins
+claude plugin update tutor@wookstar-claude-plugins
 ```
 
-Your topics in `~/tutor` and your settings in `~/.config/tutor` stay until you delete them.
+Then restart Claude Code. If you use the panel, your next tutoring session updates it too, and Claude tells you. A panel you have edited, or added a file to that the new version also has, is left alone, and Claude tells you that instead.
+
+## Uninstalling
+
+1. In Herdr, close the Tutor tab if it is open.
+2. Remove the plugin:
+
+   ```
+   /plugin uninstall tutor@wookstar-claude-plugins
+   ```
+
+3. If you used the panel, remove its files:
+
+   ```bash
+   rm -r ~/.config/herdr-app/mods/tutor ~/.local/state/tutor ~/.cache/tutor
+   ```
+
+This stays until you remove it yourself:
+
+| What | Where |
+|---|---|
+| Your topics | `~/tutor` |
+| Your tutor settings | `~/.config/tutor` |
+| The four rules and the `env` line | `~/.claude/settings.json` |
+| The marketplace | `/plugin marketplace remove wookstar-claude-plugins`, which also uninstalls any other plugin you have from it |
 
 ## Limits
 

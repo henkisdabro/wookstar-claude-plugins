@@ -8,20 +8,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Canal Lock Reference Sheet</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday learning, calm and exact: a handout you would print and keep on the boat
    IDEA a Tufte-style handout: one text column, notes in the wide margin, figures drawn in ink
    PICTURE the water's way from the upper level into the chamber, drawn as a route
    COLOUR paper and ink; one blue for the path the learner is studying
-   TYPE Source Serif 4 throughout, four sizes
+   TYPE one serif the computer already has, four sizes: opening the page contacts nobody
    LAYOUT column of 34em with a 14em margin for notes on a laptop; notes fold inline on a phone */
 :root{color-scheme:light dark;--bg:light-dark(#fffff8,#17171a);--ink:light-dark(#111,#e6e4dc);--soft:light-dark(#5b5b57,#a6a49c);--rule:light-dark(#d9d6c8,#3a3a3e);--path:light-dark(#1f4e9c,#8fb4ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Source Serif 4",Georgia,serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Charter,"Bitstream Charter","Iowan Old Style",Georgia,"DejaVu Serif",serif;overflow-x:clip}
 main{max-width:1100px;margin:0 auto;padding:clamp(24px,5vw,64px) max(5vw,16px)}
 h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;font-weight:400;margin:0 0 .2em;text-wrap:balance}
 .sub{font-style:italic;color:var(--soft);margin:0 0 2em}
@@ -43,7 +40,7 @@ ol,ul{padding-left:1.2em;margin:0 0 1em}li{margin:.25em 0}
 dl{margin:0}dt{font-style:italic;margin-top:.8em}dd{margin:0 0 0 1.2em}
 .check li{margin:.6em 0}
 footer{margin-top:3em;padding-top:1em;border-top:1px solid var(--rule);font-size:14px;color:var(--soft)}
-svg text{font:13px "Source Serif 4",Georgia,serif;fill:currentColor}
+svg text{font:13px Charter,"Bitstream Charter","Iowan Old Style",Georgia,"DejaVu Serif",serif;fill:currentColor}
 svg .lbl{font-style:italic;fill:var(--soft)}
 svg .hot{stroke:var(--path);fill:none}
 svg .hotx{fill:var(--path)}
