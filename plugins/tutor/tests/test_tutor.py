@@ -180,7 +180,10 @@ def test_a_prompt_takes_the_first_answer_only(tutor, tmp_path):
     assert sorted((tmp_path / "panel" / "requests").iterdir()) == before
 
 
-def test_every_card_is_70_columns_wide(tutor):
+def test_every_card_is_70_columns_wide(tutor, tmp_path):
+    tutor("20270101", "skill", "exam", "--name", "A skill with a name longer than any card has room for", "--outcome", "x")
+    tutor("20270101", "item", "exam", "--skill", "s2", "--kind", "concept", "--objective", "o", "--criterion", "c",
+          "--source", "s")
     long = "A question long enough to wrap over several lines of the card, so the frame has to pad each one. " * 2
     cards = [
         tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--pos", "1 of 3", "--tag", "Apply",
@@ -190,7 +193,13 @@ def test_every_card_is_70_columns_wide(tutor):
               "--evidence", "a", "--feedback", long, "--feedback", "Source: rule book p.3"),
         tutor("20270102", "ask", "exam", "--purpose", "predict", "--skill", "s1", "--prompt", long, "--rubric", "b"),
         tutor("20270102", "map", "exam"),
+        tutor("20270102", "grade", "exam", "--result", "void", "--evidence", "x", "--feedback", "Set aside."),
+        tutor("20270102", "ask", "exam", "--purpose", "review", "--items", "i02", "--prompt", "Q?", "--rubric", "x"),
+        tutor("20270102", "grade", "exam", "--result", "pass", "--confidence", "sure", "--evidence", "e", "--feedback",
+              "Its foot holds a date, a skill and a bar."),  # the longest foot a card has
+        sit_and_submit(tutor, tmp_path, "20270102", "1", "ab", "a,a"),
     ]
+    assert "─ next review 5 Jan 2027 · A skill" in cards[-2] and "─ 2 Jan 2027 ─" in cards[-1]
     for card in cards:
         fenced = card.split("```")[1].strip("\n").splitlines()
         widths = {sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in line) for line in fenced}
@@ -222,7 +231,7 @@ def test_panel_shows_the_question_and_verdict_but_never_the_rubric(tutor, tmp_pa
     assert graded["feedback"]["verdict"] == "✓ RIGHT"
     assert graded["question"]["prompt"] == "Pawns per side?"
     assert graded["today"] == ["pass"]
-    assert graded["feedback"]["review_on"] == "20270105"  # box 1, 3 days: the follow-up left the schedule alone
+    assert graded["feedback"]["review_on"] == "5 Jan 2027"  # box 1, 3 days: the follow-up left the schedule alone
     assert "SECRET-RUBRIC" not in panel.read_text()
 
     tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "Next?", "--rubric", "x")
@@ -505,6 +514,11 @@ def test_the_closing_screen_reports_only_this_session(tutor, tmp_path):
     tutor("20270105", "close", "exam", "--summary", "s")
     assert [c["to"] for c in shown()["changes"]] == ["independent"]
     assert (shown()["held"], shown()["practised"]) == (["Pawns per side"], [])
+    # Dates to read are in words, in English whatever the computer's language; what is stored is not touched.
+    assert shown()["upcoming"] == ["12 Jan 2027"]
+    assert json.loads((tmp_path / "exam" / "state.json").read_text())["items"][0]["due"] == "20270112"
+    assert "Next reviews: 12 Jan 2027\n" in tutor("20270105", "close", "exam", "--summary", "s",
+                                                  env_extra={"LC_ALL": "de_DE.UTF-8"})
     tutor("20270105", "close", "exam", "--summary", "again")
     assert shown()["changes"] == []
     # A set-aside question is not work done, and an overdue item answered as practice comes back tomorrow, not in the past.
@@ -515,7 +529,7 @@ def test_the_closing_screen_reports_only_this_session(tutor, tmp_path):
     assert shown()["practised"] == []
     tutor("20270120", "ask", "exam", "--purpose", "new", "--items", "i01", "--prompt", "Q?", "--rubric", "8")
     tutor("20270120", "grade", "exam", "--result", "pass", "--confidence", "sure", "--evidence", "8")
-    assert shown()["feedback"]["review_on"] == "20270121"
+    assert shown()["feedback"]["review_on"] == "21 Jan 2027"
     # The day counts towards the streak though it was never closed.
     assert "streak 1 day" in flat(tutor("20270121", "map", "exam"))
 
@@ -974,7 +988,12 @@ def test_readiness_needs_papers_at_target_on_separate_days_and_scores_the_mock_s
     sit_and_submit(tutor, tmp_path, "20270113", "4", "abc", "a,b,c", timed=False)  # untimed: never qualifies
     assert "Timed mock days at your target (3/3): 1 of 2" in flat(tutor("20270113", "map", "exam"))
     sit_and_submit(tutor, tmp_path, "20270114", "5", "abc", "a,b,c")
-    mapped = flat(tutor("20270114", "map", "exam"))
+    card = tutor("20270114", "map", "exam")
+    assert {len(line) for line in card.split("```")[1].strip("\n").splitlines()} == {70}  # five papers, each with its date
+    mapped = flat(card)
+    assert "12 Jan 2027: 3/3 ✓, 12 Jan 2027: 3/3 ✓, 13 Jan 2027: 3/3 ✓, untimed" in mapped
+    papers = json.loads((tmp_path / "panel" / "t9.json").read_text())["result"]["readiness"]["papers"]
+    assert [p["date"] for p in papers] == ["12 Jan 2027"] * 3 + ["13 Jan 2027", "14 Jan 2027"]
     assert "Timed mock days at your target (3/3): 2 of 2" in mapped and "Mocks mock papers" in mapped
 
     # The trap, explained unaided after a paper, completes the mock skill; it has no items to hold back the final.
@@ -1001,7 +1020,7 @@ def test_a_mock_marked_before_records_existed_is_imported_untimed(tutor, tmp_pat
                        for n in range(1, 4)]
     state.write_text(json.dumps(st))
     tutor("20270103", "exam", "exam", "--pass", "2/3")
-    assert "Timed mock days at your target (2/3): 0 of 1 (20270102: 2/3 ✓, untimed)" in flat(
+    assert "Timed mock days at your target (2/3): 0 of 1 (2 Jan 2027: 2/3 ✓, untimed)" in flat(
         tutor("20270103", "map", "exam"))
     saved = json.loads(state.read_text())["mocks"]
     assert [(m["id"], m["right"], m["total"], m["timed"]) for m in saved] == [("mock1", 2, 3, False)]

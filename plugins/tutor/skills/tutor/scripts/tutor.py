@@ -178,6 +178,13 @@ def parse(s: str) -> dt.date:
     return dt.datetime.strptime(s, "%Y%m%d").date()
 
 
+def readable(day: str) -> str:
+    """A stored date as the learner reads it: 26 Dec 2026. Python's month names are English unless a program asks for
+    the computer's own, which this one does not. Lines for Claude keep the stored form, which sorts and matches."""
+    d = parse(day)
+    return f"{d.day} {d:%b %Y}"
+
+
 @contextlib.contextmanager
 def locked(name: str):
     """One command at a time on a topic, or on the panel's files, whichever session or panel runs it."""
@@ -250,7 +257,7 @@ def readiness(state: dict) -> dict | None:
     exam = state.get("exam")
     if not exam:
         return None
-    papers = [{"id": m["id"], "date": m["date"], "score": f"{m['right']}/{m['total']}", "timed": m["timed"],
+    papers = [{"id": m["id"], "date": readable(m["date"]), "score": f"{m['right']}/{m['total']}", "timed": m["timed"],
                "at_target": judge(state, m)["target"]} for m in state.get("mocks", [])]
     days = sorted({x["date"] for x in papers if x["at_target"] and x["timed"]})  # an untimed paper never qualifies
     return {"met": len(days), "need": exam.get("papers", 1), "papers": papers,
@@ -1262,14 +1269,15 @@ def cmd_grade(args) -> None:
     save(args.slug, st)
     print("\n".join(out) if out else "Recorded.")
     sid = skill_of(st, st["attempts"][-1])
-    review_on = next_review(st, p, args.result)
-    foot = [f"next review {review_on}"] if review_on else []
+    due = next_review(st, p, args.result)
+    review_on = readable(due) if due else None
+    foot = [f"next review {review_on}"] if due else []
     publish(args.slug, st, "feedback", asked=p, changes=changes, feedback={
         "result": args.result, "as": shown, "verdict": verdict, "paragraphs": args.feedback or [],
         "review_on": review_on, "confidence": args.confidence, "assist": args.assist, "miss": miss})
     if args.feedback:
         if sid:
-            foot.append(f"{skill_name(st, sid)} {bar(progress(st, sid, status(st, sid)))}")
+            foot.append(f"{fit(skill_name(st, sid), NAME_W - 3).rstrip()} {bar(progress(st, sid, status(st, sid)))}")
         lines = [""]
         for para in args.feedback:
             lines += wrap(para, 2) + [""]
@@ -1567,7 +1575,7 @@ def mock_result(st: dict, s: dict) -> dict:
     exam, target = st.get("exam"), None
     if exam and exam.get("target") and exam["target"] != exam["pass"]:
         target = {"mark": "{} of {}".format(*exam["target"]), "met": verdict["target"]}
-    return {"id": s["id"], "date": res["date"], "right": record["right"], "total": record["total"], "passed": verdict["pass"],
+    return {"id": s["id"], "date": readable(res["date"]), "right": record["right"], "total": record["total"], "passed": verdict["pass"],
             "target": target, "readiness": readiness(st),
             "rule": exam_rule(st), "parts": list(groups.values()), "misses": misses, "unsure": unsure, "sure": sure, "overtime": overtime,
             "skipped": sum(p == "x" for p in timed)}
@@ -1695,7 +1703,7 @@ def cmd_mock(args) -> None:
             lines.append(f"  {fit(sk['name'], NAME_W)}  {got} of {len(mine)}  {bar(got / len(mine))}")
     misses = [(n, a) for n, a in enumerate(done, 1) if a["result"] != "pass"]
     lines += [""] + wrap("Missed: " + (", ".join(str(n) for n, _ in misses) or "none"), 2) + [""]
-    print(frame(lines, f"MOCK {args.id} · {right} of {len(done)}", done[-1]["date"]))
+    print(frame(lines, f"MOCK {args.id} · {right} of {len(done)}", readable(done[-1]["date"])))
     for n, a in misses:
         print(f"\nQuestion {n} [{skill_name(st, a['skill'])}] {a['prompt']}\n  {a['evidence']}. {a['rubric']}")
 
@@ -1761,7 +1769,8 @@ def cmd_close(args) -> None:
     changes = status_changes(st, start)
     st["session"] = None
     save(args.slug, st)
-    upcoming = sorted({d for i in st["items"] if (d := next_due(st, i)) > ymd(t)})[:3]
+    ahead = sorted({d for i in st["items"] if (d := next_due(st, i)) > ymd(t)})
+    upcoming = [readable(d) for d in ahead[:3]]
     recall: dict[str, bool] = {}  # each idea worked on this session: was it recalled unaided (practice aside)?
     for a in st["attempts"]:
         if a["date"] >= session["date"] and a.get("item") and a["result"] != "void":
