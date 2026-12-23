@@ -42,3 +42,18 @@ jobs:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       - run: bun run test
+
+  tutor-tests:
+    name: tutor tests
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.9", "3.15"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      - run: uv run --no-project --python ${{ matrix.python }} --with pytest --with pytest-xdist pytest plugins/tutor/tests -q -n auto

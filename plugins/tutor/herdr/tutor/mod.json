@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "title": "Tutor",
+  "focusable": true,
+  "palette": [{ "title": "Tutor: topics and practice", "command": "tab.new", "args": { "name": "Tutor", "mod": "tutor", "props": { "home": true } }, "words": "learn study quiz" }]
+}

@@ -686,6 +686,30 @@
         "scss"
       ],
       "category": "documents"
+    },
+    {
+      "name": "tutor",
+      "source": "./plugins/tutor",
+      "description": "Tutor a topic to lasting mastery across sessions: lessons before questions, answers graded on their reasoning, spaced reviews and timed mock tests. Works in any terminal, with an optional panel for people who use Herdr",
+      "version": "1.0.0",
+      "author": {
+        "name": "henkisdabro",
+        "email": "whom-wealthy.2z@icloud.com"
+      },
+      "homepage": "https://github.com/henkisdabro/wookstar-claude-plugins",
+      "keywords": [
+        "tutor",
+        "learning",
+        "study",
+        "quiz",
+        "spaced-repetition",
+        "retrieval-practice",
+        "exam",
+        "mock-test",
+        "socratic",
+        "herdr"
+      ],
+      "category": "productivity"
     }
   ],
   "renames": {

@@ -47,4 +47,8 @@ node_modules/
 __pycache__/
 
 # Plugin eval run output
-evals/results/
+**/evals/results/
+
+# Written by Herdr into a mod folder it runs, such as a linked checkout
+plugins/tutor/herdr/tutor/gpui-kit.d.ts
+plugins/tutor/herdr/tutor/jsconfig.json

@@ -28,3 +28,9 @@ SOFTWARE.
 documentation - no upstream code is vendored - but the server it points at,
 https://github.com/excalidraw/excalidraw-mcp, was created by Anton Pidkuiko, is maintained by the
 Excalidraw organisation, and is licensed under MIT. The copyright above does not extend to it.
+
+`plugins/tutor` adapts two MIT-licensed skills: `socratic-tutor`, Copyright (c) 2026 Jane Street
+Group, LLC (https://github.com/janestreet/agent_skills), and `teach`, Copyright (c) 2026 Matt
+Pocock (https://github.com/mattpocock/skills). It also ships the font Atkinson Hyperlegible Next,
+Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors, under the SIL Open Font
+License 1.1. `plugins/tutor/NOTICE.md` says what was adapted and carries the licence text.
