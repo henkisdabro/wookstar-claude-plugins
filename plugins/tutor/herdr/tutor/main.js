@@ -227,8 +227,13 @@ const asText = (s) => (/^[!/#@&?]/.test(s) ? `My answer: ${s}` : s);
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const retainedLine = (retained, tracked) => !tracked ? "no tracked ideas yet" : `${retained ?? 0} of ${plural(tracked, "tracked idea")} retained`;
 const mmss = (sec) => { const t = Math.floor(Math.abs(sec)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
-const TUTOR = () => `${appHome()}/mods/tutor/tutor.py`;
-const runTutor = (...args) => exec("python3", [TUTOR(), ...args], { timeout: 20_000 });
+// The script: the copy installed beside this file, or the plugin's own where this folder is a link into a checkout.
+const tutorPy = async () => {
+  const mod = `${appHome()}/mods/tutor`;
+  // Read, not fs.exists: that one is refused when Herdr's folder is outside the home folder.
+  return (await readTextFile(`${mod}/tutor.py`)) !== null ? `${mod}/tutor.py` : `${mod}/../../skills/tutor/scripts/tutor.py`;
+};
+const runTutor = async (...args) => exec("python3", [await tutorPy(), ...args], { timeout: 20_000 });
 const ago = (ymd) => {
   const d = new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8));
   const days = Math.round((new Date().setHours(0, 0, 0, 0) - d) / 86400000);
@@ -320,8 +325,7 @@ export default class Tutor extends View {
     if (this.home) {
       cx.timer.every(60_000, (cx) => cx.spawn(async (cx) => { await this.loadTopics(); cx.notify(); }));
       cx.timer.every(2_000, (cx) => { // the Claude session ended (exit, closed pane): back to the topics
-        if (this.session && Date.now() > this.settling && terminals().length
-          && !terminals().some((x) => x.address === this.session.terminal)) this.finish(cx);
+        if (this.session && terminals().length && !this.alive()) this.finish(cx);
       });
     }
     cx.spawn(async (cx) => {
@@ -352,9 +356,17 @@ export default class Tutor extends View {
     return p.terminal ?? (this.file ? this.file.split("/").pop().replace(/\.json$/, "") : null);
   }
 
-  // Claude's terminal, as Herdr sees it now.
+  // Claude's terminal, as Herdr sees it now. In the Tutor tab its own pane must still show it: a pane's id is never
+  // used again, while a terminal's address can come back after a restart as somebody else's.
   claude() {
-    return terminals().find((x) => x.address === this.terminal());
+    const address = this.terminal();
+    if (this.home && !panes().some((x) => x.pane === this.session?.pane && x.terminal === address)) return undefined;
+    return terminals().find((x) => x.address === address);
+  }
+
+  // Its session is there, or so new that Herdr has yet to list its terminal.
+  alive() {
+    return Boolean(this.claude()) || Date.now() < this.settling;
   }
 
   // A dialog in Claude's terminal (a permission, say) that only the learner can answer.
@@ -411,7 +423,7 @@ export default class Tutor extends View {
   // Back to the topics: end the Claude session if it is still running.
   finish(cx) {
     const s = this.session;
-    if (s && terminals().some((x) => x.address === s.terminal)) run("terminal.kill", { terminal: s.terminal });
+    if (s && this.alive()) run("terminal.kill", { terminal: s.terminal });
     this.setSession(null);
     this.data = null;
     this.sent = null;
@@ -482,6 +494,7 @@ export default class Tutor extends View {
 
   // Type a message into Claude's terminal; whether it got there.
   async tell(text) {
+    if (!this.claude()) return false;
     try { return (await hc(["send", this.terminal(), "--", asText(text)])).code === 0; } catch { return false; }
   }
 
@@ -568,8 +581,8 @@ export default class Tutor extends View {
   }
 
   // tutor.py, writing this session's panel file: the panel's own process has no HC_TERMINAL_ID of its own.
-  script(args) {
-    return exec("env", [`HC_TERMINAL_ID=${this.terminal()}`, "python3", TUTOR(), ...args], { timeout: 20_000 });
+  async script(args) {
+    return exec("env", [`HC_TERMINAL_ID=${this.terminal()}`, "python3", await tutorPy(), ...args], { timeout: 20_000 });
   }
 
   // --- a mock sitting -----------------------------------------------------------
@@ -621,6 +634,10 @@ export default class Tutor extends View {
     const n = m.pos + 1;
     m.flags = m.flags.includes(n) ? m.flags.filter((f) => f !== n) : [...m.flags, n].sort((a, b) => a - b);
     this.saveMock(cx);
+  }
+
+  onLastQuestion() {
+    return this.mock?.pos === this.data?.mock?.questions.length - 1;
   }
 
   goMock(pos, cx) {
@@ -722,7 +739,7 @@ export default class Tutor extends View {
       else if (k === "f") this.flagMock(cx);
       else if (k === "left") this.goMock(mk.pos - 1, cx);
       else if (k === "right") this.goMock(mk.pos + 1, cx);
-      else if (k === "enter" && mk.pos === this.data.mock.questions.length - 1) mk.confirm = true;
+      else if (k === "enter" && this.onLastQuestion()) mk.confirm = true;
       else return;
       cx.stop_propagation();
       cx.notify();
@@ -1269,7 +1286,7 @@ export default class Tutor extends View {
         .child(this.button("mock-flag", flagged ? "Marked unsure" : "Mark unsure", { primary: flagged,
           onClick: (cx) => { this.flagMock(cx); cx.notify(); } }))
         .child(div().flex_1())
-        .child(me.pos < n - 1
+        .child(!this.onLastQuestion()
           ? this.button("mock-next", "Next →", { primary: true, onClick: (cx) => { this.goMock(me.pos + 1, cx); cx.notify(); } })
           : h_flex().gap(S.close).items_center().child(this.keycap("↵"))
             .child(this.button("mock-finish", "Finish test", { primary: true, onClick: (cx) => { me.confirm = true; cx.notify(); } }))));
@@ -1297,7 +1314,7 @@ export default class Tutor extends View {
         .child(h_flex().gap(S.close).items_center().flex_wrap()
           .child(div().text_size(T.small).text_color(PALETTE.muted).child(`${answered} of ${n} answered · ${me.flags.length} unsure`))
           .child(div().flex_1())
-          .when(me.pos < n - 1, (el) => el.child(this.button("mock-finish-any", "Finish test", { onClick: (cx) => { me.confirm = true; cx.notify(); } }))))
+          .when(!this.onLastQuestion(), (el) => el.child(this.button("mock-finish-any", "Finish test", { onClick: (cx) => { me.confirm = true; cx.notify(); } }))))
         .when(Boolean(errorLine), (el) => el.child(errorLine)));
   }
 
@@ -1479,7 +1496,7 @@ export default class Tutor extends View {
       const keys = { prompt: this.waitingOnClaude() ? [["↵", "continue"]] : [...(pick ? [[`1–${pick}`, "choose"]] : []),
         ...(d.prompt?.free ? [["↵", "write"]] : [])], "mock-result": [["↵", ""]] }[d.phase]
         ?? [["A–D", "answer"], ["← →", "move"], ["F", "unsure"],
-          ...(this.mock?.pos === d.mock?.questions.length - 1 ? [["↵", "finish"]] : [])];
+          ...(this.onLastQuestion() ? [["↵", "finish"]] : [])];
       return this.footerBar(
         h_flex().w_full().max_w(S.column).mx_auto().gap(S.tight).px(S.wide).py(S.close).items_center().flex_wrap()
           .text_size(T.micro).text_color(PALETTE.faint)
@@ -1589,7 +1606,7 @@ export default class Tutor extends View {
           .child(this.error ?? "Waiting for a tutoring session. Start one with /tutor:tutor <topic>."));
     }
     const term = this.terminal();
-    const gone = term && term !== "default" && terminals().length && !terminals().some((x) => x.address === term);
+    const gone = term && term !== "default" && terminals().length && !this.alive();
     const topics = ["open", "closed", "map"].includes(d.phase) ? this.topics(d) : null;
     const page = v_flex().w_full().max_w(S.column).mx_auto().px(S.wide).py(S.roomy).gap(S.wide)
       .when(Boolean(gone), (el) => el.child(h_flex().child(this.chip("The Claude session for this panel has ended.", PALETTE.muted))))

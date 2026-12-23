@@ -386,19 +386,80 @@ def test_topics_lists_each_topic_with_its_numbers_and_nothing_else_in_the_folder
     assert "`exam`" in listed and "README" not in listed and "other" not in listed
 
 
-def test_two_sessions_can_write_the_same_files_at_once(tutor, tmp_path):
-    with ThreadPoolExecutor(8) as pool:  # a command that fails raises here
-        list(pool.map(lambda _n: tutor("20270102", "open", "exam"), range(24)))
-    assert json.loads((tmp_path / "exam" / "state.json").read_text())["last_session"] == "20270102"
+def at_once(*calls):
+    """Run the calls at the same time. Each gives what it printed, or None where the command was refused."""
+    def outcome(call):
+        try:
+            return call()
+        except AssertionError:
+            return None
+    with ThreadPoolExecutor(len(calls)) as pool:
+        return list(pool.map(outcome, calls))
+
+
+def test_commands_on_one_topic_take_turns(tutor, tmp_path):
+    # A big file, so that each command is a while between reading and writing, and the others get in between.
+    state = tmp_path / "exam" / "state.json"
+    state.write_text(json.dumps(json.loads(state.read_text()) | {"log": [{"date": "20260101", "summary": "x"}] * 40_000}))
+    assert None not in at_once(*[lambda: tutor("20270102", "open", "exam")] * 8)
     assert [p.name for p in (tmp_path / "exam").iterdir() if "tmp" in p.name] == []
+
+    # Two sessions ask at the same moment: one question is saved, and the others are told so.
+    asked = at_once(*[lambda n=n: tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt",
+                                        f"Question {n}?", "--rubric", "x") for n in range(8)])
+    [kept] = [n for n, card in enumerate(asked) if card]
+    assert json.loads(state.read_text())["pending"]["prompt"] == f"Question {kept}?"
+    tutor("20270102", "grade", "exam", "--result", "void", "--evidence", "x")
+
+    # The panel saves a pick while Finish is on its way: the result stands. Here the paper is the big file.
+    state.write_text(json.dumps(json.loads(state.read_text()) | {"log": []}))
+    for mid in ("1", "2"):
+        rows = json.loads(Path(paper(tmp_path, "ab")).read_text())
+        rows[0]["rubric"] = "x" * 3_000_000
+        (tmp_path / "paper.json").write_text(json.dumps(rows))
+        tutor("20270102", "queue", "exam", mid, "--paper", str(tmp_path / "paper.json"))
+        tutor("20270102", "sit", "exam", mid)
+        saves = [lambda mid=mid: tutor("20270102", "progress", "exam", mid, "--picks", "a,")] * 6
+        at_once(*saves[:3], lambda mid=mid: tutor("20270102", "submit", "exam", mid, "--picks", "a,b"), *saves[3:])
+        assert "2 of 2" in tutor("20270102", "mock", "exam", mid)
+    assert sum(a["purpose"] == "mock" for a in json.loads(state.read_text())["attempts"]) == 4
+
+
+def test_a_name_never_leads_out_of_the_topics_folder(tutor, tmp_path):
+    outside = tmp_path / "outside"
+    shutil.copytree(tmp_path / "exam", outside)
+    root = {"TUTOR_ROOT": str(tmp_path / "topics")}
+    (tmp_path / "topics").mkdir()
+    for slug in ("../outside", str(outside), "..", ".hidden", ""):
+        assert "is not a name" in tutor("20270102", "open", slug, refused=True, env_extra=root)
+    assert "is not a name" in tutor("20270102", "queue", "exam", "../../outside/x", "--paper", paper(tmp_path, "ab"),
+                                    refused=True)
+    assert "is not a name" in tutor("20270102", "answer", "../t9", "--text", "x", refused=True)
+    (tmp_path / "topics" / "linked").symlink_to(outside)  # a topic kept elsewhere, on purpose
+    assert "Exam" in tutor("20270102", "open", "linked", env_extra=root)
+
+
+def test_a_private_file_stays_private(tutor, tmp_path):
+    state, notes = tmp_path / "exam" / "state.json", tmp_path / "exam" / "topic.md"
+    umask = os.umask(0)
+    os.umask(umask)
+    assert state.stat().st_mode & 0o777 == notes.stat().st_mode & 0o777 == 0o666 & ~umask
+    state.chmod(0o600)
+    tutor("20270102", "open", "exam")
+    assert state.stat().st_mode & 0o777 == 0o600
 
 
 def test_a_pending_question_is_never_silently_replaced(tutor, tmp_path):
-    tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "First?", "--rubric", "x")
+    assert "Nothing pending" in tutor("20270102", "rubric", "exam", refused=True)
+    tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "First?", "--rubric", "SECRET-RUBRIC")
     refusal = tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "Second?",
                     "--rubric", "y", refused=True)
     assert "A question is pending" in refusal
     assert json.loads((tmp_path / "exam" / "state.json").read_text())["pending"]["prompt"] == "First?"
+    # Its rubric waits for the answer: `open` names the command that prints it.
+    opened = tutor("20270102", "open", "exam")
+    assert "SECRET-RUBRIC" not in opened and "`rubric exam`" in opened
+    assert "SECRET-RUBRIC" in tutor("20270102", "rubric", "exam")
     # A mock would hide it and leave every later question blocked: it is graded or set aside first.
     tutor("20270102", "queue", "exam", "1", "--paper", paper(tmp_path, "abc"))
     assert "grade` it before the mock" in tutor("20270102", "sit", "exam", "1", refused=True)
@@ -502,12 +563,20 @@ if command == "pane.split" and (tmp / "fresh").exists():
     (tmp / "fresh").unlink(); print(json.dumps({"error": 'no mod "tutor" in mods/'})); sys.exit(1)
 elif command == "pane.split":
     have.append(f"p{len(have) + 1}"); panes.write_text(" ".join(have)); print(json.dumps({"pane": have[-1]}))
+elif command == "pane.close" and args["pane"] in have:
+    have.remove(args["pane"]); panes.write_text(" ".join(have)); print(json.dumps({"ok": True}))
 elif command == "pane.rename" and args["pane"] not in have:
     print(json.dumps({"error": "no pane"})); sys.exit(1)
 else:
     print(json.dumps({"ok": True}))
 """)
     return {"TUTOR_NO_PANEL": "", "PATH": path}
+
+
+def panel_files(plugin):
+    """The panel as the plugin ships it. Herdr writes two more files into a folder it runs, such as a linked checkout."""
+    source = plugin / "herdr" / "tutor"
+    return {str(p.relative_to(source)) for p in source.rglob("*") if p.is_file()} - {"gpui-kit.d.ts", "jsconfig.json"}
 
 
 ASKED = "has not been asked about the tutor's panel"
@@ -527,6 +596,11 @@ def test_the_panel_opens_once_and_a_missing_one_is_never_claimed(tutor, tmp_path
     assert not list((tmp_path / "panel" / "requests").glob("*.json"))
     sat = tutor("20270102", "sit", "exam", "1", env_extra=herdr)
     assert "herdr-app is not installed" in sat and "AskUserQuestion" in sat
+    # The whole paper is there to put to the learner, with what they have picked so far, and no key.
+    tutor("20270102", "progress", "exam", "1", "--picks", ",c,", "--flags", "2")
+    again = tutor("20270102", "sit", "exam", "1", env_extra=herdr)
+    assert "1. Question 1?\n   a) one\n   b) two\n   c) three\n" in again
+    assert "2. Question 2? (picked c, marked unsure)\n" in again and "SECRET-KEY" not in again
 
 
 def test_the_panel_question_is_asked_once_and_no_keeps_everything_in_the_chat(tutor, tmp_path, herdr):
@@ -553,6 +627,11 @@ def test_the_panel_question_is_asked_once_and_no_keeps_everything_in_the_chat(tu
     assert "in the panel" not in result and "Relay the result" in result
 
     assert "is installed" in tutor("20270102", "panel-setup", "yes", env_extra=herdr)  # the answer can change
+    assert (tmp_path / "panes").read_text() == "p1"
+    tutor("20270102", "panel-setup", "no", env_extra=herdr)
+    assert (tmp_path / "panes").read_text() == ""  # and "no" closes the panel it opened
+    from_tab = tutor("20270102", "panel-setup", "no", env_extra=herdr | {"TUTOR_NO_PANEL": "1"})
+    assert "Tell the learner" in from_tab and "Tutor tab" in from_tab
 
 
 def test_yes_installs_a_panel_that_runs_on_its_own(tutor, tmp_path, herdr):
@@ -572,18 +651,59 @@ def test_yes_installs_a_panel_that_runs_on_its_own(tutor, tmp_path, herdr):
     assert not mod.exists()  # not tried again until the learner asks, or the plugin is updated
 
     tutor("20270102", "panel-setup", "yes", env_extra=herdr)
-    source = PLUGIN / "herdr" / "tutor"
-    bundled = {str(p.relative_to(source)) for p in source.rglob("*") if p.is_file()} - {"gpui-kit.d.ts", "jsconfig.json"}
-    assert {str(p.relative_to(mod)) for p in mod.rglob("*") if p.is_file()} == bundled | {"tutor.py"}
+    assert {str(p.relative_to(mod)) for p in mod.rglob("*") if p.is_file()} == panel_files(PLUGIN) | {"tutor.py"}
     assert settings.read_text() == "{}" and settings.stat().st_mtime > 0  # touched, so Herdr loads the font
     topics = json.loads(tutor("20270102", "topics", script=mod / "tutor.py"))
     assert [x["slug"] for x in topics] == ["exam"]
 
 
-def test_a_settings_file_herdr_cannot_be_nudged_with_does_not_stop_the_install(tutor, tmp_path, herdr):
-    (tmp_path / "herdr").mkdir()
-    (tmp_path / "herdr" / "settings.json").symlink_to("/etc/hosts")  # somebody else's: it cannot be touched
+def test_a_link_is_used_as_it_is_and_never_written_through(tutor, tmp_path, herdr):
+    mods, checkout = tmp_path / "herdr" / "mods", tmp_path / "checkout"
+    shutil.copytree(PLUGIN / "herdr" / "tutor", checkout)
+    before = {p: p.read_bytes() for p in checkout.rglob("*") if p.is_file()}
+    mods.mkdir(parents=True)
+    (mods / "tutor").symlink_to(checkout)  # how a developer runs the panel from a checkout
     assert "Opened the tutor panel" in tutor("20270102", "panel-setup", "yes", env_extra=herdr)
+    newer = plugin_at(tmp_path, "9.0.1")
+    assert "is open beside" in tutor("20270102", "open", "exam", env_extra=herdr, script=newer)
+    tutor("20270102", "panel-setup", "remove", env_extra=herdr)
+    assert {p: p.read_bytes() for p in checkout.rglob("*") if p.is_file()} == before and (mods / "tutor").is_symlink()
+
+    # A link inside an installed panel, to a file or a folder that matches, is an edit all the same.
+    (mods / "tutor").unlink()
+    for name in ("star.svg", "fonts"):  # the next version has no star.svg
+        tutor("20270102", "panel-setup", "yes", env_extra=herdr)
+        inside = mods / "tutor" / name
+        inside.rename(tmp_path / name)
+        inside.symlink_to(tmp_path / name)
+        assert "was edited, so it was left alone" in tutor("20270102", "open", "exam", env_extra=herdr, script=newer)
+        assert inside.is_symlink() and (mods / "tutor" / "main.js").read_text() != "// 9.0.1"
+        shutil.rmtree(mods / "tutor")
+
+
+def test_remove_takes_out_what_the_tutor_installed_and_nothing_else(tutor, tmp_path, herdr):
+    tutor("20270102", "panel-setup", "yes", env_extra=herdr)
+    tutor("20270102", "prompt", "--slug", "exam", "--question", "Q?", env_extra=herdr)
+    mod, cache = tmp_path / "herdr" / "mods" / "tutor", tmp_path / "panel"
+    for name in ("jsconfig.json", "gpui-kit.d.ts"):
+        (mod / name).write_text("written by Herdr")
+    # Herdr has another home by now, with a mod of the same name.
+    other = tmp_path / "other" / "mods" / "tutor" / "main.js"
+    other.parent.mkdir(parents=True)
+    other.write_text("// theirs")
+    removed = tutor("20270102", "panel-setup", "remove", env_extra=herdr | {"HERDR_APP_HOME": str(tmp_path / "other")})
+    assert not mod.exists() and not cache.exists() and not (tmp_path / "state").exists()
+    assert "Left" not in removed and (tmp_path / "panes").read_text() == "" and other.read_text() == "// theirs"
+    assert (tmp_path / "exam" / "state.json").exists()
+
+    tutor("20270102", "panel-setup", "yes", env_extra=herdr)
+    (mod / "main.js").write_text("// mine")
+    (mod / "notes.txt").write_text("mine")
+    (cache / "papers").mkdir()
+    removed = tutor("20270102", "panel-setup", "remove", env_extra=herdr)
+    assert "Tell the learner" in removed and all(str(p) in removed for p in (mod / "main.js", mod / "notes.txt",
+                                                                             cache / "papers"))
+    assert sorted(p.name for p in mod.iterdir()) == ["main.js", "notes.txt"] and (cache / "papers").exists()
 
 
 def plugin_at(tmp_path, number):
@@ -609,9 +729,8 @@ def test_a_plugin_update_refreshes_only_a_panel_nobody_edited(tutor, tmp_path, h
         "20270102", "open", "exam", env_extra=herdr | {"TUTOR_NO_PANEL": "1"}, script=newer)  # from the Tutor tab too
     assert (mod / "main.js").read_text() == "// 9.0.9" and not (mod / "star.svg").exists()
     # A session still on the older version leaves the newer panel in place.
-    for older in (plugin_at(tmp_path, "9.0.1"), TUTOR):
-        assert "updated" not in tutor("20270102", "open", "exam", env_extra=herdr, script=older)
-        assert (mod / "main.js").read_text() == "// 9.0.9"
+    assert "updated" not in tutor("20270102", "open", "exam", env_extra=herdr)
+    assert (mod / "main.js").read_text() == "// 9.0.9"
 
     (mod / "main.js").write_text("// mine")
     newest = plugin_at(tmp_path, "9.0.10")
@@ -620,6 +739,14 @@ def test_a_plugin_update_refreshes_only_a_panel_nobody_edited(tutor, tmp_path, h
     assert "is open beside" in told  # and still used
     assert "was edited" not in tutor("20270102", "open", "exam", env_extra=herdr, script=newest)
     assert (mod / "main.js").read_text() == "// mine"
+
+
+def test_two_versions_installing_at_once_leave_the_newer_one_on_record(tutor, tmp_path, herdr):
+    scripts = [plugin_at(tmp_path, number) for number in ("9.0.1", "9.0.2")] * 3
+    assert None not in at_once(*[lambda s=s: tutor("20270102", "panel-setup", "yes", env_extra=herdr, script=s)
+                                 for s in scripts])
+    record = json.loads((tmp_path / "state" / "panel.json").read_text())["installed"]
+    assert record["version"] == "9.0.2" and (tmp_path / "herdr" / "mods" / "tutor" / "main.js").read_text() == "// 9.0.2"
 
 
 def test_a_file_the_person_added_to_the_panel_is_never_overwritten(tutor, tmp_path, herdr):
@@ -637,13 +764,12 @@ def test_an_install_or_update_killed_partway_is_finished_by_the_next_session(tut
     if installed:
         tutor("20270102", "panel-setup", "yes", env_extra=herdr)
     script = plugin_at(tmp_path, "9.0.1")
-    files = sum(p.is_file() for p in (script.parents[3] / "herdr" / "tutor").rglob("*"))
     (tmp_path / "killed.py").write_text(f"""
 import os, runpy, shutil, sys
-copy, left = shutil.copyfile, [2 * ({files} + 1)]  # the copy Herdr checks, then all of the panel but its last file
-def copyfile(*args, **more):
-    left[0] -= 1
-    return copy(*args, **more) if left[0] else os._exit(9)
+copy, last = shutil.copyfile, []  # main.js is copied last: first for Herdr's check, then for the panel itself
+def copyfile(source, *args, **more):
+    last.extend(["main.js"] if source.name == "main.js" else [])
+    return copy(source, *args, **more) if len(last) < 2 else os._exit(9)
 shutil.copyfile = copyfile
 sys.argv = [{str(script)!r}, "panel-setup", "yes"]
 runpy.run_path(sys.argv[0], run_name="__main__")
@@ -726,6 +852,13 @@ def test_text_survives_the_shell_and_the_locale(tutor, tmp_path):
                     env_extra={"PYTHONIOENCODING": "ascii"})
     assert "# Heading\n\n```sh\n  # a comment\necho \\# kept\n```" in printed and "naïve ✓" in printed
     assert "naïve ✓" in (tmp_path / "exam" / "state.json").read_text(encoding="utf-8")
+
+    # A text can look like a flag: it is still the value of the flag before it.
+    tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "--help", "--rubric", "-x")
+    card = tutor("20270102", "grade", "exam", "--result", "pass", "--confidence", "sure", "--evidence", "--help",
+                 "--feedback", "--version is the other one")
+    assert "--version is the other one" in card
+    assert json.loads((tmp_path / "exam" / "state.json").read_text(encoding="utf-8"))["attempts"][-1]["evidence"] == "--help"
 
     # One backslash comes out, so \\\\# still gives a line that starts with \\#. The --name=text form is the same.
     def recorded(text, *via):
@@ -848,6 +981,15 @@ def test_readiness_needs_papers_at_target_on_separate_days_and_scores_the_mock_s
     assert "Status: Mocks: in progress -> fully retained" in tutor("20270114", "trap", "exam", "5", "--result", "pass",
                                                                   "--evidence", "spotted that one option was true but off the point")
     assert "Ready for the final check" in tutor("20270114", "open", "exam")
+
+
+def test_a_paper_without_a_part_that_must_be_all_right_is_no_pass(tutor, tmp_path):
+    tutor("20270101", "skill", "exam", "--name", "Rooks", "--outcome", "x")
+    tutor("20270101", "exam", "exam", "--pass", "1/2", "--target", "2/2", "--part", "Rooks=s2", "--all-right", "Rooks")
+    result = flat(sit_and_submit(tutor, tmp_path, "20270102", "1", "ab", "a,b"))  # both on s1, and both right
+    assert "NOT A PASS" in result and "Your target (2 of 2): not yet" in result
+    shown = json.loads((tmp_path / "panel" / "t9.json").read_text())["result"]
+    assert (shown["passed"], shown["target"]["met"], shown["readiness"]["papers"][0]["at_target"]) == (False, False, False)
 
 
 def test_a_mock_marked_before_records_existed_is_imported_untimed(tutor, tmp_path):

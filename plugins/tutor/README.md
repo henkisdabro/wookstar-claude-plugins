@@ -64,9 +64,9 @@ Things you can say at any point: `hint`, `just tell me`, `teach me first`, `easi
 | Mock tests | Claude asks four questions at a time | One question per screen, with a countdown, flags and a review at the end |
 | Starting | Ask Claude | Ask Claude, or pick a topic in the Tutor tab |
 
-Nothing is missing in the chat. This is the lesson and question from the picture above, in a plain terminal:
+Nothing is missing in the chat. This is a lesson and its question in a plain terminal:
 
-![The same lesson, with its question as a card, in the chat](./docs/chat.png)
+![A lesson in the chat, with its question as a card](./docs/chat.png)
 
 [Herdr](https://herdr.dev) is a desktop app that shows several terminals and agents side by side. The panel has a light and a dark theme; it follows Herdr's until you pick one.
 
@@ -76,7 +76,7 @@ Nothing is missing in the chat. This is the lesson and question from the picture
 
 The first time you use the tutor inside Herdr, Claude asks once whether you want the panel. If you say yes, the plugin copies a Herdr mod to `~/.config/herdr-app/mods/tutor`, and only after Herdr's own check has passed. The panel runs Python for the tutor's script, `hc` to send your answers to Claude, `herdr-app` to open panes, and your shell, which starts `claude` (or your own `launch` command) from the Tutor tab.
 
-Change your mind by telling Claude `panel on` or `panel off`. After "off", the files stay where they are; delete the folder if you want the panel out of Herdr too.
+Change your mind by telling Claude `panel on` or `panel off`. "Off" closes the panel and keeps later sessions in the chat; a session you started from the Tutor tab keeps its panel until it ends. To take the panel out of Herdr altogether, say `remove the panel`.
 
 To open the Tutor tab, choose **Tutor: topics and practice** in Herdr's command palette. It lists your topics with what is due, and picking one starts Claude underneath it. The first time, Claude Code asks in that lower pane whether you trust the topics folder; answer it there.
 
@@ -134,16 +134,11 @@ Then restart Claude Code. If you use the panel, your next tutoring session updat
 ## Uninstalling
 
 1. In Herdr, close the Tutor tab if it is open.
-2. Remove the plugin:
+2. Tell Claude: `remove the panel`. This takes out the panel, wherever it was installed, and the tutor's own state and cache, even if you never used the panel. Files you edited or added stay, and Claude lists them.
+3. Remove the plugin:
 
    ```
    /plugin uninstall tutor@wookstar-claude-plugins
-   ```
-
-3. If you used the panel, remove its files:
-
-   ```bash
-   rm -r ~/.config/herdr-app/mods/tutor ~/.local/state/tutor ~/.cache/tutor
    ```
 
 This stays until you remove it yourself:

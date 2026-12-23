@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime as dt
+import fcntl
 import hashlib
 import json
 import os
@@ -144,11 +145,17 @@ def read_json(p: Path) -> dict:
 
 @contextlib.contextmanager
 def replacing(p: Path):
-    """Write a file whole or not at all: yields a temp file of this process's own, which then takes `p`'s place."""
+    """Write a file whole or not at all: yields a temp file of this process's own, which then takes `p`'s place and
+    its permissions."""
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
+    fd, name = tempfile.mkstemp(prefix=f".{p.name}.", suffix=".tmp", dir=p.parent)
+    os.close(fd)
+    tmp = Path(name)
     try:
         yield tmp
+        umask = os.umask(0)  # the only way to read it is to set it
+        os.umask(umask)
+        tmp.chmod(p.stat().st_mode & 0o777 if p.exists() else 0o666 & ~umask)
         os.replace(tmp, p)
     finally:
         tmp.unlink(missing_ok=True)
@@ -171,8 +178,26 @@ def parse(s: str) -> dt.date:
     return dt.datetime.strptime(s, "%Y%m%d").date()
 
 
+@contextlib.contextmanager
+def locked(name: str):
+    """One command at a time on a topic, or on the panel's files, whichever session or panel runs it."""
+    lock = PANEL_STATE.parent / "locks" / f"{name}.lock"
+    with contextlib.ExitStack() as held:
+        with contextlib.suppress(OSError):  # a file system without locks: carry on without
+            lock.parent.mkdir(parents=True, exist_ok=True)
+            fcntl.flock(held.enter_context(lock.open("w")), fcntl.LOCK_EX)
+        yield
+
+
+def single(name: str) -> str:
+    """A topic's name, or a mock's or a request's id: one folder or file, never a way to another."""
+    if not name or name.startswith(".") or "/" in name:
+        sys.exit(f"'{name}' is not a name the tutor uses: it cannot be empty, contain a slash or start with a dot.")
+    return name
+
+
 def path(slug: str) -> Path:
-    return ROOT / slug / "state.json"
+    return ROOT / single(slug) / "state.json"
 
 
 def load(slug: str) -> dict:
@@ -679,8 +704,7 @@ def next_review(state: dict, asked: dict, result: str) -> str | None:
 
 def topics() -> list[tuple[str, dict]]:
     """Every topic: its slug and its state. Whatever else the person keeps in the folder is none of the tutor's."""
-    found = [(d.name, read_json(d / "state.json")) for d in (sorted(ROOT.iterdir()) if ROOT.exists() else [])
-             if (d / "state.json").exists()]
+    found = [(p.parent.name, read_json(p)) for p in sorted(ROOT.glob("*/state.json"))]
     return [(slug, st) for slug, st in found if isinstance(st, dict) and "skills" in st]
 
 
@@ -719,6 +743,7 @@ AskUserQuestion:
   Options: "Yes, add the panel" and "No, stay in the chat"
 Record the answer with `tutorctl panel-setup yes` or `tutorctl panel-setup no`, run your last tutorctl command again, then
 carry on. It is asked only once."""
+GENERATED = ("gpui-kit.d.ts", "jsconfig.json")  # Herdr writes these two into every mod folder
 PANE = PANEL.with_suffix(".pane")  # names the pane this terminal's panel is open in
 
 
@@ -749,11 +774,6 @@ def tell(message: str) -> str:
     return f'Tell the learner: "{message}"'
 
 
-def no_panel(note: str, otherwise: str) -> str:
-    """What to do instead, once the learner has been asked whether they want the panel."""
-    return note if note == PANEL_QUESTION else f"{note} {otherwise}"
-
-
 def installed_panel(state: dict) -> dict:
     """The record of the panel this script installed, while it is there. A folder with no record is somebody else's."""
     had = state.get("installed", {})
@@ -762,6 +782,41 @@ def installed_panel(state: dict) -> dict:
 
 def digest(p: Path) -> str | None:
     return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+
+
+def on_disk(folder: Path, name: str) -> str | None:
+    """The hash of a file in an installed panel. A link on the way to it matches no hash: it is somebody's edit."""
+    p = folder / name
+    return "a link" if any(x.is_symlink() for x in [p, *p.parents][:len(Path(name).parts)]) else digest(p)
+
+
+def close_panels() -> None:
+    """Close every panel this script opened beside a session."""
+    for opened in PANEL.parent.glob("*.pane"):
+        with contextlib.suppress(OSError, ValueError, subprocess.SubprocessError):  # closed already, or no Herdr
+            herdr("pane.close", pane=read_text(opened).strip())
+        opened.unlink(missing_ok=True)
+
+
+def remove_panel() -> list[Path]:
+    """Take out the panel this script installed, wherever that was, and the script's own state and cache. Returns what
+    is left there: files that were edited, and whatever the script did not make."""
+    record, state, cache = panel_state().get("installed", {}), PANEL_STATE.parent, PANEL.parent
+    made = [PANEL_STATE, *(state / "locks").glob("*.lock"), *cache.glob("*.json"),
+            *(cache / "requests").glob("*.json"), *(cache / "requests").glob("*.answered")]
+    folders = [state / "locks", state, cache / "requests", cache]  # each goes once it is empty
+    tops = [state, cache]
+    if record and not (folder := Path(record["folder"])).is_symlink():
+        made += [folder / name for name, was in record["files"].items() if on_disk(folder, name) == was]
+        made += [folder / name for name in GENERATED]
+        folders += sorted({(folder / name).parent for name in record["files"]}, reverse=True)
+        tops.append(folder)
+    for p in made:
+        p.unlink(missing_ok=True)
+    for p in folders:
+        with contextlib.suppress(OSError):  # not empty, or not there
+            p.rmdir()
+    return [p for top in tops for p in sorted(top.rglob("*")) if p.is_symlink() or not (p.is_dir() and any(p.iterdir()))]
 
 
 def version_number(version: str) -> tuple[int, ...]:
@@ -789,6 +844,8 @@ def mod_problem(files: dict[str, Path]) -> str:
 def sync_panel() -> tuple[bool, str]:
     """Install the panel, or bring the installed one up to this plugin's version. A folder this script did not
     install is left alone, and so is one edited since. Returns whether there is a panel, and what to report."""
+    if MOD.is_symlink():  # a panel run from a checkout: used as it is, and never written to
+        return MOD.exists(), "" if MOD.exists() else f"No Herdr panel: {MOD} links to a folder that is not there."
     plugin = Path(__file__).resolve().parents[3]
     version = read_json(plugin / ".claude-plugin/plugin.json")["version"]
     state = panel_state()
@@ -800,7 +857,7 @@ def sync_panel() -> tuple[bool, str]:
         return there, "" if there else "No Herdr panel: it could not be installed. The learner can say `panel on` to try again."
     source = plugin / "herdr/tutor"
     files = {str(p.relative_to(source)): p for p in source.rglob("*") if p.is_file() and not p.name.startswith(".")
-             and p.name not in ("gpui-kit.d.ts", "jsconfig.json")}  # Herdr's check writes these two into a mod
+             and p.name not in GENERATED}
     files["tutor.py"] = Path(__file__).resolve()
     hashes = {name: digest(p) for name, p in files.items()}
     problem = ""
@@ -808,7 +865,7 @@ def sync_panel() -> tuple[bool, str]:
     if MOD.exists() and not there:
         problem = (f"There is a mod in {MOD} that the tutor did not install, so it was left alone and the tutor's panel "
                    "is off. To use the panel, move that folder away and say 'panel on'.")
-    elif there and any(digest(MOD / name) not in (had.get(name), hashes.get(name)) for name in had.keys() | hashes.keys()):
+    elif there and any(on_disk(MOD, name) not in (had.get(name), hashes.get(name)) for name in had.keys() | hashes.keys()):
         problem = (f"Tutor {version} has a newer panel, but yours was edited, so it was left alone. To take the new "
                    f"one, delete {MOD} and say 'panel on'.")
     elif wrong := mod_problem(files):
@@ -839,6 +896,7 @@ def sync_panel() -> tuple[bool, str]:
     return True, tell(f"The tutor panel was updated to {version}.") if there else f"The tutor panel is installed in {MOD}."
 
 
+@locked("panel")
 def open_panel() -> tuple[bool, str]:
     """Show the Herdr tutor panel beside this Claude terminal, once: a panel already open is left as it is.
     Returns whether the learner has a panel, and what happened, for the transcript."""
@@ -1011,7 +1069,7 @@ def cmd_open(args) -> None:
         if ups := p.get("followups"):
             print("Since asked: " + " / ".join(" ".join(filter(None, [*u["paragraphs"], u["question"]])) for u in ups))
             print("The learner answers the last question asked; help already given still counts in `--assist`.")
-        print(f"Rubric: {p['rubric']}")
+        print(f"Once the learner has answered, `rubric {args.slug}` prints what a right answer holds.")
     if sitting:
         print(f"\nMock {sitting['id']} is under way ({sitting_status(sitting)}): "
               + (f"once the pending question is graded, `sit {args.slug} {sitting['id']}` shows it where the learner left off."
@@ -1027,6 +1085,13 @@ def cmd_open(args) -> None:
     print("\n" + RULES)
 
 
+def cmd_rubric(args) -> None:
+    p = load(args.slug)["pending"]
+    if not p:
+        sys.exit("Nothing pending: there is no question to grade.")
+    print(p["rubric"])
+
+
 def cmd_panel(args) -> None:
     st = load(args.slug)
     shown = shown_panel()
@@ -1038,18 +1103,29 @@ def cmd_panel(args) -> None:
 
 
 def cmd_panel_setup(args) -> None:
-    if args.answer == "no":
-        state = panel_state() | {"answer": "no"}
-        write_json(PANEL_STATE, state)
-        print("Recorded: lessons and questions stay in the chat.")
-        if installed_panel(state):
-            print(f"The panel's files are still in {MOD}: deleting that folder takes the panel out of Herdr.")
+    if args.answer == "remove":
+        with locked("panel"):
+            close_panels()
+            left = remove_panel()
+        print(tell("The tutor's panel, its own records and its cache are removed. Your topics and settings are untouched."
+                   + (" Left in place, because the tutor did not make these or you edited them: "
+                      + ", ".join(map(str, left)) + "." if left else "")
+                   + (" Close the Tutor tab as well." if from_tab() else "")))
         return
-    if not herdr_here():
+    if args.answer == "yes" and not herdr_here():
         sys.exit("No Herdr here: the panel needs a Herdr terminal, with herdr-app on the PATH.")
-    state = panel_state() | {"answer": "yes"}
-    state.pop("skipped", None)  # asked again: try again
-    write_json(PANEL_STATE, state)
+    with locked("panel"):
+        state = panel_state() | {"answer": args.answer}
+        state.pop("skipped", None)  # asked again: try again
+        write_json(PANEL_STATE, state)
+        if args.answer == "no":
+            close_panels()
+    if args.answer == "no":
+        print("Recorded: lessons and questions stay in the chat. `panel-setup remove` takes the panel's files out too.")
+        if from_tab():
+            print(tell("This session was started from the Tutor tab, so its panel stays. Sessions you start elsewhere "
+                       "use the chat from now on."))
+        return
     up, note = open_panel()
     print(note if up else f"{note} Carry on in the chat.")
 
@@ -1326,7 +1402,7 @@ def cmd_queue(args) -> None:
 # --- mock sittings ------------------------------------------------------------
 
 def mock_path(slug: str, mid: str) -> Path:
-    return ROOT / slug / "mocks" / f"{mid}.json"
+    return ROOT / single(slug) / "mocks" / f"{single(mid)}.json"
 
 
 def load_sitting(slug: str, mid: str) -> dict:
@@ -1404,8 +1480,15 @@ def cmd_sit(args) -> None:
     if up:
         print("The panel shows it now. Say one line in the chat (the mock is in the panel), then stop: the panel "
               "submits the picks and tells you when it is done.")
+    elif note == PANEL_QUESTION:
+        print(note)
     else:
-        print(no_panel(note, "Sit it through AskUserQuestion (references/mock.md)."))
+        print(f"{note} Sit it through AskUserQuestion (references/mock.md):")
+        for n, (q, pick) in enumerate(zip(s["questions"], s["picks"]), 1):
+            marks = ", ".join(filter(None, [pick and f"picked {pick}", "marked unsure" if n in s["flags"] else ""]))
+            print(f"\n{n}. {q['prompt']}" + (f" ({marks})" if marks else ""))
+            for letter, option in zip(LETTERS, q["options"]):
+                print(f"   {letter}) {option}")
 
 
 def parse_picks(s: dict, text: str, final: bool) -> list[str]:
@@ -1445,6 +1528,12 @@ def cmd_progress(args) -> None:
     print(f"Saved: {sitting_status(s)}.")
 
 
+def sitting_record(s: dict) -> dict:
+    """A submitted sitting's score, for the topic's list of papers and for the result card."""
+    marks = [(q["skill"], pick == q["answer"]) for q, pick in zip(s["questions"], s["result"]["timed"])]
+    return mock_record(s["id"], s["result"]["date"], marks, timed=bool(s.get("started")))
+
+
 def mock_result(st: dict, s: dict) -> dict:
     """The result of a submitted sitting, rubrics included: shown only after submission."""
     res = s["result"]
@@ -1458,12 +1547,8 @@ def mock_result(st: dict, s: dict) -> dict:
         g = groups.setdefault(name, {"name": name, "right": 0, "total": 0, "all_right": bool(part and part["all_right"])})
         g["total"] += 1
         g["right"] += pick == q["answer"]
-    right = sum(p == q["answer"] for p, q in zip(timed, s["questions"]))
-    passed = None
-    if exam := st.get("exam"):
-        need, of = exam["pass"]
-        passed = right * of >= need * len(s["questions"]) and all(g["right"] == g["total"] for g in groups.values()
-                                                                   if g["all_right"])
+    record = sitting_record(s)
+    verdict = judge(st, record)
     # Every question comes back after submission: a miss to correct, a right answer marked unsure to confirm (a
     # lucky guess is soon forgotten without feedback), and the rest on request. A miss in a part that must be all
     # right comes first, since it alone costs the pass.
@@ -1479,12 +1564,10 @@ def mock_result(st: dict, s: dict) -> dict:
     if res.get("overtime"):
         overtime = {"right": sum(p == q["answer"] for p, q in zip(res["overtime"], s["questions"])),
                     "changed": sum(a != b for a, b in zip(res["overtime"], timed))}
-    target = None
+    exam, target = st.get("exam"), None
     if exam and exam.get("target") and exam["target"] != exam["pass"]:
-        need, of = exam["target"]
-        target = {"mark": f"{need} of {of}", "met": bool(passed is not None and right * of >= need * len(s["questions"])
-                                                     and all(g["right"] == g["total"] for g in groups.values() if g["all_right"]))}
-    return {"id": s["id"], "date": res["date"], "right": right, "total": len(s["questions"]), "passed": passed,
+        target = {"mark": "{} of {}".format(*exam["target"]), "met": verdict["target"]}
+    return {"id": s["id"], "date": res["date"], "right": record["right"], "total": record["total"], "passed": verdict["pass"],
             "target": target, "readiness": readiness(st),
             "rule": exam_rule(st), "parts": list(groups.values()), "misses": misses, "unsure": unsure, "sure": sure, "overtime": overtime,
             "skipped": sum(p == "x" for p in timed)}
@@ -1548,8 +1631,7 @@ def cmd_submit(args) -> None:
             for iid in q.get("items") or []:
                 i = item_by_id(st, iid)
                 i["due"] = min(i["due"], tomorrow)
-    st["mocks"].append(mock_record(args.id, t, [(q["skill"], p == q["answer"]) for q, p in zip(s["questions"], timed)],
-                                   timed=bool(s.get("started"))))
+    st["mocks"].append(sitting_record(s))
     st["mocks"][-1]["met"] = judge(st, st["mocks"][-1])
     write_json(mock_path(args.slug, args.id), s)
     save(args.slug, st)
@@ -1621,7 +1703,7 @@ def cmd_mock(args) -> None:
 # --- prompts: ungraded questions to the learner ----------------------------------
 
 def request_path(rid: str) -> Path:
-    return PANEL.parent / "requests" / f"{rid}.json"
+    return PANEL.parent / "requests" / f"{single(rid)}.json"
 
 
 def cmd_prompt(args) -> None:
@@ -1630,7 +1712,8 @@ def cmd_prompt(args) -> None:
         sys.exit("Give two to four --option lines, or none for an answer in the learner's own words.")
     up, note = open_panel()
     if not up:
-        print(no_panel(note, "Ask it in the chat: AskUserQuestion for a choice, a plain message for an open question."))
+        print(note if note == PANEL_QUESTION else
+              f"{note} Ask it in the chat: AskUserQuestion for a choice, a plain message for an open question.")
         return
     rid = uuid.uuid4().hex[:8]
     req = {"id": rid, "question": args.question, "options": options, "free": not args.no_free,
@@ -1710,6 +1793,16 @@ def unescaped(value):
     return re.sub(r"(?m)^([ \t]*)\\(\\*#)", r"\1\2", value) if isinstance(value, str) else value
 
 
+def with_values(argv: list[str], parser: argparse.ArgumentParser | None) -> list[str]:
+    """`--flag text` as `--flag=text`: argparse would take a text that starts with a dash for a flag of its own."""
+    takes_text = {flag for a in parser._actions if a.nargs is None for flag in a.option_strings} if parser else set()
+    out, rest = [], iter(argv)
+    for arg in rest:
+        value = next(rest, None) if arg in takes_text else None
+        out.append(arg if value is None else f"{arg}={value}")
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="tutorctl", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1745,6 +1838,8 @@ def main() -> None:
                    help="keep the lesson on show above this question: a step's check applies the step, it does not recall it")
     a.add_argument("--rubric", required=True, help="what a right answer holds; give it last, since the start of a command "
                    "is on the learner's screen")
+    a = sub.add_parser("rubric", help="print the pending question's rubric, once the learner has answered")
+    a.add_argument("slug")
     a = sub.add_parser("grade", help="record the answer to the pending question")
     a.add_argument("slug"); a.add_argument("--result", choices=["pass", "partial", "fail", "void"], required=True)
     a.add_argument("--assist", choices=["none", "hint", "choice", "taught"], default="none")
@@ -1764,8 +1859,9 @@ def main() -> None:
     sub.add_parser("topics", help="every topic's headline numbers as JSON (the Herdr panel's home screen)")
     a = sub.add_parser("panel", help="open the Herdr tutor panel again (open does it once per terminal)")
     a.add_argument("slug")
-    a = sub.add_parser("panel-setup", help="record whether the learner wants the Herdr panel; yes installs it")
-    a.add_argument("answer", choices=["yes", "no"])
+    a = sub.add_parser("panel-setup", help="record whether the learner wants the Herdr panel: yes installs it, no closes "
+                       "it, remove takes out everything the tutor installed")
+    a.add_argument("answer", choices=["yes", "no", "remove"])
     a = sub.add_parser("start", help="the command that starts a session, as a JSON list (the panel's Tutor tab runs it)")
     a.add_argument("slug", nargs="?")
     a = sub.add_parser("map", help="render the skill map")
@@ -1815,11 +1911,13 @@ def main() -> None:
     a.add_argument("slug"); a.add_argument("--summary", required=True)
     a.add_argument("--next", action="append",
                    help="what comes next, shown on the closing screen: the next session's plan, a decision made; repeat")
-    args = ap.parse_args()
+    args = ap.parse_args(with_values(sys.argv[1:], sub.choices.get((sys.argv[1:] or [""])[0])))
     if getattr(args, "via", None) != "panel":  # the learner's own typing arrives as it is
         for name, value in vars(args).items():
             setattr(args, name, [unescaped(x) for x in value] if isinstance(value, list) else unescaped(value))
-    globals()[f"cmd_{args.cmd.replace('-', '_')}"](args)
+    slug = getattr(args, "slug", None)
+    with locked(f"topic-{single(slug)}") if slug is not None else contextlib.nullcontext():
+        globals()[f"cmd_{args.cmd.replace('-', '_')}"](args)
 
 
 if __name__ == "__main__":
