@@ -2,7 +2,9 @@
 
 Learn a topic with Claude and still know it months later. The tutor teaches a step, checks that you can use it, and brings it back days and weeks later to see whether it held.
 
-![The tutor panel beside Claude: a lesson step with a question under it](./docs/panel-light.png)
+![A lesson in Claude Code, with its question as a card](./docs/chat.png)
+
+It runs in Claude Code, in the terminal you already use. There is no other app to install.
 
 - **Taught before tested.** New material comes as a short lesson from a source Claude has read. You are only tested on what you were taught, apart from a few questions at the start that find where to begin, and a mock test you ask for early.
 - **Your reasoning is graded.** A right answer for a wrong reason counts as partly right. You also say how sure you are, and a lucky guess earns no credit.
@@ -16,7 +18,7 @@ This is my opinionated take on how Claude should teach. It combines what I liked
 
 ## Two-minute start
 
-You need Claude Code on macOS or Linux, and Python 3.9 or later.
+You need Claude Code on macOS or Linux, and Python 3.9 or later. That is all.
 
 **1. Install it.**
 
@@ -62,55 +64,7 @@ Claude still asks in two cases. It asks before it searches the web or opens a ne
 
 Claude asks why you want to learn it, finds sources, asks a few questions to see where to start, and teaches the first step. Next time, say `what am I learning` or `/tutor:tutor <topic>`: the session opens on the reviews that are due.
 
-Things you can say at any point: `hint`, `just tell me`, `teach me first`, `easier`, `harder`, `show progress`, `mock test`, `stop`.
-
-## The same session, in the chat or in a panel
-
-| | In any terminal | In the Herdr desktop app, with the panel |
-|---|---|---|
-| Lessons and questions | Printed in the chat as cards | Shown in a pane beside Claude |
-| Answering | Type it in the chat | Type or click in the panel, and pick how sure you are |
-| Mock tests | Claude asks four questions at a time | One question per screen, with a countdown, flags and a review at the end |
-| Starting | Ask Claude | Ask Claude, or pick a topic in the Tutor tab |
-
-Nothing is missing in the chat. This is a lesson and its question in a plain terminal:
-
-![A lesson in the chat, with its question as a card](./docs/chat.png)
-
-The panel has a light and a dark theme; it follows Herdr's until you pick one.
-
-![The panel in the dark theme](./docs/panel-dark.png)
-
-### Setting up the panel
-
-The panel is optional, and it needs [Herdr](https://herdr.dev), a free, open source desktop app that shows several terminals and agents side by side. Herdr runs on Linux and on Macs with Apple silicon. The panel was tested with Herdr 0.1.21.
-
-1. **Install the tutor** and add its settings: steps 1 and 2 of the [two-minute start](#two-minute-start).
-2. **Install Herdr**, from [its download page](https://herdr.dev/download/) or in your terminal:
-
-   ```bash
-   curl -fsSL https://releases.herdr.dev/app/install.sh | sh
-   ```
-
-   If it ends with "Add ... to your PATH", do that: the tutor finds Herdr through its two commands, `herdr-app` and `hc`.
-3. **Open Herdr and start Claude Code in it**: choose Claude Code from the **+** in the tab bar.
-4. **Say "Teach me how tides work".** Claude asks once whether you want the panel. Say yes, and it opens beside Claude. From then on you can read and answer there.
-
-There is nothing else to download: the panel comes with the plugin. Saying yes copies it into Herdr as a mod, to `~/.config/herdr-app/mods/tutor`, once Herdr's own check has passed. The panel runs Python for the tutor's script, `hc` to send your answers to Claude, `herdr-app` to open panes, and your shell, which starts `claude` (or your own `launch` command) from the Tutor tab.
-
-| If | Then |
-|---|---|
-| Claude never asks about the panel | Run `herdr-app --version` and `hc --version` in that terminal. If either is not found, add `~/.local/bin` to your PATH, open a new tab in Herdr and start Claude there |
-| You said no, and want it after all | Tell Claude `panel on` |
-| The panel's letters look plain | Restart Herdr, which then loads the panel's own typeface |
-
-### Turning the panel on or off
-
-Change your mind by telling Claude `panel on` or `panel off`. "Off" closes the panel and keeps later sessions in the chat; a session you started from the Tutor tab keeps its panel until it ends. To take the panel out of Herdr altogether, say `remove the panel`.
-
-To open the Tutor tab, choose **Tutor: topics and practice** in Herdr's command palette. It lists your topics with what is due, and picking one starts Claude underneath it. The first time, Claude Code asks in that lower pane whether you trust the topics folder; answer it there.
-
-If you already had a mod called `tutor`, it is left alone and Claude tells you.
+Lessons and questions appear in the chat, and you type your answers there. Things you can say at any point: `hint`, `just tell me`, `teach me first`, `easier`, `harder`, `show progress`, `mock test`, `stop`.
 
 ## Your topics
 
@@ -131,8 +85,7 @@ All optional. Create `~/.config/tutor/config.json` with the ones you want:
 ```json
 {
   "root": "~/Documents/learning",
-  "timezone": "Europe/Paris",
-  "launch": "learn"
+  "timezone": "Europe/Paris"
 }
 ```
 
@@ -140,15 +93,44 @@ All optional. Create `~/.config/tutor/config.json` with the ones you want:
 |---|---|---|
 | `root` | The folder your topics are in | `~/tutor` |
 | `timezone` | Where your day starts and ends, for review dates | The computer's own |
-| `launch` | A shell command the Tutor tab runs to start a session, with the topic's name as its argument. It runs in zsh or bash, whichever is your shell, and in bash if yours is another | Plain `claude`, in the topics folder, with the four rules above allowed |
 
-For `launch`, a function in your `~/.zshrc` or `~/.bashrc` works well. This one starts every session on Opus:
+A mistake in the file stops the tutor with a message that names the file and the problem.
+
+## If you already use Herdr
+
+Skip this part if you don't. [Herdr](https://herdr.dev) is a separate desktop app for running several terminals and agents side by side. The tutor teaches the same way without it, and it is not worth installing just for this.
+
+If you do use it, the tutor can show lessons and questions in a panel beside Claude, and you can answer there:
+
+![The tutor panel beside Claude in Herdr, in the light theme](./docs/panel-light.png)
+
+| | In the chat | In the panel |
+|---|---|---|
+| Answering | Type it, and say how sure you are | Type or click, and pick how sure you are |
+| Mock tests | Four questions at a time | One question per screen, with a countdown and flags |
+| Choosing a topic | Ask Claude | Ask Claude, or pick one in the Tutor tab |
+
+**To turn it on**, start Claude Code in a Herdr terminal and begin a session. Claude asks once whether you want the panel. The panel comes with the plugin: saying yes copies it into Herdr as a mod, to `~/.config/herdr-app/mods/tutor`, once Herdr's own check has passed. It runs Python for the tutor's script, `hc` to send your answers to Claude, `herdr-app` to open panes, and your shell, which starts `claude` from the Tutor tab. It was tested with Herdr 0.1.21.
+
+**To change your mind**, tell Claude `panel on` or `panel off`. "Off" closes the panel and keeps later sessions in the chat; a session you started from the Tutor tab keeps its panel until it ends. To take the panel out of Herdr altogether, say `remove the panel`.
+
+**The Tutor tab** lists your topics with what is due, and picking one starts Claude underneath it. Choose **Tutor: topics and practice** in Herdr's command palette. The first time, Claude Code asks in that lower pane whether you trust the topics folder; answer it there.
+
+To start those sessions your own way, add `"launch"` to the settings file: a shell command that gets the topic's name as its argument. It runs in zsh or bash, whichever is your shell, and in bash if yours is another. Left out, the tab runs plain `claude` in the topics folder, with the four rules above allowed. A function in your `~/.zshrc` or `~/.bashrc` works well; with `"launch": "learn"`, this one starts every session on Opus:
 
 ```bash
 learn() { claude --model opus -- "/tutor:tutor $1"; }
 ```
 
-A mistake in the file stops the tutor with a message that names the file and the problem.
+| If | Then |
+|---|---|
+| Claude never asks about the panel | Run `herdr-app --version` and `hc --version` in that terminal. If either is not found, add `~/.local/bin` to your PATH, open a new tab in Herdr and start Claude there |
+| The panel's letters look plain | Restart Herdr, which then loads the panel's own typeface |
+| You already had a mod called `tutor` | It is left alone, and Claude tells you |
+
+The panel has a light and a dark theme. It follows Herdr's until you pick one:
+
+![The panel in the dark theme](./docs/panel-dark.png)
 
 ## Updating
 
@@ -163,8 +145,8 @@ Then restart Claude Code. If you use the panel, your next tutoring session updat
 
 ## Uninstalling
 
-1. In Herdr, close the Tutor tab if it is open.
-2. Tell Claude: `remove the panel`. This takes out the panel, wherever it was installed, and the tutor's own state and cache, even if you never used the panel. Files you edited or added stay, and Claude lists them.
+1. If you use Herdr, close the Tutor tab.
+2. Tell Claude: `remove the panel`, even if you never used it. This takes out the tutor's own state and cache, and the panel wherever it was installed. Files you edited or added stay, and Claude lists them.
 3. Remove the plugin:
 
    ```
@@ -202,6 +184,6 @@ What this one adds:
 - **Knowing it later is what counts.** An idea is retained only once you have recalled it without help on two separate later days. A hint, a guess or a pick from a list never earns that.
 - **How sure you are matters.** You say "sure", "think" or "guess" with each answer, so a lucky guess is not taken for knowledge.
 - **Exams get real rehearsals.** Timed mock papers, marked against your exam's own pass rule, with every miss explained and brought back.
-- **A place to learn that is not a terminal.** The optional panel shows one lesson and one question at a time, and you can answer in it.
+- **A panel, for people who use Herdr.** One lesson and one question at a time, beside Claude. Optional: everything works in the chat.
 
 The panel is set in Atkinson Hyperlegible Next by the Braille Institute. [NOTICE.md](./NOTICE.md) has the licences and the full credits.

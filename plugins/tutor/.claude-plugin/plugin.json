@@ -1,6 +1,6 @@
 {
   "name": "tutor",
-  "description": "Tutor a topic to lasting mastery across sessions: lessons before questions, answers graded on their reasoning, spaced reviews and timed mock tests, all in the chat or in a panel beside Claude in the Herdr desktop app",
+  "description": "Tutor a topic to lasting mastery across sessions: lessons before questions, answers graded on their reasoning, spaced reviews and timed mock tests. Works in any terminal, with an optional panel for people who use Herdr",
   "author": {
     "name": "henkisdabro",
     "email": "whom-wealthy.2z@icloud.com"
