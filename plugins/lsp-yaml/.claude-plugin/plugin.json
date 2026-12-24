@@ -1,7 +1,7 @@
 {
   "name": "lsp-yaml",
-  "version": "1.1.2",
-  "description": "YAML Language Server",
+  "version": "1.1.3",
+  "description": "YAML language server - schema validation and hover documentation, with schemas for GitHub Actions, Docker Compose and other well-known files found by file name",
   "author": {
     "name": "henkisdabro",
     "email": "whom-wealthy.2z@icloud.com"
@@ -17,18 +17,36 @@
         ".yaml": "yaml",
         ".yml": "yaml"
       },
-      "initializationOptions": {
+      "settings": {
         "yaml": {
-          "schemas": {
-            "https://www.schemastore.org/dependabot-2.0.json": ".github/dependabot.yml",
-            "https://www.schemastore.org/pnpm-workspace.json": "pnpm-workspace.yaml"
-          },
-          "schemaStore": {
-            "enable": true
-          },
-          "completion": true,
-          "hover": true,
-          "validate": true
+          "customTags": [
+            "!And sequence",
+            "!Base64 scalar",
+            "!Base64 mapping",
+            "!Cidr sequence",
+            "!Condition scalar",
+            "!Equals sequence",
+            "!FindInMap sequence",
+            "!GetAtt scalar",
+            "!GetAtt sequence",
+            "!GetAZs scalar",
+            "!GetAZs mapping",
+            "!If sequence",
+            "!ImportValue scalar",
+            "!ImportValue mapping",
+            "!Join sequence",
+            "!Length sequence",
+            "!Not sequence",
+            "!Or sequence",
+            "!Ref scalar",
+            "!Select sequence",
+            "!Split sequence",
+            "!Sub scalar",
+            "!Sub sequence",
+            "!ToJsonString mapping",
+            "!ToJsonString sequence",
+            "!Transform mapping"
+          ]
         }
       }
     }

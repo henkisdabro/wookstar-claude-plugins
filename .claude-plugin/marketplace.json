@@ -523,8 +523,8 @@
     {
       "name": "lsp-yaml",
       "source": "./plugins/lsp-yaml",
-      "description": "YAML language server - provides schema validation, completions, hover documentation, and formatting for YAML files. Auto-detects schemas for GitHub Actions, Docker Compose, Kubernetes, and more",
-      "version": "1.1.2",
+      "description": "YAML language server - schema validation and hover documentation, with schemas for GitHub Actions, Docker Compose and other well-known files found by file name",
+      "version": "1.1.3",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"

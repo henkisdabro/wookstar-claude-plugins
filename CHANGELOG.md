@@ -53,7 +53,8 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `humanise` 4.8.0: the emoji and curly quote examples show emoji and curly quotes again, and the word lists that date a text to a model match Wikipedia's.
 - `lsp-css` 1.0.3: Tailwind's `@theme`, `@apply`, `@utility` and `@tailwind` no longer give warnings.
 - `lsp-json` 1.2.0: `package.json`, `tsconfig.json` and Wrangler config are checked against their schemas, so you may see errors that were missed before. Comments and trailing commas in `tsconfig.json`, `jsconfig.json`, `devcontainer.json` and `.vscode/*.json` are no longer reported.
-- `lsp-bash` 1.0.3, `lsp-css` 1.0.3, `lsp-html` 1.0.3 and `lsp-json` 1.2.0: the READMEs and descriptions list only what Claude Code uses, so no completions, formatting, and `lsp-html` is described as checking the CSS and JavaScript in a page, not its HTML.
+- `lsp-yaml` 1.1.3: CloudFormation tags such as `!Ref` and `!Sub` no longer give errors.
+- `lsp-bash` 1.0.3, `lsp-css` 1.0.3, `lsp-html` 1.0.3, `lsp-json` 1.2.0 and `lsp-yaml` 1.1.3: the READMEs and descriptions list only what Claude Code uses, so no completions, formatting or Kubernetes detection, and `lsp-html` is described as checking the CSS and JavaScript in a page, not its HTML.
 
 ### Removed
 
