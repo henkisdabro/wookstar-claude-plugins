@@ -10,6 +10,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `documents` 2.1.0: a damaged PDF gives exit code 2 from the PDF scripts, as documented, instead of 3. `validate_pdf.py` still gives 4.
 - `documents` 2.1.0: when `docparse` is missing, Claude shows you the install command and lets you choose, instead of running it.
 - `humanise` 4.8.0: saved voice profiles have moved to the plugin's data folder, so they survive updates. They used to sit inside the installed version's folder, which Claude Code deletes 14 days after an update. The first start after this update copies any that are still there. Uninstalling the plugin deletes the data folder unless you add `--keep-data`.
+- `mcp-mikrotik` 2.1.0: the server moves from 0.27.0.0 to 0.40.0.0 and has about 300 tools instead of 220, among them certificates, PPP, VPN clients, ping and traceroute. Many write to the router, so keep reviewing each call.
 
 ### Fixed
 
@@ -58,6 +59,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `mcp-coingecko` 2.0.2: the README says that the plugin needs [Deno](https://deno.com); without it every price request fails. Three settings the server ignored are replaced by one that limits it to read operations.
 - `mcp-excalidraw` 1.0.2: the README and description say that diagrams appear in claude.ai and the Claude desktop app, not in Claude Code.
 - `mcp-google-workspace` 3.0.1: the server moves from 2.4.0 to 2.10.2, with the same 38 tools. Gmail links open the right account when you are signed in to several, a copied Drive file lands in your My Drive, and calendar times without a time zone convert correctly. The README's command for adding Docs, Sheets and other services passes your Google credentials.
+- `mcp-mikrotik` 2.1.0: Claude no longer reports a change as made when the router refused it, changing the DNS servers no longer stops the router answering DNS for your network, and passwords and comments with quotes, `\` or `$` are stored as typed. The README says to use the server only over a trusted network or VPN, and why.
 
 ### Removed
 

@@ -319,7 +319,7 @@
       "name": "mcp-mikrotik",
       "source": "./plugins/mcp-mikrotik",
       "description": "MikroTik router management and network automation",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
