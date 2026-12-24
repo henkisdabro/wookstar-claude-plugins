@@ -65,6 +65,9 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `mcp-n8n` 2.1.0: works with an n8n on your own machine or network. Set the new `n8n_security_mode` to `moderate` for localhost, or `permissive` for private and Tailscale addresses. Nothing to do if your n8n has a public address.
 - `mcp-open-meteo` 1.0.3: README without the repeated sections.
 - `mcp-perplexity` 2.1.0: a search no longer fails when one of its results has no date.
+- `media-tools` 1.1.0: a YouTube search that fails says so and exits 1. A blocked request or an outdated yt-dlp was reported as "No results found".
+- `media-tools` 1.1.0: `--months 12` keeps videos from the oldest days of the period, and results say how many hits they were picked from, since "most viewed" means most viewed among those.
+- `media-tools` 1.1.0: captions are found in any language, and one made by a person is preferred to an automatic one. The transcribe skill says that both Whisper engines need ffmpeg.
 
 ### Removed
 

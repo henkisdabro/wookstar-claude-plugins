@@ -21,7 +21,7 @@ For converting, trimming or extracting audio, also install the `ffmpeg` plugin f
 
 - [uv](https://docs.astral.sh/uv/) - runs the search script and the Whisper engines via `uv run` / `uvx`.
 - **yt-dlp** - `brew install yt-dlp`, or see the [installation wiki](https://github.com/yt-dlp/yt-dlp/wiki/Installation). Downloads from YouTube also need a JavaScript runtime such as [Deno](https://deno.com) (Homebrew installs it alongside yt-dlp); see the [EJS wiki](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
-- **ffmpeg** - needed for audio extraction and by openai-whisper (`brew install ffmpeg`).
+- **ffmpeg** - needed for audio extraction and by both Whisper engines (`brew install ffmpeg`).
 - **transcribe** is fastest on macOS with Apple Silicon. Other platforms fall back to openai-whisper, which works on CPU but is considerably slower on long recordings. The first run downloads a Whisper model (about 1.5 GB).
 
 Respect YouTube's Terms of Service and copyright when downloading.
