@@ -56,6 +56,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `lsp-yaml` 1.1.3: CloudFormation tags such as `!Ref` and `!Sub` no longer give errors.
 - `lsp-bash` 1.0.3, `lsp-css` 1.0.3, `lsp-html` 1.0.3, `lsp-json` 1.2.0 and `lsp-yaml` 1.1.3: the READMEs and descriptions list only what Claude Code uses, so no completions, formatting or Kubernetes detection, and `lsp-html` is described as checking the CSS and JavaScript in a page, not its HTML.
 - `mcp-coingecko` 2.0.2: the README says that the plugin needs [Deno](https://deno.com); without it every price request fails. Three settings the server ignored are replaced by one that limits it to read operations.
+- `mcp-excalidraw` 1.0.2: the README and description say that diagrams appear in claude.ai and the Claude desktop app, not in Claude Code.
 
 ### Removed
 

@@ -222,8 +222,8 @@
     {
       "name": "mcp-excalidraw",
       "source": "./plugins/mcp-excalidraw",
-      "description": "Hand-drawn diagrams with streaming animations, fullscreen editing, checkpoint/restore, and export to excalidraw.com",
-      "version": "1.0.1",
+      "description": "Hand-drawn diagrams with fullscreen editing and export to excalidraw.com, for claude.ai and the Claude desktop app - Claude Code cannot display them",
+      "version": "1.0.2",
       "author": {
         "name": "Anton Pidkuiko",
         "url": "https://github.com/antonpk1"

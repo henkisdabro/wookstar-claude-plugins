@@ -1,6 +1,8 @@
 # MCP Excalidraw
 
-Hand-drawn diagrams with streaming animations, fullscreen editing, checkpoint/restore, and export to excalidraw.com.
+Hand-drawn diagrams that appear in the chat, with draw-on animations, fullscreen editing and export to excalidraw.com.
+
+**Diagrams do not appear in Claude Code.** The server draws in an interactive page ([MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps)), which claude.ai and the Claude desktop app show. Claude Code can call the tools, but you see no picture and get no link. To use it in claude.ai or the desktop app, add Excalidraw's own remote server, `https://mcp.excalidraw.com`, as a custom connector (see the [upstream README](https://github.com/excalidraw/excalidraw-mcp#install)).
 
 ## Installation
 
@@ -20,9 +22,8 @@ This MCP server uses HTTP transport via a remote Vercel endpoint. No API key or 
 |------|-------------|
 | `read_me` | Returns the Excalidraw element format reference with colour palettes, examples, and tips. Call before using `create_view` for the first time. |
 | `create_view` | Renders a hand-drawn diagram using Excalidraw elements with draw-on animations. |
-| `export_to_excalidraw` | Uploads diagram to excalidraw.com and returns a shareable URL. |
-| `save_checkpoint` | Saves a checkpoint of the current diagram state for later restoration. |
-| `read_checkpoint` | Reads a previously saved checkpoint to restore diagram state. |
+
+Exporting, and saving and restoring a diagram, are done with the buttons in the diagram itself. Claude cannot call them.
 
 ## Usage Examples
 
