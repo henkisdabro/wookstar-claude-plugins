@@ -60,7 +60,3 @@ On Claude Code 2.1.275 or later, in one step without adding the marketplace firs
 # Custom templates
 "Create a custom GTM template for a third-party pixel"
 ```
-
-## Reference Materials
-
-The skill includes 10 reference files, listed in a table at the end of SKILL.md.

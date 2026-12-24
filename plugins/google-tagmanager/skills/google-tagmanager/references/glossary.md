@@ -39,7 +39,7 @@ Google's own library and `gtag()` command API, installed without Tag Manager.
 _Not the same as_: `gtm.js` (the container). The new container snippet also defines a `gtag()` function, which does not make the site a gtag.js install.
 
 **Google tag**:
-In a legacy container, the tag (API type `googtag`) that loads one Google product by its tag ID and carries its configuration. Its collection settings live in the product's own Google tag settings screen, outside the container.
+In a legacy container, the tag (API type `googtag`) that loads a Google tag by its ID and carries its configuration. One Google tag can serve several Destinations. Its collection settings live in the Google tag settings screen, outside the container, and apply to every Destination it serves. Since 2026-11-17 Google is turning each Google tag into a Tag Manager container; what it does on the page does not change.
 _Avoid_: **GA4 Configuration tag** - retired; those tags became Google tags on 2023-09-05.
 _Not the same as_: a Destination tag.
 
@@ -68,7 +68,7 @@ _Not the same as_: a **legacy container** (Google products loaded by Google tags
 
 **Shared settings**:
 The container-level collection settings every Destination inherits - automatic event detection, domains, user-provided data, internal traffic, unwanted referrals, session timeout, cookie and consent overrides. Google's help calls this the **Settings** tab.
-_Not the same as_: Google tag settings (per product, outside the container) or the "Google tag: Configuration settings" variable.
+_Not the same as_: Google tag settings (per Google tag, outside the container) or the "Google tag: Configuration settings" variable.
 
 **External account link**:
 A link between the container and a Destination's product account that lets that product's users open the container. It is a permission, not versioned.

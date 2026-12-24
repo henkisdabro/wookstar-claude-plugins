@@ -44,6 +44,10 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `google-apps-script` 1.1.2: the permissions advice covers what a script calls, with a table of which call needs which scope.
 - `google-apps-script` 1.1.2: the sheet template reports the right row numbers after a blank row, stops above `MAX_ROWS_TO_PROCESS` instead of dropping the rest, and leaves the spreadsheet unchanged in a dry run.
 - `google-apps-script` 1.1.2: the caching, error handling, form and edit trigger examples work as described, and the description no longer lists Slides, which the skill does not cover.
+- `google-tagmanager` 3.1.1: the glossary says that one Google tag can serve several destinations, and that changing its settings affects all of them.
+- `google-tagmanager` 3.1.1: covers Google's November and December 2026 changes: each Google tag becomes a Tag Manager container, unsupported installations are upgraded in January 2027, and web containers have built-in country and region variables.
+- `google-tagmanager` 3.1.1: scripts that call the API wait on HTTP 403 with a quota message, as Google documents, not HTTP 429. Consent advice for Custom HTML tags no longer names functions they cannot call.
+- `google-analytics` 3.1.1 and `google-tagmanager` 3.1.1: the one-time notice about the removed MCP servers opens with "Upgraded from an earlier version?", so a new user knows it is not for them.
 
 ### Removed
 

@@ -1,10 +1,10 @@
 # Pitfalls by task
 
-Each line is the wrong move, then the right one. Read only the group for the task in hand. The pitfalls listed in SKILL.md apply to every task and are not repeated here. **(observed)** marks points from practitioner field notes in late 2026 that Google's documentation does not state.
+Each line is the wrong move, then the right one. Read only the group for the task in hand. The pitfalls listed in SKILL.md apply to every task as well. **(observed)** marks points from practitioner field notes in late 2026 that Google's documentation does not state.
 
 ## Installing a container
 
-- Loading a `G-`, `AW-` or `DC-` ID through the `gtm.js` snippet, or pairing a `gtm.js` snippet with `gtag('config')` -> unsupported. A `GTM-` ID goes with `gtm.js`; a site that configures through `gtag('config')` uses the gtag.js snippet.
+- Loading a `G-`, `AW-` or `DC-` ID through the `gtm.js` snippet, or pairing a `gtm.js` snippet with `gtag('config')` -> unsupported. A `GTM-` ID goes with `gtm.js`; a site that configures through `gtag('config')` uses the gtag.js snippet. Google upgrades unsupported installations in January 2027 and advises correcting them before then.
 - Assuming the loading path decides what a container may run -> since 2026-07 the container ID does: `GTM-` allows every tag type, product IDs allow Google tags only.
 - Assigning `dataLayer = [...]` after the snippet -> it overwrites the queue Tag Manager listens to. Declare `window.dataLayer = window.dataLayer || []` above the snippet and only ever `push`.
 - Shopify: treating a custom pixel like a normal page -> custom pixels (Customer events) run in a sandboxed iframe, so a container loaded there cannot read the storefront DOM and receives only the events Shopify publishes to it. Keep storefront theme tracking and checkout pixel tracking as two separate designs.
@@ -38,6 +38,7 @@ Each line is the wrong move, then the right one. Read only the group for the tas
 - Expecting data layer values to survive a page load -> they last only while the visitor stays on the page.
 - Reading `a.b.c` with a Data Layer Variable on Version 1 -> Version 1 treats the dots as part of one key; Version 2 reads nested values, including array indexes such as `ecommerce.items.0.item_name`.
 - A Custom JavaScript variable that throws when an element or key is missing -> wrap the body in `try { ... } catch (e) { return undefined; }`, and return on every path; an accidental `null` or empty object changes how trigger comparisons read it.
+- Looking up the visitor's country with a third-party script -> since 2026-12-08 web containers have Visitor Country and Visitor Region built-in variables and a Geographic Match variable.
 - Pushing personal data in clear text -> hash or pseudonymise before it reaches the data layer.
 
 ## Consent Mode
@@ -55,7 +56,7 @@ Four consent types gate Google tags: `ad_storage`, `analytics_storage`, `ad_user
 Pitfalls:
 
 - Marketing tags on All Pages when a banner gates them -> they miss the visitor who accepts on that page, until the next page load. Fire them on the CMP's own consent-update event (its name differs per CMP - read the CMP's docs), with the consent check on the tag.
-- Calling `gtag('consent', ...)` from a custom template or Custom HTML tag -> use the template APIs `setDefaultConsentState` and `updateConsentState`; a queued gtag command may not run before the next trigger.
+- Calling `gtag('consent', ...)` from a custom template or Custom HTML tag -> make the call in a custom template with `setDefaultConsentState` and `updateConsentState`, which a Custom HTML tag cannot reach; a queued gtag command may not run before the next trigger.
 - Assuming a non-Google tag respects consent -> it does only if **Additional consent checks** is set to require consent for it. Enable **Consent Overview** (Admin > Container Settings > Additional Settings) to see every unconfigured tag.
 - Blocking Google tags with exception triggers while calling the set-up "advanced" -> blocking until consent is basic mode; in advanced mode Google tags load and send cookieless measurements while denied.
 - Missing the consent settings outside the tag list -> "Set consent mode override" and "Manage default consent settings" are Google tag settings (Shared settings in an optimised container).
@@ -89,11 +90,10 @@ Pitfalls:
 ## API, CLI and governance
 
 - Composing resource bodies from memory -> read an existing resource first. Type codes: `googtag` (parameter `tagId`), `gaawe`, `html`, `v` (Data Layer Variable). Use resource paths returned by the API instead of building them.
-- Ignoring quotas in a bulk script -> 10,000 requests per day and 0.25 queries per second; pace calls and back off on HTTP 429.
+- Ignoring quotas in a bulk script -> per Google Cloud project, 10,000 requests per day and 0.25 queries per second (25 per 100 seconds); pace calls, and back off on a quota error, which Google documents as HTTP 403 with a quota message, not 429.
 - Treating "create version" as "publish" -> separate operations, and separate OAuth scopes (`tagmanager.edit.containerversions`, `tagmanager.publish`).
 - Proposing an approval workflow on a standard container -> **Request Approval** exists in Tag Manager 360 only.
 - Expecting the API to return a legacy Google tag's own settings -> it does not **(observed)**; ask for the Google tag settings screen.
-- Deleting or publishing as part of "tidying up" -> state the account, container, workspace and change, and wait for approval.
 
 ## Specs and audits
 
