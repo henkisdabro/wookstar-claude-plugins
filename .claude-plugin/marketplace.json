@@ -13,7 +13,7 @@
       "name": "developer",
       "source": "./plugins/developer",
       "description": "Development workflow skills: write and execute Product Requirement Plans (PRPs), containerise projects with current Docker practice, and review architecture against the Fifteen-Factor App methodology",
-      "version": "4.0.1",
+      "version": "4.0.2",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"

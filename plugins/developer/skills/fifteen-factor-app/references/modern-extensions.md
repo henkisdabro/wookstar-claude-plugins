@@ -88,6 +88,16 @@ paths:
                 $ref: '#/components/schemas/User'
         '404':
           description: User not found
+components:
+  schemas:
+    User:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
 ```
 
 ### Implementation Checklist
@@ -137,20 +147,7 @@ paths:
 
 ### Implementation Examples
 
-**Gradle Dependencies (Java):**
-
-```groovy
-dependencies {
-    // Distributed tracing - OpenTelemetry (OpenTracing is archived); export OTLP to the tracing backend
-    implementation 'io.opentelemetry.instrumentation:opentelemetry-spring-boot-starter:2.33.1'
-
-    // Logging - SLF4J with Logback (log4j 1.x is end-of-life); pulls in slf4j-api
-    implementation 'ch.qos.logback:logback-classic:1.6.6'
-
-    // Health probe - Spring Boot Actuator
-    implementation "org.springframework.boot:spring-boot-starter-actuator:${spring_boot_version}"
-}
-```
+**Gradle Dependencies (Java):** the Observability and Tracing lines of the Spring Boot list in [setup-and-tools.md](setup-and-tools.md#spring-boot-starter-dependencies).
 
 **Spring Boot Actuator Endpoints:**
 
@@ -162,7 +159,7 @@ management:
         include: health,metrics,prometheus
   endpoint:
     health:
-      show-details: always
+      show-details: when-authorized  # always would show them to every caller
 ```
 
 **Prometheus Metrics (Node.js):**
@@ -223,21 +220,22 @@ app.get('/metrics', async (req, res) => {
 ```java
 @Configuration
 @EnableWebSecurity
-public class SecurityConfig extends WebSecurityConfigurerAdapter {
+public class SecurityConfig {
 
-    @Override
-    protected void configure(HttpSecurity http) throws Exception {
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-            .authorizeRequests()
-                .antMatchers("/public/**").permitAll()
-                .antMatchers("/admin/**").hasRole("ADMIN")
-                .anyRequest().authenticated()
-            .and()
-            .oauth2ResourceServer()
-                .jwt();
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/public/**").permitAll()
+                .requestMatchers("/admin/**").hasAuthority("SCOPE_admin")
+                .anyRequest().authenticated())
+            .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
+        return http.build();
     }
 }
 ```
+
+By default each value in the token's `scope` or `scp` claim becomes a `SCOPE_` authority. `hasRole("ADMIN")` looks for `ROLE_ADMIN`, so it refuses every token until a `JwtAuthenticationConverter` bean maps the roles claim with the prefix `ROLE_`.
 
 **RBAC Implementation (Node.js):**
 

@@ -4,6 +4,14 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+
+- `developer` 4.0.2: `/containerize` checks the Compose file without printing its credentials.
+- `developer` 4.0.2: `/execute-prp` no longer hangs on a watch-mode test. It runs the test once, and lists the manual checks for you at the end.
+- `developer` 4.0.2: new PRPs carry the success criteria you agreed to and use your project's own commands, instead of npm scripts and ready-made ticks from the template.
+- `developer` 4.0.2: the `fifteen-factor-app` examples work on Spring Boot 4, and its starter files work together: Compose reaches its own database and Redis, CI signs in before it pushes the image, and tracing follows `OTEL_EXPORTER_OTLP_ENDPOINT`.
+- `developer` 4.0.2: the uv Dockerfile from `/containerize` stops the build when the image lacks the Python your project needs. It used to build an image that failed at start.
+
 ## [8.3.1] - 2026-12-23
 
 No action needed. Update `tutor` to pick up the fixes: `claude plugin marketplace update wookstar-claude-plugins`, then `claude plugin update tutor@wookstar-claude-plugins`, and restart Claude Code.
