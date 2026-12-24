@@ -57,6 +57,8 @@ elif args[1] in ("install", "uninstall", "update"):
         done(1)
 elif args[1] == "configure":
     state["saved"] = json.load(sys.stdin)
+    options = state["options"][args[2]]
+    options["unconfigured"] = [k for k in options["unconfigured"] if k not in state["saved"]]
 done()
 '''
 
@@ -186,14 +188,31 @@ MIKROTIK_KEYS = ["mikrotik_host", "mikrotik_username", "mikrotik_password", "mik
     (["mikrotik_port"], None),
 ])
 def test_router_port_changes_only_where_nothing_is_configured(upgrade, unset, saved):
-    options = {"schema": {k: {"title": k} for k in MIKROTIK_KEYS}, "unconfigured": unset}
+    schema = {k: {"title": k} for k in MIKROTIK_KEYS}
+    schema["mikrotik_port"]["default"] = 22
+    options = {"schema": schema, "unconfigured": unset}
     r = upgrade(installed=user("mcp-mikrotik"), options={f"mcp-mikrotik@{MP}": options})
     assert r.returncode == 0, r.stderr
     assert r.saved == saved
 
 
+@pytest.mark.parametrize("unset, message", [
+    (["n8n_security_mode"], "already configured"),
+    (["n8n_api_key", "n8n_security_mode"], "still needs n8n_api_key - run"),
+])
+def test_a_setting_with_a_default_is_not_reported_missing(upgrade, unset, message):
+    # `claude plugin configure --json` lists it as unconfigured until the user saves a value.
+    schema = {"n8n_api_key": {"title": "API key"}, "n8n_security_mode": {"title": "Address check", "default": "strict"}}
+    r = upgrade(installed=user("mcp-n8n"), options={f"mcp-n8n@{MP}": {"schema": schema, "unconfigured": unset}})
+    assert r.returncode == 0, r.stderr
+    assert f"mcp-n8n: {message}" in r.stdout
+
+
 def test_saved_key_travels_on_stdin_only(upgrade):
-    options = {"schema": {"n8n_api_key": {"title": "API key", "sensitive": True}}, "unconfigured": ["n8n_api_key"]}
+    options = {"schema": {"n8n_api_key": {"title": "API key", "sensitive": True},
+                          "n8n_security_mode": {"title": "Address check", "default": "strict"}},
+               "unconfigured": ["n8n_api_key", "n8n_security_mode"]}
     r = upgrade(installed=user("mcp-n8n"), options={f"mcp-n8n@{MP}": options}, env={"N8N_API_KEY": "dummy-value"})
     assert r.saved == {"n8n_api_key": "dummy-value"}
+    assert "still needs" not in r.stdout
     assert "dummy-value" not in " ".join(r.calls) + r.stdout + r.stderr

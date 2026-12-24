@@ -107,6 +107,9 @@ ensure_marketplace() {
   has_marketplace "$1" || run claude plugin marketplace add "$(marketplace_source "$1")"
 }
 
+# jq: the unset options without a default. Claude Code lists one with a default as unconfigured too.
+NEEDED='def needed: .schema as $s | .unconfigured | map(select($s[.] | has("default") | not));'
+
 have_tty() { (: </dev/tty) 2>/dev/null; }
 
 if ! claude plugin marketplace list --json </dev/null >/dev/null 2>&1; then
@@ -229,7 +232,7 @@ if [ "$INSTALL" = 1 ]; then
       continue
     fi
     # Only an install with nothing set comes from 6.x, which always used port 2200. Any other keeps the default, 22.
-    missing=$(jq -r '(.unconfigured // []) | if contains(["mikrotik_host", "mikrotik_username", "mikrotik_password"]) then . else . - ["mikrotik_port"] end | .[]' <<<"$info")
+    missing=$(jq -r "$NEEDED"' (["mikrotik_host", "mikrotik_username", "mikrotik_password", "mikrotik_port"] - .unconfigured == []) as $from6 | needed + if $from6 then ["mikrotik_port"] else [] end | .[]' <<<"$info")
     if [ -z "$missing" ]; then echo "  $name: already configured"; continue; fi
     values='{}'
     for key in $missing; do
@@ -262,7 +265,7 @@ if [ "$INSTALL" = 1 ]; then
     else
       echo "+ claude plugin configure $id --values-stdin"
       if printf '%s' "$values" | claude plugin configure "$id" --values-stdin >/dev/null; then
-        left=$(claude plugin configure "$id" --json </dev/null 2>/dev/null | jq -r '(.unconfigured // []) | join(", ")')
+        left=$(claude plugin configure "$id" --json </dev/null 2>/dev/null | jq -r "$NEEDED"' needed | join(", ")')
         [ -n "$left" ] && echo "  $name: still needs $left - run: claude plugin configure $id"
       else
         echo "  ! failed - run: claude plugin configure $id" >&2
