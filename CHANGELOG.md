@@ -29,6 +29,8 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `ffmpeg` 1.0.3: for text and burnt-in subtitles on a Mac, the skill says to install `ffmpeg-full`, because Homebrew's `ffmpeg` is built without those filters.
 - `ffmpeg` 1.0.3: slideshows, stacked videos and joined clips accept inputs of different sizes, and Ken Burns clips, storyboards and everyday encodes keep the picture's shape.
 - `ffmpeg` 1.0.3: H265 files open in QuickTime and on iOS, AVI files are no longer encoded at the lowest quality, and trims from long files are much faster and just as exact.
+- `git-github` 1.1.0: the action check reports an old full pin. `v7.0.0` passed as current when `v7.1.0` was out. (#22)
+- `git-github` 1.1.0: branches and tags without a `v` are no longer called missing. `dtolnay/rust-toolchain@stable` is listed for you to confirm, and `1.2.3` style tags are compared like any other version.
 
 ## [8.3.1] - 2026-12-23
 

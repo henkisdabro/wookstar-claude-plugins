@@ -36,8 +36,8 @@ uv run "${CLAUDE_SKILL_DIR}/scripts/check_actions_versions.py" actions/checkout 
 uv run "${CLAUDE_SKILL_DIR}/scripts/check_actions_versions.py" --validate .github/workflows/ci.yml
 ```
 
-The script queries GitHub directly, so it covers first-party and third-party actions alike. It prints the ref to use: the moving major tag (`v7`) when the latest release's major has one, otherwise the full release tag to pin (`v10.2.0`). `--validate` exits non-zero and lists outdated refs, tags that do not exist, and SHA pins to confirm by hand. It authenticates through `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth token`; anonymous calls cap at 60 an hour.
+The script queries GitHub directly, so it covers first-party and third-party actions alike. It prints the ref to use: the moving major tag (`v7`) when the latest release's major has one, otherwise the full release tag to pin (`v10.2.0`). `--validate` exits non-zero and lists outdated refs (a full pin such as `v7.0.0` counts once `v7.1.0` is out), refs that do not exist, and refs to confirm by hand: SHA pins, branches and tags that are not versions. A branch such as `dtolnay/rust-toolchain@stable` can be what the action's README asks for, so check there and keep it if so. It authenticates through `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth token`; anonymous calls cap at 60 an hour.
 
 Every workflow declares a `permissions:` block scoped to what its jobs need.
 
-Done when every `uses:` line in the workflow matches a ref the script printed this session, `--validate` on the file exits 0 (SHA pins excepted once confirmed), and the `permissions:` block is present.
+Done when every `uses:` line in the workflow matches a ref the script printed this session or is one you confirmed by hand, `--validate` on the file lists nothing but those confirmed refs, and the `permissions:` block is present.
