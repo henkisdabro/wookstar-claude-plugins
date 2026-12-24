@@ -62,6 +62,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `mcp-google-workspace` 3.0.1: the server moves from 2.4.0 to 2.10.2, with the same 38 tools. Gmail links open the right account when you are signed in to several, a copied Drive file lands in your My Drive, and calendar times without a time zone convert correctly. The README's command for adding Docs, Sheets and other services passes your Google credentials.
 - `mcp-mikrotik` 2.1.0: Claude no longer reports a change as made when the router refused it, changing the DNS servers no longer stops the router answering DNS for your network, and passwords and comments with quotes, `\` or `$` are stored as typed. The README says to use the server only over a trusted network or VPN, and why.
 - `mcp-n8n` 2.1.0: works with an n8n on your own machine or network. Set the new `n8n_security_mode` to `moderate` for localhost, or `permissive` for private and Tailscale addresses. Nothing to do if your n8n has a public address.
+- `mcp-open-meteo` 1.0.3: README without the repeated sections.
 
 ### Removed
 
