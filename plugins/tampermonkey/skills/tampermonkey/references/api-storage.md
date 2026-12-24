@@ -203,7 +203,7 @@ const DEFAULT_SETTINGS = {
 
 class Settings {
     constructor() {
-        this.data = GM_getValue('settings', DEFAULT_SETTINGS);
+        this.data = { ...DEFAULT_SETTINGS, ...GM_getValue('settings', {}) };
     }
 
     get(key) {
@@ -259,31 +259,7 @@ getCached('userData', () => fetchUserData(), 60000)  // 1 minute cache
 
 ### Cross-Tab Communication
 
-```javascript
-// @grant GM_setValue
-// @grant GM_getValue
-// @grant GM_addValueChangeListener
-
-// Tab 1: Send message
-function broadcast(channel, message) {
-    GM_setValue(`broadcast_${channel}`, {
-        message: message,
-        timestamp: Date.now(),
-        sender: GM_getValue('tabId', Math.random().toString(36))
-    });
-}
-
-// Tab 2: Receive messages
-GM_addValueChangeListener('broadcast_main', (key, oldVal, newVal, remote) => {
-    if (remote && newVal) {
-        console.log('Received:', newVal.message);
-        handleMessage(newVal.message);
-    }
-});
-
-// Send a message
-broadcast('main', { action: 'refresh', data: { userId: 123 } });
-```
+A value written in one tab reaches the others through `GM_addValueChangeListener`. Full example: [api-tabs.md](api-tabs.md), "Cross-Tab Communication".
 
 ### Migration Between Versions
 

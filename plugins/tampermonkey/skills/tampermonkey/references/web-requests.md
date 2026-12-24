@@ -25,6 +25,8 @@ GM_webRequest allows userscripts to intercept, block, or redirect web requests b
 // @grant GM_webRequest
 ```
 
+A redirect target must be covered by one of the script's own `@match` or `@include` lines ([documentation](https://www.tampermonkey.net/documentation.php?q=GM_webRequest)). The redirect examples below assume that line is there. To drop a request, use `cancel` rather than a redirect to `about:blank`.
+
 ---
 
 ## Basic Usage
@@ -116,7 +118,7 @@ Defines what to do when a URL matches.
 |----------|------|-------------|
 | `action` | string | `'cancel'` to block |
 | `action.cancel` | boolean | Block the request |
-| `action.redirect` | string/object | Redirect destination |
+| `action.redirect` | string/object | Redirect destination; must be in the script's `@match` or `@include` |
 
 ```javascript
 // Cancel (block) the request
@@ -145,7 +147,7 @@ Define rules at script level (applies before script loads):
 
 ```javascript
 // @webRequest {"selector": "*://ads.example.com/*", "action": "cancel"}
-// @webRequest {"selector": {"include": "*tracking*"}, "action": {"redirect": "about:blank"}}
+// @webRequest {"selector": {"include": "*tracking*"}, "action": "cancel"}
 ```
 
 This is useful for blocking resources that load before your script runs.
@@ -261,11 +263,12 @@ Since GM_webRequest doesn't work in Chrome/Edge MV3, use these alternatives:
 
 ```javascript
 // @grant unsafeWindow
+// @run-at document-start
 
 // Intercept fetch
 const originalFetch = unsafeWindow.fetch;
 unsafeWindow.fetch = function(...args) {
-    const url = args[0]?.url || args[0];
+    const url = String(args[0]?.url ?? args[0]);  // Request, URL object or string
     console.log('Intercepted fetch:', url);
 
     // Block certain URLs
@@ -282,7 +285,7 @@ unsafeWindow.XMLHttpRequest.prototype.open = function(method, url) {
     console.log('Intercepted XHR:', method, url);
 
     // Block certain URLs
-    if (url.includes('tracking.com')) {
+    if (String(url).includes('tracking.com')) {
         throw new Error('Blocked');
     }
 
@@ -295,7 +298,7 @@ unsafeWindow.XMLHttpRequest.prototype.open = function(method, url) {
 ```javascript
 // Remove ad iframes after they load
 const observer = new MutationObserver(() => {
-    document.querySelectorAll('iframe[src*="ads"]').forEach(el => el.remove());
+    document.querySelectorAll('iframe[src*="//ads."]').forEach(el => el.remove());
 });
 observer.observe(document.body, { childList: true, subtree: true });
 ```
@@ -306,7 +309,7 @@ observer.observe(document.body, { childList: true, subtree: true });
 // @grant GM_addStyle
 
 GM_addStyle(`
-    iframe[src*="ads"],
+    iframe[src*="//ads."],
     [id*="advertisement"],
     [class*="sponsored"] {
         display: none !important;

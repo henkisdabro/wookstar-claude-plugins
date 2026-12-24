@@ -103,6 +103,11 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `shopify-developer` 3.1.1: examples that failed or printed nothing now work: pagination, table rows, metaobjects, the page title, the Core Web Vitals script and the hero section.
 - `shopify-developer` 3.1.1: filters, object properties and setting types that Shopify does not have are gone, such as the `limit` filter and the `boolean` setting.
 - `shopify-developer` 3.1.1: Claude knows that a Liquid loop stops at 50 items, that `paginate` and not `limit` reduces the data loaded, and which header a private Storefront token needs. Theme blocks and section groups are covered.
+- `tampermonkey` 2.1.2: the header template has no notes after its values. Violentmonkey, and possibly Tampermonkey, read them as part of the `@match` or `@grant`, so a script copied as shown matched no page.
+- `tampermonkey` 2.1.2: TypeScript builds keep the `==UserScript==` header, which esbuild strips from the source.
+- `tampermonkey` 2.1.2: auto-fill works on React forms, the panel example works on sites that refuse HTML strings, such as YouTube, and Alt shortcuts work on a Mac.
+- `tampermonkey` 2.1.2: request examples no longer hang on an empty reply or a timeout, and cookie and tab examples save and delete in the right place.
+- `tampermonkey` 2.1.2: corrected advice on `@match`, `@include`, `@grant none`, version numbers and redirect rules. "Allow User Scripts" is now the first check for a script that does not run.
 
 ### Removed
 

@@ -17,7 +17,7 @@ The modern, safer way to specify where scripts run.
 | Component | Description | Wildcards |
 |-----------|-------------|-----------|
 | `scheme` | Protocol (http, https, *) | `*` matches http or https |
-| `host` | Domain name | `*` matches any subdomain |
+| `host` | Domain name | `*.` matches the domain itself and any subdomain |
 | `path` | URL path | `*` matches any characters |
 
 ### Common Patterns
@@ -26,7 +26,7 @@ The modern, safer way to specify where scripts run.
 // Exact domain
 // @match https://example.com/*
 
-// All subdomains
+// Domain and all its subdomains
 // @match https://*.example.com/*
 
 // Both HTTP and HTTPS
@@ -47,16 +47,16 @@ The modern, safer way to specify where scripts run.
 | Pattern | Matches | Does NOT Match |
 |---------|---------|----------------|
 | `https://example.com/*` | example.com/page | sub.example.com |
-| `https://*.example.com/*` | sub.example.com | example.com |
+| `https://*.example.com/*` | example.com, sub.example.com | example.org |
 | `*://example.com/*` | http://example.com, https://example.com | ftp://example.com |
 | `https://example.com/app/*` | example.com/app/page | example.com/other |
 
 ### Special Patterns
 
 ```javascript
-// Match root domain AND all subdomains
-// @match https://example.com/*
+// Subdomains only: the wildcard includes the root domain, so exclude it
 // @match https://*.example.com/*
+// @exclude https://example.com/*
 
 // Match specific subdomains only
 // @match https://www.example.com/*
@@ -239,7 +239,7 @@ patterns.forEach(pattern => {
 // @match https://example.com/*
 // @match https://www.example.com/*
 
-// OR use subdomain wildcard (but matches ALL subdomains)
+// OR use the wildcard: the domain and ALL its subdomains
 // @match https://*.example.com/*
 ```
 
@@ -256,9 +256,11 @@ patterns.forEach(pattern => {
 ### Mistake 3: Trailing Slash
 
 ```javascript
-// These are different!
-// @match https://example.com/    // Only root page
-// @match https://example.com/*   // All pages
+// Only the root page
+// @match https://example.com/
+
+// All pages
+// @match https://example.com/*
 ```
 
 ### Mistake 4: Too Broad
@@ -273,15 +275,20 @@ patterns.forEach(pattern => {
 
 ### Mistake 5: Query Parameters
 
-@match doesn't match query strings or hashes:
+The query string counts as part of the path, so a pattern without a `*` at the end may miss it. Managers differ here, so end with `*` to be safe:
 
 ```javascript
-// This won't match https://example.com/page?id=123
-// @match https://example.com/page?*
+// WRONG - may miss https://example.com/page?id=123
+// @match https://example.com/page
 
-// Use @include with regex instead
-// @include /^https:\/\/example\.com\/page\?/
+// RIGHT - with or without a query string (also matches /pages)
+// @match https://example.com/page*
+
+// Only with a query string
+// @match https://example.com/page?*
 ```
+
+The hash is never part of the match - see below.
 
 ---
 
@@ -326,5 +333,6 @@ More @match patterns = more overhead:
 // @match https://*.example.com/*
 
 // Or use @include with regex for complex patterns
-// @include /^https:\/\/(site1|site2|site3)\.com/
+// End the host with \/ or it also matches site1.com.other.example
+// @include /^https:\/\/(site1|site2|site3)\.com\//
 ```

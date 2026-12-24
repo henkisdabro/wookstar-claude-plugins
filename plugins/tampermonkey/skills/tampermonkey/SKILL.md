@@ -19,15 +19,15 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash(npm *), Bash(pnpm *), Bash(np
 
 ```javascript
 // ==UserScript==
-// @name         My Script Name                    // unique script name
-// @namespace    https://example.com/scripts/      // your unique namespace
-// @version      1.0.0                             // increment on every update
+// @name         My Script Name
+// @namespace    https://example.com/scripts/
+// @version      1.0.0
 // @description  Brief description of the script
 // @author       Your Name
-// @match        https://example.com/*             // target URL pattern
-// @grant        GM.getValue                       // one line per GM API used
+// @match        https://example.com/*
+// @grant        GM.getValue
 // @grant        GM.setValue
-// @run-at       document-idle                     // the default
+// @run-at       document-idle
 // ==/UserScript==
 
 (async () => {
@@ -36,21 +36,25 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash(npm *), Bash(pnpm *), Bash(np
 })();
 ```
 
+Keep notes out of the header: a value runs to the end of its line, so a trailing `// note` becomes part of the `@match` or `@grant`. `@name` and `@namespace` together identify the script, `@version` goes up with every update, each GM API gets its own `@grant` line, and `document-idle` is the default `@run-at`.
+
 A script that uses no GM APIs takes `@grant none` (which disables the sandbox) and a plain `(function() { 'use strict'; ... })();` wrapper.
 
 ## Grants
 
 | The script needs to | Grant |
 |---------------------|-------|
-| Store persistent data | `GM_setValue` + `GM_getValue` |
+| Store persistent data | `GM.setValue` + `GM.getValue` |
 | Batch read/write settings (v5.3+) | `GM.getValues` + `GM.setValues` |
-| Make cross-origin requests | `GM_xmlhttpRequest` + `@connect domain` |
+| Make cross-origin requests | `GM.xmlHttpRequest` + `@connect domain` |
 | Add custom CSS | `GM_addStyle` |
 | Access the page's window | `unsafeWindow` |
-| Show notifications | `GM_notification` |
+| Show notifications | `GM.notification` |
 | Add menu commands | `GM_registerMenuCommand` |
 | Detect URL changes (SPA) | `window.onurlchange` |
-| Mute/unmute tab audio | `GM_audio` |
+| Mute/unmute tab audio | `GM.audio` |
+
+Grant the form the body calls: `GM.getValue` and `GM_getValue` are separate grants. Where the references show only a `GM_*` form, use that one.
 
 ## Limits
 
@@ -63,7 +67,7 @@ A userscript cannot:
 - bypass a very strict CSP
 - run in Chrome or Edge until the user enables "Allow User Scripts" - a script cannot request or bypass this
 
-Workarounds for most of these are in [common-pitfalls.md](references/common-pitfalls.md).
+For CSP and the toggle, see Pitfalls 5 and 15 in [common-pitfalls.md](references/common-pitfalls.md); for running before page scripts, the "Content Script API Setting" section of [sandbox-modes.md](references/sandbox-modes.md). The others have no workaround here - say so to the user.
 
 ## Pre-delivery checklist
 
@@ -105,7 +109,7 @@ Recommended:
 | [api-dom-ui.md](references/api-dom-ui.md) | `GM_addElement`, `GM_addStyle`, `unsafeWindow`, custom UI, page frameworks |
 | [api-tabs.md](references/api-tabs.md) | Tab-persistent data, opening or closing tabs, cross-tab communication |
 | [api-audio.md](references/api-audio.md) | Muting or unmuting tabs |
-| [common-pitfalls.md](references/common-pitfalls.md) | A script that misbehaves, or a workaround for a limit above |
+| [common-pitfalls.md](references/common-pitfalls.md) | A script that misbehaves |
 | [debugging.md](references/debugging.md) | A script that does not run or throws |
 | [browser-compatibility.md](references/browser-compatibility.md) | Chrome vs Firefox differences, Manifest V3, Safari |
 | [security-checklist.md](references/security-checklist.md) | Scripts handling credentials, cookies or user input, or reviewing someone else's script |

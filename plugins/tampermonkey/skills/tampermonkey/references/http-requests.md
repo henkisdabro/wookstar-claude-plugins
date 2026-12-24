@@ -15,7 +15,7 @@ GM_xmlhttpRequest allows userscripts to make HTTP requests to any domain, bypass
 ```javascript
 // @grant GM_xmlhttpRequest
 // @connect api.example.com
-// @connect *.googleapis.com
+// @connect googleapis.com
 ```
 
 **Important:** Always declare domains with `@connect`. Without it, users get permission dialogs or requests fail.
@@ -78,12 +78,12 @@ GM_xmlhttpRequest({
     data: 'request body',              // String, Blob, File, FormData, URLSearchParams, ArrayBuffer, UInt8Array (v5.4+)
 
     // Request modifiers
-    timeout: 30000,                    // Timeout in milliseconds
+    timeout: 30000,                    // Milliseconds; does not work in Chrome in fetch mode (see fetch below)
     binary: false,                     // Send data in binary mode
     nocache: false,                    // Don't cache the resource
     revalidate: false,                 // Revalidate cached content
     anonymous: false,                  // Don't send cookies (enforces fetch mode)
-    fetch: false,                      // Use fetch instead of XMLHttpRequest
+    fetch: false,                      // Use fetch instead of XMLHttpRequest (anonymous and redirect force it too)
 
     // Authentication
     user: 'username',                  // Basic auth username
@@ -98,7 +98,7 @@ GM_xmlhttpRequest({
     overrideMimeType: 'text/plain',    // Override response MIME type
 
     // Redirect handling (v6180+)
-    redirect: 'follow',                // follow, error, manual
+    redirect: 'follow',                // follow, error, manual (enforces fetch mode)
 
     // Context for callbacks
     context: { custom: 'data' },       // Passed to response object
@@ -152,11 +152,11 @@ onload: function(response) {
 Whitelist domains for GM_xmlhttpRequest.
 
 ```javascript
-// Specific domain (includes subdomains)
-// @connect api.example.com
+// Domain, with all its subdomains (no *. needed)
+// @connect googleapis.com
 
-// Subdomain pattern
-// @connect *.googleapis.com
+// One subdomain
+// @connect api.example.com
 
 // Current page's domain
 // @connect self
@@ -220,11 +220,12 @@ GM_xmlhttpRequest({
     responseType: 'stream',
     onloadstart: function(response) {
         const reader = response.response.getReader();
+        const decoder = new TextDecoder();
 
         function read() {
             reader.read().then(({ done, value }) => {
                 if (done) return;
-                console.log('Chunk:', new TextDecoder().decode(value));
+                console.log('Chunk:', decoder.decode(value, { stream: true }));
                 read();
             });
         }
@@ -259,13 +260,19 @@ const api = {
                 },
                 data: data ? JSON.stringify(data) : null,
                 onload: response => {
-                    if (response.status >= 200 && response.status < 300) {
-                        resolve(JSON.parse(response.responseText));
-                    } else {
+                    if (response.status < 200 || response.status >= 300) {
                         reject(new Error(`HTTP ${response.status}`));
+                        return;
+                    }
+                    try {
+                        // A 204 reply has no body
+                        resolve(response.responseText ? JSON.parse(response.responseText) : null);
+                    } catch (error) {
+                        reject(error);
                     }
                 },
-                onerror: reject
+                onerror: reject,
+                ontimeout: reject
             });
         });
     },
@@ -317,24 +324,29 @@ GM_xmlhttpRequest({
 
 ### Retry with Exponential Backoff
 
+Retries network errors, timeouts and 5xx replies, so use it only for requests that are safe to send twice.
+
 ```javascript
 function requestWithRetry(options, maxRetries = 3) {
     return new Promise((resolve, reject) => {
         let attempt = 0;
 
+        function retryOrReject(error) {
+            if (++attempt < maxRetries) {
+                const delay = Math.pow(2, attempt) * 1000;
+                console.log(`Retry ${attempt} in ${delay}ms`);
+                setTimeout(tryRequest, delay);
+            } else {
+                reject(error);
+            }
+        }
+
         function tryRequest() {
             GM_xmlhttpRequest({
                 ...options,
-                onload: resolve,
-                onerror: (error) => {
-                    if (++attempt < maxRetries) {
-                        const delay = Math.pow(2, attempt) * 1000;
-                        console.log(`Retry ${attempt} in ${delay}ms`);
-                        setTimeout(tryRequest, delay);
-                    } else {
-                        reject(error);
-                    }
-                }
+                onload: response => response.status >= 500 ? retryOrReject(response) : resolve(response),
+                onerror: retryOrReject,
+                ontimeout: retryOrReject
             });
         }
 
