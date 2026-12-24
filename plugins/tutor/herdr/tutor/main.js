@@ -31,7 +31,7 @@
 // Continue button sends "continue", so the learner is never left without a way on.
 //
 // Keys outside the answer box: Enter on a lesson asks for questions, Enter on a mock result or a waiting screen continues, a-d pick an option, space shows the choices of a recall-first review, 1-3 set
-// confidence, Enter sends, m shows or hides the skills, and - = 0 make the panel smaller, larger and 100% again.
+// confidence, Enter sends, ? asks for a hint, v folds or unfolds the last verdict, m shows or hides the skills, Enter on the Tutor tab's closing screen goes back to the topics, and - = 0 make the panel smaller, larger and 100% again.
 // In a mock: a-d pick, left and right move, f flags, Enter on the last question asks whether to finish. On a prompt: 1-4 choose. On the topics: 1-9 open one, n starts a new one.
 // In the box every key is text: Enter sends, Shift+Enter is a new line, Esc leaves the box.
 
@@ -56,7 +56,7 @@ const THEMES = {
     line: "#e2dccf",    // rules and outlines
     text: "#1e2230",    // text
     muted: "#4a5163",   // supporting text
-    faint: "#6b7280",   // metadata, counts; an idea not yet recalled
+    faint: "#5f6675",   // metadata, counts; an idea not yet recalled
     ink: "#ffffff",     // text on a filled accent, verdict or button
     accent: "#4338ca", accentSoft: "#eef0ff",
     good: "#15803d", mid: "#b45309", bad: "#b91c1c",
@@ -110,7 +110,6 @@ const SPACE = {
   band: 87,     // a verdict's band, at least
   bar: 7,       // progress bars and title strokes
   stroke: 61,   // a title stroke's length
-  dot: 12,      // a result's dot, a skill's dot
   gauge: 140,   // a progress bar in a list row
   count: 117,   // a count or a status in a list row
   when: 91,     // when a skill is next due
@@ -179,8 +178,8 @@ const asks = (q) => (q?.followups ?? []).filter((u) => u.question).length;
 const questionKey = (d) => d?.question
   ? `${d.question.id ?? JSON.stringify([d.slug, d.question.prompt, d.question.pos])}#${asks(d.question)}`
   : null;
-// The options to pick from: none once a follow-up asks something new, which is answered in words.
 const KEY_ICONS = { "↵": "key-enter", "←": "key-left", "→": "key-right", "⇧": "key-shift" };
+// The options to pick from: none once a follow-up asks something new, which is answered in words.
 const choices = (q) => (asks(q) ? [] : q?.options ?? []);
 // The box on screen to type in, if any.
 const boxOf = (d) => d?.phase === "lesson" ? "lessonBox"
@@ -234,11 +233,9 @@ const tutorPy = async () => {
   return (await readTextFile(`${mod}/tutor.py`)) !== null ? `${mod}/tutor.py` : `${mod}/../../skills/tutor/scripts/tutor.py`;
 };
 const runTutor = async (...args) => exec("python3", [await tutorPy(), ...args], { timeout: 20_000 });
-const ago = (ymd) => {
-  const d = new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8));
-  const days = Math.round((new Date().setHours(0, 0, 0, 0) - d) / 86400000);
-  return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
-};
+const ago = (days) => days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+// What a script that failed said last: its own message, without what led to it.
+const lastLine = (r) => r.stderr.trim().split("\n").pop();
 
 // The Tutor tab: shown if it exists, else opened in the current space.
 function openTutorTab() {
@@ -274,28 +271,13 @@ export default class Tutor extends View {
     this.session = this.home ? JSON.parse(localStorage.getItem("session") ?? "null") : null; // {terminal, pane, slug}
     this.settling = 0;        // home: until when a session's terminal may still be missing from Herdr's list
     if (this.launcher) return;
-    this.answer = TextareaState.new({ placeholder: "Your answer, and why…", rows: 3 });
-    this.answer.set_auto_grow(3, 10);
-    this.answer.on("submit", (_e, cx) => this.send(cx));
-    this.answer.on("change", (_e, cx) => cx.notify());
-    this.answer.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
-    this.answer.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
-    this.lessonBox = TextareaState.new({ placeholder: "Ask about anything that isn't clear…", rows: 2 });
-    this.lessonBox.set_auto_grow(2, 8);
-    this.lessonBox.on("submit", (_e, cx) => this.askAboutLesson(cx));
-    this.lessonBox.on("change", (_e, cx) => cx.notify());
-    this.lessonBox.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
-    this.lessonBox.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
+    this.answer = this.textBox("Your answer, and why…", 3, 10, (cx) => this.send(cx));
+    this.lessonBox = this.textBox("Ask about anything that isn't clear…", 2, 8, (cx) => this.askAboutLesson(cx));
     this.note = null;         // after a question about a lesson: where the reply is
     this.mock = null;         // the sitting on screen: { key, picks, flags, pos, confirm, busy, error, timeNoted }
     this.saving = false;      // a save of the sitting is on its way; `saveAgain`: another change came meanwhile
     this.saveAgain = false;
-    this.promptBox = TextareaState.new({ placeholder: "Answer in your own words…", rows: 2 });
-    this.promptBox.set_auto_grow(2, 6);
-    this.promptBox.on("submit", (_e, cx) => this.answerPrompt(this.promptBox.value().trim(), cx));
-    this.promptBox.on("change", (_e, cx) => cx.notify());
-    this.promptBox.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
-    this.promptBox.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
+    this.promptBox = this.textBox("Answer in your own words…", 2, 6, (cx) => this.answerPrompt(this.promptBox.value().trim(), cx));
     this.promptBusy = false;
     this.promptError = null;
     if (checking()) return;
@@ -348,6 +330,17 @@ export default class Tutor extends View {
     });
   }
 
+  // A box to type in, `rows` high and growing to `most`. While it has the keyboard, the shortcuts stand aside.
+  textBox(placeholder, rows, most, onSubmit) {
+    const box = TextareaState.new({ placeholder, rows });
+    box.set_auto_grow(rows, most);
+    box.on("submit", (_e, cx) => onSubmit(cx));
+    box.on("change", (_e, cx) => cx.notify());
+    box.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
+    box.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
+    return box;
+  }
+
   async close() { this.answer?.release(); this.lessonBox?.release(); this.promptBox?.release(); }
 
   terminal() {
@@ -380,7 +373,7 @@ export default class Tutor extends View {
     try {
       const r = await runTutor("topics");
       if (r.code === 0) { this.topicList = JSON.parse(r.stdout); this.error = null; }
-      else this.error = r.stderr.trim().split("\n").pop();
+      else this.error = lastLine(r);
     } catch (e) { this.error = String(e); }
   }
 
@@ -402,7 +395,7 @@ export default class Tutor extends View {
     cx.spawn(async (cx) => {
       try {
         const start = await runTutor("start", ...(slug ? [slug] : []));
-        if (start.code !== 0) throw new Error(start.stderr.trim().split("\n").pop());
+        if (start.code !== 0) throw new Error(lastLine(start));
         const split = { direction: "down", pane: me, argv: JSON.parse(start.stdout) };
         const r = await exec("herdr-app", ["do", "pane.split", JSON.stringify(split)]);
         const made = JSON.parse(r.stdout || "{}");
@@ -426,6 +419,7 @@ export default class Tutor extends View {
     if (s && this.alive()) run("terminal.kill", { terminal: s.terminal });
     this.setSession(null);
     this.data = null;
+    this.mock = null; // another window may save later picks: they are read again when it comes back
     this.sent = null;
     cx.spawn(async (cx) => { await this.loadTopics(); cx.notify(); });
   }
@@ -600,7 +594,7 @@ export default class Tutor extends View {
         try {
           const r = await this.script(["progress", d.slug, d.mock.id, "--picks", m.picks.join(","),
             "--flags", m.flags.join(","), "--pos", String(m.pos)]);
-          m.error = r.code === 0 ? null : `Not saved: ${r.stderr.trim().split("\n").pop()}`;
+          m.error = r.code === 0 ? null : `Not saved: ${lastLine(r)}`;
         } catch (e) { m.error = `Not saved: ${e}`; }
       } while (this.saveAgain);
       this.saving = false;
@@ -610,14 +604,15 @@ export default class Tutor extends View {
 
   startMock(cx) {
     const d = this.data;
-    if (!this.mock || this.mock.busy) return;
-    this.mock.busy = true;
+    const m = this.mock;
+    if (!m || m.busy) return;
+    m.busy = true;
     cx.spawn(async (cx) => {
       try {
         const r = await this.script(["progress", d.slug, d.mock.id, "--start"]);
-        this.mock.error = r.code === 0 ? null : r.stderr.trim().split("\n").pop();
-      } catch (e) { this.mock.error = String(e); }
-      this.mock.busy = false;
+        m.error = r.code === 0 ? null : lastLine(r);
+      } catch (e) { m.error = String(e); }
+      m.busy = false;
       cx.notify();
     });
   }
@@ -659,7 +654,7 @@ export default class Tutor extends View {
     cx.spawn(async (cx) => {
       try {
         const r = await this.script(["submit", d.slug, d.mock.id, "--picks", m.picks.map((p) => p || "x").join(",")]);
-        if (r.code !== 0) throw new Error(r.stderr.trim().split("\n").pop());
+        if (r.code !== 0) throw new Error(lastLine(r));
         if (!(await this.tell(`Mock ${d.mock.id} submitted in the panel [panel]`))) this.error = "Marked. Tell Claude in the chat that the mock is submitted.";
       } catch (e) { m.error = `Not submitted: ${e.message ?? e}`; }
       m.busy = false;
@@ -683,7 +678,7 @@ export default class Tutor extends View {
     cx.spawn(async (cx) => {
       try {
         const r = await this.script(["answer", p.id, `--text=${text}`, "--via", "panel"]);
-        if (r.code !== 0) throw new Error(r.stderr.trim().split("\n").pop());
+        if (r.code !== 0) throw new Error(lastLine(r));
         if (!(await this.tell(`${text} [panel answer ${p.id}]`))) this.promptError = "Recorded, but it didn't reach Claude: say it in the chat.";
       } catch (e) { this.promptError = e.message ?? String(e); }
       this.promptBusy = false;
@@ -745,6 +740,12 @@ export default class Tutor extends View {
       cx.notify();
       return;
     }
+    if (k === "v" && this.data?.last && !this.showResult) {
+      this.showLast = !this.showLast;
+      cx.stop_propagation();
+      cx.notify();
+      return;
+    }
     if (this.data?.phase === "prompt" && !this.waitingOnClaude()) {
       if (k === "enter" && this.promptOpen() && this.data.prompt.free) { this.promptBox.focus(); cx.stop_propagation(); return; }
       const opt = this.data.prompt?.options?.[Number(k) - 1];
@@ -763,6 +764,8 @@ export default class Tutor extends View {
     const q = this.data?.question;
     const asking = this.data?.phase === "question" && !this.sent;
     if (k === "m") this.showMap = !this.mapShown();
+    else if (asking && (k === "?" || k === "/")) this.say("hint", cx); // one key: / is ? without its shift
+    else if (this.data?.phase === "closed" && this.home && k === "enter") this.finish(cx);
     else if (this.waitingOnClaude() && k === "enter") this.carryOn(cx);
     else if (this.data?.phase === "lesson" && !this.sent && k === "enter") this.ready(cx);
     else if (asking && this.choicesHidden() && (k === "space" || k === "enter")) this.revealed = true;
@@ -1084,8 +1087,7 @@ export default class Tutor extends View {
     const f = d.feedback;
     const shown = f.as ?? f.result; // a guessed or helped diagnostic answer is shown as partly there
     const quiet = Boolean(fold);
-    const result = this.tone(shown, d.question?.purpose);
-    const c = result;
+    const c = this.tone(shown, d.question?.purpose);
     const ink = PALETTE.ink;
     const [mark, word] = verdictOf(shown, d.question?.purpose) ?? ["dash", f.verdict];
     // The part worth noticing: how the answer sat with the learner's confidence, or what kind of miss it was.
@@ -1095,7 +1097,7 @@ export default class Tutor extends View {
       : alone && f.confidence === "guess" ? "A lucky guess: it earns no credit and comes back tomorrow."
       : alone && f.confidence === "think" ? "You weren't sure, and you were right. Trust this one a little more."
       : alone && f.confidence === "sure" ? "Sure and right: that's knowledge holding."
-      : f.result !== "pass" && f.confidence === "guess" ? "You flagged it as a guess: good instinct. Here's the piece to learn."
+      : f.result !== "pass" && f.confidence === "guess" ? "You said it was a guess: good instinct. Here's the piece to learn."
       : MISS_NOTE[f.miss] ?? "";
     const body = v_flex().gap(S.base).px(S.wide).pt(S.roomy).pb(S.wide)
       .when(Boolean(calibration), (el) => el.child(div().text_size(T.label).font_weight(700).text_color(PALETTE.text).child(calibration)))
@@ -1118,7 +1120,7 @@ export default class Tutor extends View {
         .child(h_flex().min_w(0).gap(S.close).items_center()
           .child(this.mark(mark, ink, quiet ? T.body : T.heading))
           .child(div().min_w(0).text_size(quiet ? T.lead : T.display).line_height(1.2).font_weight(800).child(word))
-          .when(quiet, (el) => el.child(div().text_size(T.small).font_weight(600).text_color(ink).opacity(0.85).child("last answer"))))
+          .when(quiet, (el) => el.child(div().text_size(T.small).font_weight(600).text_color(ink).child("last answer"))))
         .child(div().flex_1())
         .when(Boolean(f.review_on), (el) => el.child(this.chip(`next review ${f.review_on}`, ink)))
         .when(Boolean(fold), (el) => el.child(h_flex().id("last-hide").px(S.tight).cursor_pointer().text_size(T.small).font_weight(700)
@@ -1219,7 +1221,7 @@ export default class Tutor extends View {
             next ? `Next review date: ${next}.` : ""].filter(Boolean).join(" "))))
         .when(Boolean(d.result), (el) => el.child(h_flex().gap(S.close).items_center().flex_wrap().pt(S.nudge)
           .child(this.button("closed-result", "Today's mock result", { onClick: (cx) => { this.showResult = true; cx.notify(); } }))))
-        .when(this.home, (el) => el.child(h_flex().pt(S.nudge).child(this.button("back", "Back to topics", {
+        .when(this.home, (el) => el.child(h_flex().gap(S.close).items_center().pt(S.nudge).child(this.keycap("↵")).child(this.button("back", "Back to topics", {
           primary: true, onClick: (cx) => this.finish(cx) })))));
     }
     const due = d.due ? `${plural(d.due, "review")} due today, then new work.` : "No reviews due: straight to new work.";
@@ -1343,7 +1345,7 @@ export default class Tutor extends View {
     // One card per question: what was picked, the answer, and the rule that decides it (always last, so a miss ends
     // on the correction).
     const card = (x, id, kind) => {
-      return v_flex().id(id).gap(S.snug).p(S.base).rounded(S.corner).border(S.line)
+      return v_flex().id(id).gap(S.snug).p(S.base).rounded(S.corner)
         .border(kind === "miss" ? S.frame : S.line).border_color(kind === "miss" ? PALETTE.bad : kind === "unsure" ? PALETTE.mid : PALETTE.line)
         .child(div().text_size(T.micro).text_color(PALETTE.faint)
           .child(`Question ${x.n} · ${x.part}${x.unsure ? " · marked unsure" : ""}`))
@@ -1357,7 +1359,7 @@ export default class Tutor extends View {
           const l = LETTERS[i];
           const isKey = l === x.key;
           const isPick = l === x.picked;
-          const c = isKey ? PALETTE.good : isPick ? PALETTE.bad : PALETTE.line; // the answer green, a wrong pick red and dashed
+          const c = isKey ? PALETTE.good : isPick ? PALETTE.bad : PALETTE.line;
           const note = isKey && isPick ? "your pick: right" : isKey ? "the answer" : isPick ? "your pick" : "";
           return h_flex().id(`${id}-opt-${l}`).gap(S.base).items_center().px(S.base).py(S.snug).rounded(S.corner)
             .border(isKey ? S.frame : S.line).border_color(c).when(isPick && !isKey, (el) => el.border_dashed())
@@ -1511,6 +1513,7 @@ export default class Tutor extends View {
       ? [["↵", "send"], ["⇧↵", "new line"], ["Esc", "shortcuts"]]
       : [...(this.choicesHidden() ? [["space", "choices"]] : choices(d?.question).length ? [["A–D", "answer"]] : []),
         ...(this.predicting() ? [] : [["1–3", "how sure"]]), ["↵", boxOf(d) && !this.hasAnswer() ? "write" : "send"]];
+    if (!this.typing) keys.push(...(asking ? [["?", "hint"]] : []), ...(d?.last ? [["V", "last answer"]] : []));
     // A link's word, not its hover shape, lines up with the cards: the row gives up a link's side padding, and the
     // key hints take the same padding, so both rows keep to the column's edges when the hints wrap under the links.
     return this.footerBar(
@@ -1545,11 +1548,11 @@ export default class Tutor extends View {
     const list = this.topicList;
     const card = (x, i) => {
       const busy = this.starting === x.slug;
-      const dueChip = x.finished ? this.chip("finished", PALETTE.good)
-        : x.due ? this.chip(`${x.due} due`, PALETTE.mid) : x.tracked ? this.chip("up to date", PALETTE.good) : this.chip("just started", PALETTE.muted);
+      const dueChip = x.due ? this.chip(`${x.due} due`, PALETTE.mid) // a finished topic has reviews too
+        : x.finished ? this.chip("finished", PALETTE.good) : x.tracked ? this.chip("up to date", PALETTE.good) : this.chip("just started", PALETTE.muted);
       const facts = [retainedLine(x.retained, x.tracked),
         ...(x.skills ? [`${x.at_target} of ${plural(x.skills, "skill")} ${x.target_word ?? "fully retained"}`] : []),
-        x.last ? `last practised ${ago(x.last)}` : "not practised yet"];
+        x.days_since === null ? "not practised yet" : `last practised ${ago(x.days_since)}`];
       return v_flex().id(`home-${x.slug}`).gap(S.close).p(S.roomy).rounded(S.radius).border(S.frame).border_color(PALETTE.line)
         .cursor_pointer().hover((s) => s.border_color(PALETTE.accent))
         .on_click((_e, cx) => this.start(x.slug, cx))

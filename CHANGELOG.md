@@ -8,6 +8,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 - `react-best-practices` 1.2.0: corrections for 23 of Vercel's rules whose "Correct" example fails or misleads. Among them: `ssr: false` in a layout breaks the Next.js build, a `useTransition` search can show results for an old query, and `requestIdleCallback` needs a fallback in Safari. The notes also list the lowest React version that five features need.
 - `react-best-practices` 1.2.0: a trigger eval, as every other model-invoked skill has. (#24)
+- `tutor` 1.1.0: three things in the Herdr panel no longer need the mouse. `?` asks for a hint, `v` folds or unfolds the last verdict, and Enter on the closing screen goes back to your topics.
 
 ### Changed
 
@@ -24,6 +25,8 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `message` 4.7.0: the preflight no longer installs Bun by itself. It prints the command, and Claude asks you first.
 - `message` 4.7.0: the preview remembers your choice between Gmail and the mail app, and between X Free and Premium, for the next draft.
 - `model-id-upgrade` 1.2.0: "0 hits" means the files were read. A folder that does not exist is an error, unreadable paths are listed with exit code 2, and files that git ignores, such as `.env.local`, are scanned.
+- `tutor` 1.1.0: a partly right answer, or one that needed a hint, marks the idea for a recheck, as a wrong answer does. Before, it could still show as retained. A right guess earns no credit, as before, and no longer counts as a miss.
+- `tutor` 1.1.0: a mock test waits until the one under way is finished, and `queue` takes a mock's questions from a file only (`--paper`), which keeps the answer key out of the command.
 
 ### Fixed
 
@@ -108,6 +111,11 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `tampermonkey` 2.1.2: auto-fill works on React forms, the panel example works on sites that refuse HTML strings, such as YouTube, and Alt shortcuts work on a Mac.
 - `tampermonkey` 2.1.2: request examples no longer hang on an empty reply or a timeout, and cookie and tab examples save and delete in the right place.
 - `tampermonkey` 2.1.2: corrected advice on `@match`, `@include`, `@grant none`, version numbers and redirect rules. "Allow User Scripts" is now the first check for a script that does not run.
+- `tutor` 1.1.0: recalling an idea the day after a miss, a hint or a guess no longer counts as remembering it for the whole gap, and a wrong answer while going over a mock no longer sets its schedule back.
+- `tutor` 1.1.0: a mock question with an impossible or missing answer key is refused before the test, instead of being marked wrong whatever you pick.
+- `tutor` 1.1.0: one damaged topic file, such as after a git conflict, no longer stops every other topic. The tutor names the file.
+- `tutor` 1.1.0: the panel shows the right question, progress bar, review count and "last practised" day, and a mock you carried on elsewhere keeps its newer answers.
+- `tutor` 1.1.0: small grey text in the panel's light theme is easier to read, cards keep their edge with long names and with Chinese or Japanese text, and the figure on a printable sheet can be read on a phone.
 
 ### Removed
 
