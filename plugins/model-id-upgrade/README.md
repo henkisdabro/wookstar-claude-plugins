@@ -5,9 +5,9 @@ When a new Claude model ships, old model IDs linger in skills, agent definitions
 ## What it does
 
 1. Reads the current model IDs from the [Claude models overview](https://platform.claude.com/docs/en/about-claude/models/overview) at run time - nothing is hard-coded, so it keeps working after the next release.
-2. Scans read-only for every stale form of a family: dated and dateless API IDs, old-order `claude-3-5-sonnet-*`, `-latest`, dotted versions, OpenRouter `anthropic/...`, Bedrock (`us.anthropic....-v1:0`) and Vertex (`@YYYYMMDD`) forms, and prose such as "Sonnet 4.5".
+2. Scans read-only for every stale form of a family: dated and dateless API IDs, old-order `claude-3-5-sonnet-*`, `-latest`, `-preview`, dotted versions, OpenRouter `anthropic/...`, Bedrock (`us.anthropic....-v1:0`) and Vertex (`@YYYYMMDD`) forms, and prose such as "Sonnet 4.5" and "Claude 3.5 Sonnet". Files that git ignores are included, since a local `.env` can pick the running model.
 3. Flags **made-up or malformed IDs** and says why: a date on a model that has none, a snapshot date that never shipped, the wrong name order, a dotted API ID, a stray `-v1` Bedrock suffix. These are common in code written by a model from memory.
-4. Splits hits into **TARGET** (skills, agents, configs, code - candidates for editing) and **RECORD** (changelogs, logs, transcripts, backups, caches, vendored code - never rewritten).
+4. Splits hits into **TARGET** (skills, agents, configs, code - candidates for editing) and **RECORD** (changelogs, logs, transcripts, backups, caches, vendored code - never rewritten). Code or config that counts as RECORD only because of its name is listed for you to confirm.
 5. Reports per family and per repo, with the new model's rates and any retirement date for the model it replaces, then asks for scope (instructions only, plus runtime code, or report only) and whether to commit.
 6. Edits ID-shaped strings only, re-scans for leftovers, and commits per repo if approved. For runtime code it reads the new model's migration guide first and fixes the call in the same commit, since a new ID there is an API migration.
 
@@ -32,7 +32,7 @@ Ask "a new Claude model is out - upgrade the model IDs in this repo", or run `/m
 The scanner also runs on its own:
 
 ```bash
-uv run skills/claude-model-upgrade/scripts/scan.py sonnet claude-sonnet-5-5 ~/projects --out /tmp
+uv run skills/claude-model-upgrade/scripts/scan.py sonnet <current-sonnet-id> ~/projects --out /tmp
 ```
 
 ## Excluding your own records

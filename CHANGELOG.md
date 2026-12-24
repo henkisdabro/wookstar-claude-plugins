@@ -18,6 +18,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `message` 4.7.0: a word in angle brackets that is not HTML (`<name>`, `List<String>`), an image path with a bare space, and a `cc` written as a YAML list are build errors that say how to write them. Before, the text, the image or the people in copy went missing without a word.
 - `message` 4.7.0: the preflight no longer installs Bun by itself. It prints the command, and Claude asks you first.
 - `message` 4.7.0: the preview remembers your choice between Gmail and the mail app, and between X Free and Premium, for the next draft.
+- `model-id-upgrade` 1.2.0: "0 hits" means the files were read. A folder that does not exist is an error, unreadable paths are listed with exit code 2, and files that git ignores, such as `.env.local`, are scanned.
 
 ### Fixed
 
@@ -81,6 +82,9 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `message` 4.7.0: scripts inside a draft's raw HTML no longer run in the preview.
 - `message` 4.7.0: on a tailnet without HTTPS you get the link that enables it instead of an address that does not work. On Windows and WSL, Open uses the web version when the desktop app is missing.
 - `message` 4.7.0: the preview is easier to use on a phone, by keyboard and with a screen reader.
+- `model-id-upgrade` 1.2.0: the scan finds old names it missed, such as an ID at the end of a sentence or "Claude 3.5 Sonnet" in text, and flags made-up forms of the current model.
+- `model-id-upgrade` 1.2.0: live code is no longer filed as history because of its name (`historyStore.ts`, `backup_job.py`), and neither are chezmoi dotfiles.
+- `model-id-upgrade` 1.2.0: before it changes a Bedrock ID, Claude checks that the new model is offered with the same region prefix, and asks you when it is not.
 
 ### Removed
 

@@ -16,7 +16,7 @@ Fetch `https://platform.claude.com/docs/en/about-claude/models/overview` (WebFet
 
 - 4.6 generation onwards: dateless `claude-{name}-{major}[-{minor}]` (`claude-sonnet-4-6`, `claude-opus-5`). A dateless ID is a pinned snapshot, not an alias.
 - Before 4.6: dated `claude-{name}-{major}-{minor}-YYYYMMDD`; the short form (`claude-haiku-4-5`) is an alias to it. Both count as current when the dated model is still the family's latest.
-- Bedrock: `anthropic.` prefix, optional `us.`/`eu.`/`global.` region prefix; dated models end `-v1:0`, newer ones drop the suffix.
+- Bedrock: `anthropic.` prefix, optional `us.`/`eu.`/`global.` region prefix; dated models end `-v1:0`, `claude-opus-4-6-v1` is the last with a suffix, newer ones have none.
 - Vertex: dated models use `@YYYYMMDD` (`claude-haiku-4-5@20251001`); newer ones match the API form.
 
 Also fetch `https://platform.claude.com/docs/en/about-claude/model-deprecations` and `https://platform.claude.com/docs/en/about-claude/pricing`. A stale model at or near its retirement date makes its runtime callers urgent - list them first in the report. Quote the current model's rates from the pricing page, because a runtime move changes cost.
@@ -33,15 +33,15 @@ Run the scanner once per family from a scratch directory (it writes `scan-<famil
 uv run "${CLAUDE_SKILL_DIR}/scripts/scan.py" sonnet <current-sonnet-id> <root>... [--exclude GLOB] [--record REGEX]
 ```
 
-It needs ripgrep (`rg`). It splits hits into TARGET and RECORD (rule below) and skips, automatically: the current ID in every platform form, its gateway form (`anthropic/claude-sonnet-5.5`), its prose name ("Sonnet 5.5", also regex-escaped), and truncated matches ending in `-` or `.` (an ID built from a template variable). Eyeball the odd remainder, for example a bare `claude-sonnet` CLI alias.
+It needs ripgrep (`rg`). It reads files that git ignores (a `.env.local` can pick the running model) but not `node_modules`, `dist`, `build` and the other folders in its `SKIP_DIRS`. `INCOMPLETE SCAN` with exit code 2 means some paths were not read: name them in the report. It splits hits into TARGET and RECORD (rule below) and skips, automatically: the current ID in every platform form, its gateway form (`anthropic/claude-sonnet-5.5`), its prose name ("Sonnet 5.5", also regex-escaped), and truncated matches such as `claude-sonnet-` (an ID built from a template variable). Eyeball the odd remainder, for example a bare `claude-sonnet` CLI alias.
 
-It also prints a **Made-up or malformed ID** table, and the TSV's fifth column says why: a date on a 4.6+ model, a snapshot date that never shipped, the wrong name order for 3.x versus 4+, a dotted API ID, or `-v1` on a 4.6+ Bedrock ID. Put every TARGET row from that table in the report. `KNOWN_DATED` in the scanner lists the real pre-4.6 snapshots; later models are dateless, so it should need no new entries. A version that never shipped at all (`claude-sonnet-4-7`) passes this check - compare it with the docs' model list.
+It also prints a **Made-up or malformed ID** table, and the TSV's fifth column says why: a date on a 4.6+ model, a snapshot date that never shipped, the wrong name order for 3.x versus 4+, a dotted API ID, or `-v1` on a Bedrock ID newer than Opus 4.6. Put every TARGET row from that table in the report. `KNOWN_DATED` in the scanner lists the real pre-4.6 snapshots; later models are dateless, so it should need no new entries. A version that never shipped at all (`claude-sonnet-4-7`) passes this check - compare it with the docs' model list.
 
-Done when: every family has a TSV and a TARGET count.
+Done when: every family has a TSV and a TARGET count from a complete scan, or the paths it could not read are in the report.
 
 ## 3. Classify: RECORD versus TARGET
 
-**RECORD - never rewrite.** Rewriting a record falsifies history or gets overwritten upstream: changelogs and release notes, logs, transcripts and session stores (`~/.claude/projects`, `~/.claude.json`), backups and archives, caches, telemetry snapshots, generated reports, and third-party trees that update themselves (plugin caches, vendored code, `site-packages`). The scanner classes these by path; anything else historical that it misses, reclassify by hand.
+**RECORD - never rewrite.** Rewriting a record falsifies history or gets overwritten upstream: changelogs and release notes, logs, transcripts and session stores (`~/.claude/projects`, `~/.claude.json`), backups and archives, caches, telemetry snapshots, generated reports, and third-party trees that update themselves (plugin caches, vendored code, `site-packages`). The scanner classes these by path; anything else historical that it misses, reclassify by hand. Names mislead the other way too: open each file it lists as "Code or config classed as RECORD by its name", and treat live code (a `history/` feature folder) as TARGET.
 
 **TARGET - candidates for editing.** Instructions and code that choose a model going forward: skills, agents, commands, prompts, templates, examples and integration docs; runtime defaults, config files, `docker-compose.yml`, environment templates, and test fixtures that pass an ID through.
 
@@ -61,7 +61,7 @@ Done when: every family has a TSV and a TARGET count.
 **Edit rules:**
 
 - Change ID-shaped strings only; prose gets a hand edit or none.
-- Bedrock and Vertex forms take the current dateless form with their prefix kept: `us.anthropic.claude-sonnet-4-5-20250929-v1:0` becomes `us.anthropic.claude-sonnet-5-5`.
+- Bedrock and Vertex forms take the current dateless form with their prefix kept: `us.anthropic.claude-sonnet-4-5-20250929-v1:0` becomes `us.anthropic.<current-sonnet-id>`. First check the new model has that Bedrock prefix, in the table at `https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy#api-model-ids`: newer models can lack `eu.`, `jp.` or `au.`. Where it is missing, leave the ID, list the caller and ask - another prefix changes where the data is processed.
 - Made-up or malformed IDs get the current ID: a date on a 4.6+ model (`claude-sonnet-4-6-20250414`), a wrong snapshot date (`claude-sonnet-4-5-20250514`; the real one is `-20250929`), the wrong name order (`claude-haiku-3-5` for `claude-3-5-haiku`, `claude-4-sonnet`), a dotted API ID (`claude-sonnet-5.5` without `anthropic/`). In RECORD files, report them and leave them.
 - Constant tables (`SONNET_3_5`, `SONNET_4`) get renamed and the obsolete duplicate removed, not just re-valued.
 - An ID preceded by `-` or `.` (`${VAR:-claude-sonnet-5}`) slips past word-boundary regexes; the leftover re-scan in step 5 catches it.
@@ -77,7 +77,7 @@ Print, as tables in the reply:
 | Family | Current ID | Stale variants found | Files to edit | Files skipped |
 |---|---|---|---|---|
 
-Then per repo: `repo | branch | files | already dirty?`, marking runtime-code files (behaviour and cost change), directories that are not git repos, and repos on a non-default branch. Then the skipped items with the reason.
+Then per repo: `repo | branch | files | already dirty?`, marking runtime-code files (behaviour and cost change), files git ignores (`git check-ignore`; no commit carries those edits), directories that are not git repos, and repos on a non-default branch. Then the skipped items with the reason.
 
 Ask with `AskUserQuestion`:
 
