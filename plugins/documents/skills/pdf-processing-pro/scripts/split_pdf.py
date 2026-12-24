@@ -35,6 +35,8 @@ except ImportError:
     print(f"Error: pypdf not installed. Run this script with: uv run {__file__}", file=sys.stderr)
     sys.exit(3)
 
+from form_fields import clean_form
+
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s'
@@ -62,10 +64,9 @@ def split_pdf(pdf_path: Path, output_dir: Path) -> int:
 
     # Both parts of the form belong to the whole document: the XFA copy holds every page's
     # answers, and the calculation order points to fields on other pages.
-    acro_form = reader.root_object.get('/AcroForm')
-    if acro_form is not None:
-        for key in ('/XFA', '/CO'):
-            acro_form.get_object().pop(key, None)
+    acro_form = clean_form(reader)
+    for key in ('/XFA', '/CO'):
+        acro_form.pop(key, None)
 
     output_dir.mkdir(parents=True, exist_ok=True)
 

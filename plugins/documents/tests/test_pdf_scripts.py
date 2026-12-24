@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import (ArrayObject, DecodedStreamObject, DictionaryObject,
-                           NameObject, NumberObject, TextStringObject)
+from pypdf.generic import (ArrayObject, DecodedStreamObject, DictionaryObject, IndirectObject,
+                           NameObject, NullObject, NumberObject, TextStringObject)
 
 SCRIPTS = Path(__file__).parents[1] / 'skills/pdf-processing-pro/scripts'
 sys.path.insert(0, str(SCRIPTS))
@@ -393,6 +393,34 @@ def test_merging_forms_without_a_clash_keeps_the_field_names(tmp_path):
 
 
 # --- unreadable and encrypted input
+
+@pytest.mark.parametrize('dead', ['null', 'missing object'])
+@pytest.mark.parametrize('place', ['entry in /Fields', 'entry in /Kids', '/Kids', '/Fields', '/AcroForm'])
+def test_dead_form_entries_do_not_stop_the_scripts(tmp_path, place, dead):
+    form = make_form(tmp_path / 'f.pdf', ('name', {'/FT': '/Tx'}), ('group', {}, [('kid', {'/FT': '/Tx'})]))
+    writer = PdfWriter(clone_from=form)
+    root = writer._root_object
+    fields = root['/AcroForm']['/Fields']
+    group = fields[1].get_object()
+    nothing = NullObject() if dead == 'null' else IndirectObject(9999, 0, writer)
+    if place == 'entry in /Fields':
+        fields.insert(0, nothing)
+    elif place == 'entry in /Kids':
+        group['/Kids'].insert(0, nothing)
+    else:
+        owner = {'/Kids': group, '/Fields': root['/AcroForm'], '/AcroForm': root}[place]
+        owner[NameObject(place)] = nothing
+    writer.write(form)
+
+    validated = run('validate_pdf.py', form)
+    assert validated.returncode == 0, validated.stdout
+    assert json.loads(validated.stdout)['form_fields'] == (0 if place in ('/Fields', '/AcroForm') else 2)
+    assert run('split_pdf.py', form, '--output-dir', tmp_path / 'pages').returncode == 0
+    # The same file twice, so the second copy's fields are renamed as well.
+    merged = run('merge_pdfs.py', form, form, '--output', tmp_path / 'm.pdf')
+    assert merged.returncode == 0, merged.stderr
+    assert len(PdfReader(tmp_path / 'm.pdf').pages) == 2
+
 
 @pytest.mark.parametrize('damage', ['garbage', 'truncated', 'empty'])
 def test_an_unreadable_pdf_is_invalid_input(tmp_path, damage):

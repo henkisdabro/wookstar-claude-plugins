@@ -2,7 +2,35 @@
 
 from typing import List, Tuple
 
-from pypdf.generic import DictionaryObject, NameObject, NumberObject
+from pypdf.generic import ArrayObject, DictionaryObject, NameObject, NumberObject
+
+
+def clean_form(pdf) -> DictionaryObject:
+    """The form of a PdfReader or PdfWriter, empty if there is none.
+
+    Damaged files hold nulls and references to missing objects among their fields. pypdf
+    stops on those when it copies or renames the form, so they are removed from `pdf`.
+    """
+    def value(parent, key, kind):
+        found = parent.get(key)
+        found = found.get_object() if found is not None else None
+        if isinstance(found, kind):
+            return found
+        parent.pop(key, None)
+        return kind()
+
+    form = value(pdf.root_object, '/AcroForm', DictionaryObject)
+    todo = [(form, '/Fields')]
+    seen = set()
+    while todo:
+        parent, key = todo.pop()
+        if id(parent) in seen:
+            continue
+        seen.add(id(parent))
+        refs = value(parent, key, ArrayObject)
+        refs[:] = [ref for ref in refs if isinstance(ref.get_object(), DictionaryObject)]
+        todo += [(ref.get_object(), '/Kids') for ref in refs]
+    return form
 
 
 def form_fields(pdf) -> List[Tuple[str, DictionaryObject]]:
@@ -30,9 +58,8 @@ def form_fields(pdf) -> List[Tuple[str, DictionaryObject]]:
             else:
                 found.append((name, field))
 
-    acro_form = pdf.root_object.get('/AcroForm')
-    acro_form = acro_form.get_object() if acro_form is not None else None
-    if acro_form and '/Fields' in acro_form:
+    acro_form = clean_form(pdf)
+    if '/Fields' in acro_form:
         visit(acro_form['/Fields'], '')
     return found
 
