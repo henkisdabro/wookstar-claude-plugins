@@ -12,7 +12,7 @@ Fast PDF text extraction, OCR for scans, structured parsing of PDFs and office f
 ## Prerequisites
 
 - [uv](https://docs.astral.sh/uv/) for every skill: scripts carry inline dependency metadata and tools run through `uvx`, so there is nothing to `pip install`.
-- **ocr** needs Tesseract and Ghostscript (`brew install ocrmypdf` or `sudo apt install ocrmypdf unpaper` brings both); the skill lists Fedora and Windows too.
+- **ocr** needs Tesseract; Ghostscript is optional, for some PDF/A output (`brew install ocrmypdf` or `sudo apt install ocrmypdf unpaper` brings both); the skill lists Fedora and Windows too.
 - **document-parse** runs LiteParse through `uvx` with no further setup. `docparse` installs with its upstream script (see the skill); PDFs through `docparse` also need Poppler, and its AI features need Google Application Default Credentials.
 
 ## Installation

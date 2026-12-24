@@ -4,6 +4,12 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Changed
+
+- `documents` 2.1.0: `fill_form.py --validate` makes the same checks as `validate_form.py`, so it also stops on a value that is not among a dropdown's options and on a read-only field. A dropdown that accepts free text takes any value.
+- `documents` 2.1.0: a damaged PDF gives exit code 2 from the PDF scripts, as documented, instead of 3. `validate_pdf.py` still gives 4.
+- `documents` 2.1.0: when `docparse` is missing, Claude shows you the install command and lets you choose, instead of running it.
+
 ### Fixed
 
 - `developer` 4.0.2: `/containerize` checks the Compose file without printing its credentials.
@@ -11,6 +17,13 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `developer` 4.0.2: new PRPs carry the success criteria you agreed to and use your project's own commands, instead of npm scripts and ready-made ticks from the template.
 - `developer` 4.0.2: the `fifteen-factor-app` examples work on Spring Boot 4, and its starter files work together: Compose reaches its own database and Redis, CI signs in before it pushes the image, and tracing follows `OTEL_EXPORTER_OTLP_ENDPOINT`.
 - `developer` 4.0.2: the uv Dockerfile from `/containerize` stops the build when the image lacks the Python your project needs. It used to build an image that failed at start.
+- `documents` 2.1.0: a page split from a PDF no longer carries other pages inside the file, which happened when it had links or buttons to them. If you sent out single pages, split them again. Split form pages also keep their fields.
+- `documents` 2.1.0: filling `name` no longer fills `spouse.name` as well, and a name the form does not have is reported instead of counted as written.
+- `documents` 2.1.0: flattening locks every field. Fields inside a group, such as `person.name`, could stay editable.
+- `documents` 2.1.0: dropdowns that pair a stored value with a label (`US`, "United States") can be validated and filled, and the page shows the label. (#21)
+- `documents` 2.1.0: more forms fill correctly: fields that take their type from a group are written, a value that is too long is refused, `null` leaves a field as it is, and you get a warning when the form's font lacks a letter.
+- `documents` 2.1.0: merging filled copies of one form keeps every copy's values. The later copies' fields get a prefix such as `copy2.`.
+- `documents` 2.1.0: PDFs with AES encryption open, CSV files made on Windows have no doubled line endings, and the OCR and `lit` commands in the instructions run as written.
 
 ## [8.3.1] - 2026-12-23
 

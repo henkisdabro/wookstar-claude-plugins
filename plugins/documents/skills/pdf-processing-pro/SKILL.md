@@ -7,6 +7,8 @@ description: PDF toolkit of uv-runnable scripts for forms, tables, merging, spli
 
 Every script carries PEP 723 inline metadata, so `uv run "${CLAUDE_SKILL_DIR}/scripts/<name>.py"` installs its dependencies on first run. All scripts take `--help` and exit 0 on success; the non-zero codes they share are listed in [references/workflows.md](references/workflows.md).
 
+The commands in the reference files say `SKILL_DIR`. Replace it with `${CLAUDE_SKILL_DIR}` before you run one.
+
 ## Scripts
 
 | Script | Purpose | Usage |

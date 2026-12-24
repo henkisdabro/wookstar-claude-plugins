@@ -34,7 +34,7 @@
       "name": "documents",
       "source": "./plugins/documents",
       "description": "Document toolkit: fast PDF text extraction, OCR for scanned PDFs, structured parsing of PDFs and office files, plus uv-runnable scripts for forms, tables, merging, splitting and validation",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
