@@ -30,7 +30,7 @@ Fixes in almost every plugin, after a review of the whole marketplace. Most need
 - `mcp-n8n` 2.1.0: the server no longer sends usage data and workflow structures to its author. Upstream has this on by default; the plugin turns it off.
 - `mcp-perplexity` 2.1.0: the server moves from 1.3.0 to 1.5.0. A fifth tool, `perplexity_context`, reads the pages at URLs you give it. Like the others, it is billed to your key.
 - `message` 4.7.0: the preview hook now runs for **any `*.fragment.md` file Claude writes or edits**, with or without the skill, in resumed sessions too. Before, a resumed session could hand you the link to an older draft.
-- `message` 4.7.0: each draft has its own state file, `.claude/.message-previews/<name>.txt`. The old `.message-preview-url`, `.message-preview-note` and `.message-previews.json` are deleted on the first run; if your `.gitignore` names them, add the new folder.
+- `message` 4.7.0: each draft has its own state file under `.claude/.message-previews/`. The old `.message-preview-url`, `.message-preview-note` and `.message-previews.json` are deleted on the first run; if your `.gitignore` names them, add the new folder.
 - `message` 4.7.0: a word in angle brackets that is not HTML (`<name>`, `List<String>`), an image path with a bare space, and a `cc` written as a YAML list are build errors that say how to write them. Before, the text, the image or the people in copy went missing without a word.
 - `message` 4.7.0: the preflight no longer installs Bun by itself. It prints the command, and Claude asks you first.
 - `message` 4.7.0: the preview remembers your choice between Gmail and the mail app, and between X Free and Premium, for the next draft.

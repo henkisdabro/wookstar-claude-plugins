@@ -259,6 +259,25 @@ describe("blocks inside a list item", () => {
       "1. Run this:\n   ```\n   if true; then\n     echo hi\n   fi\n   ```\n   Then wait.\n2. Done\n   > quoted");
   });
 
+  // Read back by the parser, the payload must give the blocks the draft has.
+  const BLOCKS = { table: "| A | B |\n|---|---|\n| 1 | 2 |", quote: "> said", list: "- in\n- in2", numbers: "3. in" };
+  for (const id of ["markdown", "reddit"]) {
+    test(`${id} keeps a block and what follows it apart`, async () => {
+      const blocks = (h: string) => h.replace(/<\/?p>|\n/g, "");
+      for (const [name, block] of Object.entries(BLOCKS)) for (const next of ["tail", BLOCKS.table, BLOCKS.quote, "***"]) {
+        const body = "- lead\n\n" + `${block}\n\n${next}`.replace(/^(?=.)/gm, "  ") + "\n- last";
+        expect([name, next, blocks(await html(await render(id, body)))]).toEqual([name, next, blocks(await html(body))]);
+      }
+    });
+  }
+
+  test("the chat dialects keep their items compact", async () => {
+    const body = "- lead\n\n  > said\n\n  tail\n  - in\n\n  after";
+    expect(await render("whatsapp", body)).toBe("- lead\n  > said\n  tail\n  - in\n  after");
+    expect(await render("slack", body)).toBe("- lead\n  > said\n  tail\n  - in\n  after");
+    expect(await render("plain", body)).toBe("- lead\n  said\n  tail\n  - in\n  after");
+  });
+
   test("Reddit's indented code gets the blank line it needs", async () => {
     expect(await render("reddit", "- Run:\n\n  ```\n  ls\n  ```")).toBe("- Run:\n\n      ls");
   });

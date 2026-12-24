@@ -211,24 +211,28 @@ function makeRenderer(spec) {
       const hang = indent + " ".repeat(marker.length);
       const step = spec.nest === "marker" ? marker.length : spec.nest;
       let out = indent + marker;
-      let empty = true;
-      const put = (text, gap = "\n") => {
+      let last = "";   // the block written before, "" at the start of the item
+      // In Markdown a table, quote or list runs on until a blank line, and a rule
+      // right under text makes that text a heading. An indented code block is one
+      // only after a blank line.
+      const gap = (name) => (spec.escape && (/^(table|blockquote|ul|ol)$/.test(last) || name === "hr")) ||
+        (name === "pre" && spec.codeBlock === "indent") ? "\n\n" : "\n";
+      const put = (text, name) => {
         if (!text) return;
-        out += (empty ? "" : gap + hang) + text.replace(/\n(?!\n)/g, "\n" + hang);
-        empty = false;
+        out += (last ? gap(name) + hang : "") + text.replace(/\n(?!\n)/g, "\n" + hang);
+        last = name;
       };
       let run = [];
-      const flush = () => { put(paragraph(run)); run = []; };
+      const flush = () => { put(paragraph(run), "p"); run = []; };
       for (const c of li.children) {
         if (LIST.test(c.name)) {
           flush();
-          out += "\n" + renderList(c, indent + " ".repeat(step));
-          empty = false;
+          out += gap(c.name) + renderList(c, indent + " ".repeat(step));
+          last = c.name;
         } else if (c.name === "p") run.push(...c.children, BR);   // a loose item's text
         else if (c.name && BLOCK_TAGS.test(c.name)) {
           flush();
-          // An indented code block is one only after a blank line.
-          put(renderBlock(c), c.name === "pre" && spec.codeBlock === "indent" ? "\n\n" : "\n");
+          put(renderBlock(c), c.name);
         } else run.push(c);
       }
       flush();

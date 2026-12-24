@@ -13,10 +13,11 @@ Fragments are Markdown; the build converts them to each destination's format. Th
 
 1. **Check dates.** If the draft names a date, a weekday or a relative time, resolve it per **Dates** first. Done when every such reference has been confirmed by a `python3` run.
 2. **Write the fragment** to the drafts directory (see **File naming**) in ONE Write call, with its destination set (see **Choosing the destination**). The draft lives in the file, not in chat: run the **Pre-preview check** and **Before the first preview** over it, then compose it straight into the Write call. Done when Write returns - the hook has by then built the fragment, started the server and opened the browser, so there is nothing to wait for.
-3. **Read the URL** the hook wrote for this draft, and the note under it if there is one. The file is named after the fragment: for `NAME.fragment.md`,
+3. **Read the URL** the hook wrote for this draft, and the note under it if there is one. The file sits under `.message-previews`, at the fragment's own absolute path plus `.txt`:
    ```bash
-   cat "${CLAUDE_PROJECT_DIR}/.claude/.message-previews/NAME.txt" 2>/dev/null; true
+   cat "${CLAUDE_PROJECT_DIR}/.claude/.message-previews/absolute/path/to/NAME.fragment.md.txt" 2>/dev/null; true
    ```
+   On Windows, write the drive without its colon: `.message-previews/C/Users/...`.
    Done when you hold a URL with no `Build error:` line. A `Build error:` line, with or without a URL, means the fragment is wrong and the preview does not show your last change: fix what it names with Edit and re-run this step. Anything else without a URL, or no output at all, means no server started (hooks are off, or bun is missing) - run the **Fallback**.
 4. **Reply** with the preview URL and a one-line summary:
    `Draft ready: email to Sam re invoice follow-up → http://127.0.0.1:XXXX`

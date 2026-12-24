@@ -8,14 +8,14 @@
 // most once per fragment - when a live server is found the hook returns
 // early and the existing tab hot-reloads in place (no new tab per edit).
 //
-// State: ${CLAUDE_PROJECT_DIR}/.claude/.message-previews/<name>.txt for
-// <name>.fragment.md: one file per fragment, so drafts served at the same moment never overwrite
-// each other's entry and the agent reads the link of its own draft. It holds the
-// preview URL, then the server's remote note (scripts/remote.ts) if there is
-// one. A `Build error:` line takes the note's place, alone when no server runs.
+// State: ${CLAUDE_PROJECT_DIR}/.claude/.message-previews/ and then the
+// fragment's absolute path plus .txt: one file per fragment, so drafts served at
+// the same moment, or of one name in two folders, never overwrite each other's
+// entry and the agent reads the link of its own draft. It holds the preview URL,
+// then the server's remote note (scripts/remote.ts) if there is one. A `Build error:` line takes the note's place, alone when no server runs.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
 const PROJECT_DIR = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
@@ -25,7 +25,8 @@ const PLUGIN_ROOT = process.env.CLAUDE_PLUGIN_ROOT ?? resolve(import.meta.dirnam
 const SCRIPTS_DIR = join(PLUGIN_ROOT, "skills", "message", "scripts");
 const SERVE_TS = join(SCRIPTS_DIR, "serve.ts");
 const STATE_DIR = join(PROJECT_DIR, ".claude", ".message-previews");
-const stateFile = (absPath: string) => join(STATE_DIR, basename(absPath, ".fragment.md") + ".txt");
+// A Windows drive loses its colon, which a folder name cannot hold.
+const stateFile = (absPath: string) => join(STATE_DIR, absPath.replace(/^([a-z]):/i, "$1") + ".txt");
 
 async function readStdin(): Promise<string> {
   const chunks: Uint8Array[] = [];
@@ -42,7 +43,7 @@ function recordedUrl(absPath: string): string | null {
 }
 
 function writeState(absPath: string, ...lines: (string | null)[]): void {
-  mkdirSync(STATE_DIR, { recursive: true });
+  mkdirSync(dirname(stateFile(absPath)), { recursive: true });
   writeFileSync(stateFile(absPath), lines.filter(Boolean).join("\n") + "\n");
 }
 

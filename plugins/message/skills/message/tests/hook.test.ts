@@ -1,8 +1,8 @@
 import { describe, test, expect } from "bun:test";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 // End-to-end exercise of the plugin's PostToolUse hook: feed it a Write-tool
 // JSON payload, expect it to launch a server, record its state file, and reuse
@@ -37,9 +37,11 @@ async function runHook(projectDir: string, fragmentPath: string, env: Record<str
   return proc.exited;
 }
 
+const stateFile = (projectDir: string, fragment: string) => `${projectDir}/.claude/.message-previews${fragment}.txt`;
+
 // What SKILL.md step 3 prints for a fragment: the URL, then any note.
 function readState(projectDir: string, fragment: string): { url: string; note: string } {
-  const text = readFileSync(join(projectDir, ".claude", ".message-previews", basename(fragment, ".fragment.md") + ".txt"), "utf8");
+  const text = readFileSync(stateFile(projectDir, fragment), "utf8");
   const [first, ...rest] = text.trimEnd().split("\n");
   return first.startsWith("http") ? { url: first, note: rest.join("\n") } : { url: "", note: text.trimEnd() };
 }
@@ -107,7 +109,7 @@ describe("auto-serve-fragment hook", () => {
         expect(await runHook(projectDir, a)).toBe(0);
         urls.push(readState(projectDir, a).url);
         // b's record points at the port a's server now holds.
-        await Bun.write(join(projectDir, ".claude", ".message-previews", "b.txt"), urls[0] + "\n");
+        await Bun.write(stateFile(projectDir, b), urls[0] + "\n");
         expect(await runHook(projectDir, b)).toBe(0);
         urls.push(readState(projectDir, b).url);
         expect(urls[1]).toStartWith("http://127.0.0.1:");
@@ -166,10 +168,10 @@ describe("auto-serve-fragment hook", () => {
   );
 
   test.skipIf(!existsSync(HOOK) || process.platform === "win32")(
-    "drafts served at the same moment each keep their own link",
+    "drafts served at the same moment each keep their own link, also under one name in two folders",
     async () => {
       const projectDir = await mkdtemp(join(tmpdir(), "hook-e2e-many-"));
-      const drafts = ["a", "b", "c", "d"].map((n) => join(projectDir, `${n}.fragment.md`));
+      const drafts = ["a", "b", "one/reply", "two/reply"].map((n) => join(projectDir, `${n}.fragment.md`));
       let urls: string[] = [];
       try {
         await Promise.all(drafts.map((d) => Bun.write(d, FRAGMENT_CONTENT)));
@@ -200,8 +202,7 @@ describe("auto-serve-fragment hook", () => {
       } });
       const url = `http://127.0.0.1:${busy.port}/`;
       try {
-        await mkdir(join(projectDir, ".claude", ".message-previews"), { recursive: true });
-        await writeFile(join(projectDir, ".claude", ".message-previews", "busy.txt"), url + "\n");
+        await Bun.write(stateFile(projectDir, fragment), url + "\n");
         expect(await runHook(projectDir, fragment)).toBe(0);
         const after = readState(projectDir, fragment).url;
         if (after !== url) killServerOnPort(after);
