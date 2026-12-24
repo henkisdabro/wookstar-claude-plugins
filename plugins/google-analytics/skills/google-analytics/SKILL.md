@@ -1,6 +1,6 @@
 ---
 name: google-analytics
-description: Google Analytics 4 guardrails - the overloaded vocabulary, the mistakes models typically make and which data source a number comes from. Use when querying live GA4 report data, reading or changing GA4 through the ga CLI or the Analytics MCP server, designing events, key events or ecommerce tracking, registering custom dimensions or metrics, explaining why numbers differ between reports, Explorations, the Data API and BigQuery, sending server-side events, working with Data Manager or data import, reading the BigQuery export schema, or configuring Consent Mode. Do NOT use for GTM container work - use google-tagmanager; Google Ads scripting - use google-ads-scripts; SQL against GA4 export tables - use the bigquery skill; Universal Analytics or other analytics tools.
+description: Google Analytics 4 guardrails - the overloaded vocabulary, the mistakes models typically make and which data source a number comes from. Use when querying live GA4 report data, reading or changing GA4 through the ga CLI or the Analytics MCP server, installing gtag.js without GTM, designing events, key events or ecommerce tracking, registering custom dimensions or metrics, explaining why numbers differ between reports, Explorations, the Data API and BigQuery, sending server-side events, working with Data Manager or data import, setting up the BigQuery link and export or reading its schema, or configuring Consent Mode. Do NOT use for GTM container work - use google-tagmanager; Google Ads scripting - use google-ads-scripts; SQL against GA4 export tables - use the bigquery skill; Universal Analytics or other analytics tools.
 ---
 
 # Google Analytics 4
@@ -16,10 +16,10 @@ GA4 work goes wrong on vocabulary and on which data source a number came from, n
 
 ## Live data and configuration
 
-Use whichever tool the session has. Both take the numeric property ID (`123456789`), not the measurement ID (`G-XXXXXXXXXX`).
+Use whichever tool the session has. Both take the numeric property ID (`123456789`), not the measurement ID (`G-XXXXXXXXXX`). Before any create, update or delete with either: show the user the request and the property it targets, and send it only after they approve.
 
-- **The `ga` CLI** ([daidalytics/google-analytics-cli](https://github.com/daidalytics/google-analytics-cli)) - reports, and configuration through the Admin API: custom dimensions, key events, data streams, bulk audits across properties, CI. Before any create, update or delete: run it with `--dry-run`, show the user the request and the property it targets, and send it only after they approve.
-- **Google's Analytics MCP server** (added by the user from Google's guide) - read-only: Data API reports, funnel and realtime reports, and account, property, custom-definition and Google Ads link details.
+- **The `ga` CLI** ([daidalytics/google-analytics-cli](https://github.com/daidalytics/google-analytics-cli)) - reports, and configuration through the Admin API: custom dimensions, key events, data streams, bulk audits across properties, CI. The request to show is the `--dry-run` output, or the command and its payload where `ga <command> --help` lists no such flag.
+- **Google's Analytics MCP server** (added by the user from Google's guide) - Data API reports, funnel and realtime reports, and account, property, custom-definition and Google Ads link details. Read-only by default; started with `--allow-write` it can also create a custom dimension, a key event and a property annotation.
 
 With neither - no such tools and `command -v ga` finds nothing - read `references/tool-setup.md` and offer the user the choice of the two.
 

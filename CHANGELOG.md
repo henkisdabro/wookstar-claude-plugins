@@ -35,6 +35,11 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `google-ads-scripts` 1.2.0: the bid manager keeps to its 25% change per run for bids outside the limits you set. A bid of 40 with a maximum of 10 dropped to 10 in one run; now it goes to 30 first.
 - `google-ads-scripts` 1.2.0: the optimiser's `LOW_ROAS_THRESHOLD` comment says what the setting does: below it the campaign is **paused**, not given a smaller budget. If you raised it to trim budgets, check your copy.
 - `google-ads-scripts` 1.2.0: the weekend budget and bid reduction examples start as a dry run, converting to micros no longer comes out one short (2.01 gave 2009999), and Claude knows that `AdsApp.mutate` can create campaigns. (#23)
+- `google-analytics` 3.1.1: the BigQuery funnel query no longer loses sessions when two steps arrive in one request or a step is repeated. Every step after the first came out too low.
+- `google-analytics` 3.1.1: BigQuery session counts leave out events without a client or session ID, which counted as extra sessions. The skill also says that the export can hold events from visitors who denied consent, and how to filter them out.
+- `google-analytics` 3.1.1: Claude asks before any change made through the Analytics MCP server too. The skill called that server read-only, but its `--allow-write` option lets it create dimensions, key events and annotations.
+- `google-analytics` 3.1.1: cost estimates work on Google's remote BigQuery MCP server without the `bq` command, and the README points to the login that works with the Analytics MCP server.
+- `google-analytics` 3.1.1: Google's changes up to 24 December 2026 are covered, two Analytics 360 limits are corrected, and questions about gtag.js or linking BigQuery reach the right skill.
 
 ### Removed
 

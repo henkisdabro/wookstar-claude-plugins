@@ -12,7 +12,7 @@ The one statement of GA4 limits in this skill. Sources: Google's [collection lim
 | Parameters per event | 25 | 100 |
 | Parameter name length | 40 characters | 40 characters |
 | Parameter value length | 100 characters | 500 characters |
-| `page_title` / `page_referrer` / `page_location` value length | 300 / 420 / 1,000 characters | same |
+| `page_title` / `page_referrer` / `page_location` value length | 300 / 420 / 1,000 characters | 500 / 500 / 1,000 characters |
 | Items in the `items` array | 200 | 200 |
 | Custom item parameters per ecommerce event | 27 | 27 |
 | User properties per property | 25 | 100 |
@@ -46,7 +46,7 @@ Key event lookback window: 30 days (default) or 7 for `first_open` and `first_vi
 | Limit | Value |
 |-------|-------|
 | Explorations per user per property | 200 |
-| Shared explorations per property | 500 |
+| Shared explorations per property | 500 (360: 1,000) |
 | Segments per exploration | 10, four applied to one technique at a time |
 | Filters per tab | 10 |
 | Dimensions / metrics per exploration | 20 / 20 |

@@ -13,8 +13,8 @@ Guardrails for working on Google Analytics 4 with Claude Code, plus a skill for 
 
 The skills carry no server of their own. For live data and configuration they use whichever of these you have:
 
-- **The `ga` CLI** - [daidalytics/google-analytics-cli](https://github.com/daidalytics/google-analytics-cli) (a third party, not Google). Reports and configuration changes from the terminal. Ask Claude to install it, or run `uv tool install google-analytics-cli` and `ga auth login`. Claude previews each change with `--dry-run` and asks before sending it.
-- **Google's Analytics MCP server** - read-only reports. Add it from [Google's guide](https://github.com/googleanalytics/google-analytics-mcp#setup-instructions-), which has a Claude Code section:
+- **The `ga` CLI** - [daidalytics/google-analytics-cli](https://github.com/daidalytics/google-analytics-cli) (a third party, not Google). Reports and configuration changes from the terminal. Ask Claude to install it, or run `uv tool install google-analytics-cli` and `ga auth login`. Claude previews each change (with `--dry-run` where the command has it) and asks before sending it.
+- **Google's Analytics MCP server** - reports, read-only by default; its `--allow-write` option lets it create custom dimensions, key events and annotations. Add it from [Google's guide](https://github.com/googleanalytics/google-analytics-mcp#setup-instructions-), which has a Claude Code section:
 
   ```bash
   claude mcp add analytics-mcp --scope user -e GOOGLE_APPLICATION_CREDENTIALS=/path/to/credentials.json -e GOOGLE_CLOUD_PROJECT=your-project-id -- pipx run analytics-mcp
@@ -57,11 +57,11 @@ claude mcp add --transport http bigquery https://bigquery.googleapis.com/mcp \
   --client-id YOUR_CLIENT_ID --client-secret --callback-port 8080
 ```
 
-It has no dry-run parameter, so the skill falls back to `bq query --dry_run` for cost estimates when the `bq` CLI is installed. See [Use the BigQuery MCP server](https://docs.cloud.google.com/bigquery/docs/use-bigquery-mcp).
+The skill uses its dry run for cost estimates, as it does with the plugin above. See [Use the BigQuery MCP server](https://docs.cloud.google.com/bigquery/docs/use-bigquery-mcp).
 
 **Permissions** (either option): BigQuery Job User (`roles/bigquery.jobUser`) on the project that runs queries and BigQuery Data Viewer (`roles/bigquery.dataViewer`) on the GA4 export dataset (`analytics_<property_id>`). The remote server also needs MCP Tool User (`roles/mcp.toolUser`).
 
-**Quota project:** `YOUR_PROJECT_ID` above is any Google Cloud project you can bill to - usually the one holding the export. If you also use `analytics-mcp`, the scoped login in the previous section already includes `cloud-platform`, which covers BigQuery, so one login serves both.
+**Quota project:** `YOUR_PROJECT_ID` above is any Google Cloud project you can bill to - usually the one holding the export. If you also use `analytics-mcp`, do not run the plain login above: it replaces the credentials that server needs. The login in [Google's guide](https://github.com/googleanalytics/google-analytics-mcp#configure-credentials-) asks for both the `analytics.readonly` and `cloud-platform` scopes, so it serves both.
 
 ## Coverage
 

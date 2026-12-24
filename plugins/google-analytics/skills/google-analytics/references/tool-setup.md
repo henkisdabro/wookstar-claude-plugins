@@ -7,9 +7,9 @@ Neither tool ships with this plugin. Each is installed from its maker's own inst
 | | `ga` CLI | Google's Analytics MCP server |
 |---|---|---|
 | What it is | [daidalytics/google-analytics-cli](https://github.com/daidalytics/google-analytics-cli), a local tool (third party) | Google's official server, [googleanalytics/google-analytics-mcp](https://github.com/googleanalytics/google-analytics-mcp) |
-| Can do | Reports, and configuration changes through the Admin API | Reports and account or property details - read-only unless started with its write flag |
-| Suits | Changing configuration, audits across properties, scripting, CI | Reading live data with no risk of changing anything |
-| Sign-in | `ga auth login` with the user's own Google Cloud OAuth client, or a service account key | Application Default Credentials with the `analytics.readonly` scope, and a Google Cloud project |
+| Can do | Reports, and configuration changes through the Admin API | Reports and account or property details - read-only unless started with `--allow-write`, which adds creating a custom dimension, a key event or a property annotation |
+| Suits | Changing configuration, audits across properties, scripting, CI | Reading live data; without `--allow-write` it cannot change anything |
+| Sign-in | `ga auth login` with the user's own Google Cloud OAuth client, or a service account key | Application Default Credentials with the `analytics.readonly` scope (plus `analytics.edit` for writes), and a Google Cloud project |
 | Official guide | The repository's README | <https://github.com/googleanalytics/google-analytics-mcp#setup-instructions-> |
 
 **CLI** - commands and auth are in `cli.md`.
@@ -22,4 +22,4 @@ claude mcp add analytics-mcp --scope user -e GOOGLE_APPLICATION_CREDENTIALS=/pat
 
 It needs `pipx`. The server loads in the next session, or after the user runs `/mcp` and reconnects. Read Google's guide first if the command fails; the package and its flags are theirs to change.
 
-A task that changes configuration needs the CLI, or the GA4 interface.
+A task that changes configuration needs the CLI or the GA4 interface; for the three things it can create, the MCP server with `--allow-write` also works.
