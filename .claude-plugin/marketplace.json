@@ -649,7 +649,7 @@
       "name": "typst",
       "source": "./plugins/typst",
       "description": "Typst language reference: markup, maths, set/show rules, layout, tables, templates and PDF/HTML/PNG/SVG export, current to Typst 0.15",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"

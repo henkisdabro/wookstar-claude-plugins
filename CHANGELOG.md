@@ -116,6 +116,9 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `tutor` 1.1.0: one damaged topic file, such as after a git conflict, no longer stops every other topic. The tutor names the file.
 - `tutor` 1.1.0: the panel shows the right question, progress bar, review count and "last practised" day, and a mock you carried on elsewhere keeps its newer answers.
 - `tutor` 1.1.0: small grey text in the panel's light theme is easier to read, cards keep their edge with long names and with Chinese or Japanese text, and the figure on a printable sheet can be read on a phone.
+- `typst` 1.0.2: reference examples that failed to compile now work on Typst 0.15.1, among them counters and `target()`, outline leader dots, amounts and numbers in tables, and the B and C paper sizes.
+- `typst` 1.0.2: examples that compiled but gave the wrong result are right: equations restart in each section, a running header names the chapter its page belongs to, and a restyled heading stays apart from the next paragraph.
+- `typst` 1.0.2: alt text goes on the image instead of the figure, so it is no longer lost in HTML export. The skill also says what a PDF/UA export does not check, such as whether a language is set.
 
 ### Removed
 

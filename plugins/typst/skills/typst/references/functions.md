@@ -232,7 +232,8 @@ Display code.
   separator: [: ],
   hanging-indent: 1em,
   tight: true,
-)([Term], [Definition])
+  terms.item[Term][Definition],
+)
 ```
 
 ### table
@@ -262,7 +263,7 @@ Display code.
   numbering: "1",
   placement: auto,            // auto, top, bottom
   gap: 0.65em,
-  alt: "Alt text for images",
+  alt: "Description",         // For drawn shapes; an image takes alt in image(...)
 ) <label>
 ```
 
@@ -274,8 +275,10 @@ Display code.
   target: heading,
   depth: none,                // Max depth
   indent: auto,
-  fill: repeat[.],
 )
+
+// Leader between title and page number
+#set outline.entry(fill: repeat[.])
 ```
 
 ### bibliography
@@ -298,7 +301,7 @@ Display code.
 ```typst
 #cite(<key>)
 #cite(<key>, form: "prose")   // "Author (2023)"
-#cite(<key>, form: "year")    // "(2023)"
+#cite(<key>, form: "year")    // "2023"
 ```
 
 ## Images and Shapes
@@ -394,9 +397,9 @@ Math-mode functions (`frac`, `sqrt`, `vec`, `mat`, `cases`, delimiters): see [ma
 ### counter
 
 ```typst
-#counter(heading).display()
-#counter(heading).get()
-#counter(page).display("1 / 1", both: true)
+#context counter(heading).display()
+#context counter(heading).get()
+#context counter(page).display("1 / 1", both: true)
 
 // Custom counter
 #let mycounter = counter("my")
