@@ -2,7 +2,7 @@
 
 HTML language server for Claude Code, powered by [vscode-langservers-extracted](https://github.com/hrsh7th/vscode-langservers-extracted).
 
-Provides real-time diagnostics, tag and attribute completions, hover documentation, and formatting for `.html` and `.htm` files.
+Provides diagnostics for embedded CSS and JavaScript, hover documentation and symbol lookup for `.html` and `.htm` files.
 
 ## Installation
 
@@ -15,7 +15,7 @@ npm install -g vscode-langservers-extracted
 Verify installation:
 
 ```bash
-vscode-html-language-server --version
+command -v vscode-html-language-server
 ```
 
 ### 2. Install the plugin
@@ -35,11 +35,9 @@ On Claude Code 2.1.275 or later, in one step without adding the marketplace firs
 
 ## Features
 
-- Tag and attribute completions
-- Hover documentation
-- Syntax diagnostics
-- Code formatting
-- Embedded CSS and JavaScript support
+- Diagnostics for embedded CSS and JavaScript. The server does not check the HTML itself, so an unclosed or misspelt tag is not reported
+- Hover documentation for tags and attributes
+- Document symbols and outline
 
 ## Notes
 
