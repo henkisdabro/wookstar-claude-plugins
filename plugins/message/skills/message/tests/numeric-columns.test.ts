@@ -53,7 +53,7 @@ const MIXED = [
   "| Social | (4,500) | -3.5% |",
 ].join("\n");
 
-for (const [name, transform, mono] of [["Gmail", transformGmail, GMAIL_MONO], ["Rich Text", transformOutlook, OUTLOOK_MONO]] as const) {
+for (const [name, transform, mono] of [["Gmail", transformGmail, GMAIL_MONO], ["Mail app", transformOutlook, OUTLOOK_MONO]] as const) {
   describe(`${name} transform`, () => {
     test("numeric body cells are right-aligned in the mono stack with tabular figures", async () => {
       const out = transform(await html(MIXED));
@@ -80,7 +80,7 @@ for (const [name, transform, mono] of [["Gmail", transformGmail, GMAIL_MONO], ["
       }
     });
 
-    test("an all-text table is byte-identical to the plain transform", async () => {
+    test("an all-text table gets no alignment or mono font", async () => {
       const md = "| Name | Status |\n|---|---|\n| Search | Live |\n| Social | Paused |";
       const input = await html(md);
       const out = transform(input);
@@ -98,19 +98,22 @@ for (const [name, transform, mono] of [["Gmail", transformGmail, GMAIL_MONO], ["
       expect(cells(out)[0][1]).toContain("text-align: left");
     });
 
-    test("explicit alignment on a text column is left as the transform already handles it", async () => {
-      const md = "| Name | Status |\n|:-:|--:|\n| Search | Live |";
+    test("explicit alignment on a text column is kept, in the normal font", async () => {
+      const md = "| Name | Status | Note |\n|:-:|--:|---|\n| Search | Live | x |";
       const out = transform(await html(md));
       expect(out).not.toContain(mono);
+      for (const [name, status, note] of cells(out)) {
+        expect(name).toContain("text-align: center");
+        expect(status).toContain("text-align: right");
+        expect(note).not.toContain("text-align");
+      }
     });
   });
 }
 
 describe("nothing else changes", () => {
-  test("a fragment without tables transforms exactly as before", async () => {
+  test("a fragment without tables gets no tabular figures", async () => {
     const input = await html("Hello **there**\n\n- a\n- b\n\n> quote");
-    const { transformGmail: g } = await import("../scripts/transform-gmail");
-    expect(g(input)).toBe(transformGmail(input));
     expect(transformGmail(input)).not.toContain("tabular-nums");
     expect(transformOutlook(input)).not.toContain("tabular-nums");
   });
@@ -151,7 +154,7 @@ describe("negatives use a leading minus, never accounting parentheses", () => {
     "| Credit | AUD (300) | -0.3% | (n/a) |",
   ].join("\n");
 
-  for (const [name, transform] of [["Gmail", transformGmail], ["Rich Text", transformOutlook]] as const) {
+  for (const [name, transform] of [["Gmail", transformGmail], ["Mail app", transformOutlook]] as const) {
     test(`${name}: bracketed negatives in numeric columns become leading-minus values`, async () => {
       const out = transform(await html(TABLE));
       expect(out).toContain(">-$1,200</td>");

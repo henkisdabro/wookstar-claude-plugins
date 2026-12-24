@@ -3,9 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Only the page's own scripts run: a draft may quote raw HTML from anywhere. -->
+  <meta http-equiv="Content-Security-Policy" content="script-src 'nonce-<!-- INJECT:NONCE -->'; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'">
   <title><!-- INJECT:PAGE_TITLE --></title>
   <style>
     :root {
+      color-scheme: light dark;
       --bg: #f4f4f1;
       --surface: #ffffff;
       --surface-2: #f8f8f6;
@@ -159,7 +162,8 @@
     .thread { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--surface-2); border-radius: 0 0 12px 12px; }
     .post { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
     .post.next { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-    .post.done { opacity: 0.6; }
+    .post-head .done-mark { display: none; color: var(--ok); }
+    .post.done .done-mark { display: inline; }
     .post-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
     .post-head b { color: var(--text); }
     .post-head .num { font: 600 12px var(--mono); margin-left: auto; }
@@ -179,7 +183,7 @@
 
     /* Rich preview stays white in both themes: it shows how the email will
        look once pasted, and mail clients render on white. */
-    .body-frame { padding: 20px; background: #fff; color: #222; border-radius: 0 0 12px 12px; }
+    .body-frame { padding: 20px; overflow-x: auto; color-scheme: light; background: #fff; color: #222; border-radius: 0 0 12px 12px; }
     .body-frame.outlook-frame { font-family: Aptos, Calibri, Arial, sans-serif; }
     .body-frame.gmail-frame { font-family: Arial, Helvetica, sans-serif; font-size: 13px; line-height: 19.5px; color: rgb(34, 34, 34); }
     .body-frame p { margin: 0 0 12px 0; }
@@ -192,8 +196,6 @@
     .image-note button:hover { background: #fffaf0; }
     .body-frame ul, .body-frame ol { margin: 8px 0; padding-left: 28px; }
     .body-frame li { margin-bottom: 4px; }
-    .body-frame blockquote.gmail_quote { margin: 0px 0px 0px 0.8ex; border-left: 1px solid rgb(204, 204, 204); padding-left: 1ex; }
-    .body-frame strike { text-decoration: line-through; }
     .body-frame a { color: rgb(17, 85, 204); }
     .body-frame table { margin: 12px 0; }
 
@@ -245,20 +247,20 @@
     }
   </style>
 </head>
-<body data-channel="<!-- INJECT:CHANNEL -->" data-tier="<!-- INJECT:TIER -->" data-cli-channel="<!-- INJECT:CLI_CHANNEL -->" data-cli-tier="<!-- INJECT:CLI_TIER -->" data-images="<!-- INJECT:IMAGES -->">
-<div class="wrap">
+<body data-channel="<!-- INJECT:CHANNEL -->" data-tier="<!-- INJECT:TIER -->" data-cli-channel="<!-- INJECT:CLI_CHANNEL -->" data-cli-tier="<!-- INJECT:CLI_TIER -->" data-images="<!-- INJECT:IMAGES -->" data-source="<!-- INJECT:SOURCE -->">
+<main class="wrap">
 
 <header class="topbar">
   <h1 id="page-title"><!-- INJECT:PAGE_TITLE --></h1>
-  <span class="status" title="Live preview: edits to the fragment reload this page"><span class="status-dot" id="status-dot"></span><span id="status-text">Live</span></span>
+  <span class="status" title="Live preview: edits to the fragment reload this page"><span class="status-dot" id="status-dot"></span><span id="status-text" role="status">Live</span></span>
 </header>
 
 <section class="card picker-card" aria-label="Destination">
   <div class="picker" id="picker" role="radiogroup" aria-label="Where this message goes"></div>
   <div class="actions">
-    <button class="btn primary" id="copy-btn" type="button" onclick="copySelected(this)"></button>
-    <button class="btn" id="open-btn" type="button" onclick="openSelected()"></button>
-    <button class="btn" id="web-btn" type="button" onclick="openSelected(true)" hidden></button>
+    <button class="btn primary" id="copy-btn" type="button"></button>
+    <button class="btn" id="open-btn" type="button"></button>
+    <button class="btn" id="web-btn" type="button" hidden></button>
     <span class="seg unused" id="tier-toggle" role="group" aria-label="Account tier" aria-hidden="true"></span>
     <span class="spacer"></span>
     <span class="counter" id="counter" hidden>
@@ -275,8 +277,8 @@
   <span><kbd>B</kbd> Browser</span>
   <span><kbd>[</kbd><kbd>]</kbd> Switch</span>
   <span><kbd>G</kbd> Gmail</span>
-  <span><kbd>T</kbd> Rich</span>
-  <span><kbd>E</kbd> Mail</span>
+  <span><kbd>T</kbd> Mail app</span>
+  <span><kbd>E</kbd> Open mail</span>
   <span><kbd>M</kbd> WhatsApp</span>
   <span><kbd>W</kbd> Open WA</span>
   <span><kbd>P</kbd> Plain</span>
@@ -289,29 +291,30 @@
   <div class="meta-row" id="to-row">
     <div class="label">To</div>
     <div class="value" id="to"><!-- INJECT:TO --></div>
-    <button class="copyfield" type="button" title="Copy the recipient" onclick="copyFieldText('to', this)">Copy</button>
+    <button class="copyfield" type="button" title="Copy the recipient" data-field="to">Copy</button>
   </div>
   <div class="meta-row" id="cc-row" hidden>
     <div class="label">CC</div>
     <div class="value" id="cc"><!-- INJECT:CC --></div>
-    <button class="copyfield" type="button" title="Copy the CC list" onclick="copyFieldText('cc', this)">Copy</button>
+    <button class="copyfield" type="button" title="Copy the CC list" data-field="cc">Copy</button>
   </div>
   <div class="meta-row" id="bcc-row" hidden>
     <div class="label">BCC</div>
     <div class="value" id="bcc"><!-- INJECT:BCC --></div>
-    <button class="copyfield" type="button" title="Copy the BCC list" onclick="copyFieldText('bcc', this)">Copy</button>
+    <button class="copyfield" type="button" title="Copy the BCC list" data-field="bcc">Copy</button>
   </div>
   <div class="meta-row" id="subject-row">
     <div class="label">Subject</div>
     <div class="value" id="subject"><!-- INJECT:SUBJECT --></div>
-    <button class="copyfield" type="button" title="Copy the subject" onclick="copyFieldText('subject', this)">Copy</button>
+    <button class="copyfield" type="button" title="Copy the subject" data-field="subject">Copy</button>
   </div>
 
   </div>
 
-  <!-- The Rich Text body is the visible preview for email-like destinations.
+  <!-- The mail-app body is the visible preview for email-like destinations.
        gmail-body stays in the DOM but off-screen (NOT display:none) so its
-       innerText/selection still yield a faithful clipboard payload for Gmail.
+       innerText still yields a faithful clipboard payload for Gmail; inert keeps
+       it out of the tab order and away from screen readers.
        whatsapp-raw is marked's HTML, read via innerHTML by every text dialect. -->
   <div id="image-note" class="image-note" role="note" hidden></div>
   <div id="outlook-body" class="body-frame outlook-frame"><!-- INJECT:OUTLOOK_BODY --></div>
@@ -319,15 +322,15 @@
   <div id="flat-body" class="body-frame outlook-frame" hidden></div>
   <pre id="text-view" class="text-view" hidden></pre>
   <div id="thread-view" class="thread" hidden></div>
-  <div id="gmail-body" class="body-frame gmail-frame offscreen"><!-- INJECT:GMAIL_BODY --></div>
+  <div id="gmail-body" class="body-frame gmail-frame offscreen" inert><!-- INJECT:GMAIL_BODY --></div>
   <div id="whatsapp-raw" hidden><!-- INJECT:RAW_BODY --></div>
 </section>
 
-</div>
+</main>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script>
+<script nonce="<!-- INJECT:NONCE -->">
 /* Shared client helpers (scripts/client/*.js), inlined at build time so the
    page stays self-contained. Exposes globals including buildMailto,
    renderDialect, DIALECTS, countFor, splitThread, resolveSelection and
@@ -335,7 +338,7 @@
 /* INJECT:CLIENT_JS */
 </script>
 
-<script>
+<script nonce="<!-- INJECT:NONCE -->">
 (function () {
   var pasteReminder = null;
   var STORE_KEY = 'message-preview:destination';
@@ -377,8 +380,9 @@
     // Remote mode (serve.ts): the server is on another machine, so open here,
     // inside the click, where the browser still allows a new window.
     if (window.__MESSAGE_REMOTE) { local(); return; }
-    var q = '/open?url=' + encodeURIComponent(url) + (opts.web ? '&web=' + encodeURIComponent(opts.web) : '');
-    fetch(q, { method: 'POST' })
+    var form = new URLSearchParams({ url: url });
+    if (opts.web) form.set('web', opts.web);
+    fetch('/open', { method: 'POST', body: form })
       .then(function (r) { if (!r.ok) throw new Error('open refused'); return r.json(); })
       .then(function (j) { done(j.attempted); })
       .catch(local);
@@ -389,7 +393,9 @@
     $(rowId).hidden = !el || !el.textContent.trim();
   }
 
-  // -- clipboard (payloads unchanged from the three-lane UI) -----------------
+  // -- clipboard ------------------------------------------------------------
+  // The no-break spaces that hold a code block's indentation are plain in text.
+  function innerPlain(el) { return el.innerText.replace(/\u00a0/g, ' '); }
   // keepImages: false for a destination that drops a pasted image (images.js).
   function copyRichHtml(bodyId, keepImages) {
     var body = $(bodyId);
@@ -397,7 +403,7 @@
     // mailAppHtml() (scripts/client/clipboard.js): Outlook on the web keeps
     // strikethrough only from a paste it takes for Word desktop.
     var html = bodyId === 'outlook-body' ? mailAppHtml(inner) : inner;
-    var text = body.innerText;
+    var text = innerPlain(body);
     if (navigator.clipboard && window.ClipboardItem) {
       var item = new ClipboardItem({
         'text/html': new Blob([html], { type: 'text/html' }),
@@ -409,16 +415,19 @@
   }
   // One image alone on the clipboard, for the apps that take an image only
   // that way. The async clipboard writes image/png only, so a JPEG or GIF goes
-  // through a canvas; a hosted image the canvas may not read fails as "Copy failed".
+  // through a canvas. A canvas may read a hosted image only when it was fetched
+  // with CORS, so that one is loaded again; a host that refuses fails as "Copy failed".
   var imageCursor = 0;
   function copyImage(i, btn) {
     var img = $('outlook-body').querySelectorAll('img')[i];
-    var png = new Promise(function (resolve, reject) {
-      var c = document.createElement('canvas');
-      c.width = img.naturalWidth;
-      c.height = img.naturalHeight;
-      c.getContext('2d').drawImage(img, 0, 0);
-      c.toBlob(function (b) { b ? resolve(b) : reject(new Error('no image')); }, 'image/png');
+    var png = readable(img).then(function (src) {
+      return new Promise(function (resolve, reject) {
+        var c = document.createElement('canvas');
+        c.width = src.naturalWidth;
+        c.height = src.naturalHeight;
+        c.getContext('2d').drawImage(src, 0, 0);
+        c.toBlob(function (b) { b ? resolve(b) : reject(new Error('no image')); }, 'image/png');
+      });
     });
     return navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(function () { return true; }, function () { return false; })
       .then(function (ok) {
@@ -427,12 +436,25 @@
         toast(ok ? 'Copied ' + IMAGE_NAMES[i] + '. Paste it into ' + current.label + '.' : 'Copy failed');
       });
   }
+  function readable(img) {
+    if (!/^https?:/i.test(img.src)) return Promise.resolve(img);
+    return new Promise(function (resolve, reject) {
+      var copy = new Image();
+      copy.crossOrigin = 'anonymous';
+      copy.onload = function () { resolve(copy); };
+      copy.onerror = reject;
+      copy.src = img.src;
+    });
+  }
   function fallbackCopy(el) {
+    var inert = el.inert;
+    el.inert = false;   // nothing inside an inert element can be selected
     var sel = window.getSelection(), range = document.createRange();
     range.selectNodeContents(el);
     sel.removeAllRanges(); sel.addRange(range);
     var ok = document.execCommand('copy');
     sel.removeAllRanges();
+    el.inert = inert;
     return ok;
   }
   // text/plain only. Falls back to a hidden textarea + execCommand where the
@@ -491,8 +513,18 @@
   var ORDER = [];
   var current = null;
 
-  function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
-  function save(key, v) { try { localStorage.setItem(key, v); } catch (e) { /* storage blocked */ } }
+  // Choices kept for the next draft. Each draft has its own port, and
+  // localStorage belongs to one port; a cookie is shared by them all.
+  function load(key) {
+    try {
+      var hit = document.cookie.split('; ').find(function (c) { return c.startsWith(encodeURIComponent(key) + '='); });
+      return hit ? decodeURIComponent(hit.slice(hit.indexOf('=') + 1)) : null;
+    } catch (e) { return null; }
+  }
+  function save(key, v) {
+    try { document.cookie = encodeURIComponent(key) + '=' + encodeURIComponent(v) + '; path=/; max-age=31536000; SameSite=Lax'; }
+    catch (e) { /* cookies blocked */ }
+  }
 
   var IMAGE_NAMES = JSON.parse(document.body.dataset.images || '[]');
 
@@ -579,8 +611,7 @@
   }
 
   // -- tiers and threads -------------------------------------------------------
-  // A destination with tiers (X Free / Premium) keeps its choice per browser;
-  // the fragment's `tier:` wins. The tier sets the limit and whether an
+  // A destination with tiers (X Free / Premium). The tier sets the limit and whether an
   // over-limit post becomes a thread.
   var TIERED = DESTINATIONS.find(function (d) { return d.tiers; });
   var tierStore = function (d) { return 'message-preview:tier:' + d.id; };
@@ -651,7 +682,9 @@
     if (!d) return;
     current = d;
     if (remember) {
-      save(STORE_KEY, id);
+      // Only the choice between the email destinations carries over: a draft without a
+      // `channel:` is an email, and must not open on the last chat app used.
+      if (d.group === 'Email') save(STORE_KEY, id);
       savePick(PICK_KEY, selectionSource(Object.assign({ valid: validDest }, SOURCES.channel)), id);
     }
     DESTINATIONS.forEach(function (x) {
@@ -720,7 +753,7 @@
       var card = document.createElement('article');
       card.className = 'post';
       card.id = 'post-' + i;
-      card.innerHTML = '<div class="post-head"><b>Post ' + (i + 1) + ' of ' + parts.length + '</b>' +
+      card.innerHTML = '<div class="post-head"><b>Post ' + (i + 1) + ' of ' + parts.length + '</b><span class="done-mark">Copied</span>' +
         '<span class="num' + (r.over ? ' over' : '') + '">' + r.count + ' / ' + r.max + '</span></div><pre></pre>';
       card.querySelector('pre').textContent = p;
       var btn = document.createElement('button');
@@ -808,13 +841,13 @@
     });
   }
 
-  window.copySelected = function (btn) { copyFor(current, btn || $('copy-btn')); };
+  function copySelected() { copyFor(current, $('copy-btn')); }
 
   // Open (O) and Open in browser (B) copy exactly what Copy would - in a thread,
   // the next post, moving the cursor on - then open the destination. Open tries
   // the app link with the web version as its fallback; Open in browser goes
   // straight to the web version.
-  window.openSelected = function (inBrowser) {
+  function openSelected(inBrowser) {
     var d = current;
     if (d.id === 'mail') return openInMailApp();
     var link = inBrowser ? d.webUrl : d.openUrl;
@@ -832,15 +865,15 @@
       } });
       armPasteReminder(d.label);
     });
-  };
+  }
 
-  window.copyFieldText = function (id, btn) {
+  function copyFieldText(id, btn) {
     var text = $(id).innerText.trim();
     copyText(text).then(function () {
       btn.textContent = 'Copied';
       setTimeout(function () { btn.textContent = 'Copy'; }, 1200);
     });
-  };
+  }
 
   function fields() {
     return {
@@ -851,12 +884,11 @@
     };
   }
 
-  // buildMailto()/mailtoAddrs() are injected from scripts/client/mailto.js above.
   // Copy the rich text, THEN open an empty-body mailto - navigation is gated on
   // the clipboard write resolving so the app switch cannot cancel it. If the
   // copy is refused, fall back to a body-carrying mailto so the user is never
   // left with an empty compose and nothing on the clipboard.
-  window.openInMailApp = function () {
+  function openInMailApp() {
     var f = fields();
     copyRichHtml('outlook-body', true).then(function (ok) {
       if (ok) {
@@ -865,14 +897,14 @@
         armPasteReminder('the email body');
         toast('Opening your mail app - paste the body (' + PASTE + ').', 5000);
       } else {
-        var body = ($('outlook-body').innerText || '').trim();
+        var body = innerPlain($('outlook-body')).trim();
         var result = buildMailto({ to: f.to, subject: f.subject, cc: f.cc, bcc: f.bcc, body: body });
         if (result.overflow) copyText(body);
         openExternal(result.href, { sameTab: true });
         toast(result.overflow ? 'Draft too long for the link - body copied, paste it in.' : 'Opening your mail app...');
       }
     });
-  };
+  }
 
   // When the user tabs back to this page after an open action, remind them once.
   window.addEventListener('focus', function () {
@@ -890,46 +922,55 @@
   // was down, so a reconnect reloads - unless the port now serves another
   // draft, which the server names in /check-modified.
   var served = null;   // the first /check-modified answer this page saw
+  // The draft can also change between the server sending this page and the
+  // socket opening: `source` is the version of the draft this page was built from.
+  function outdated(d) { return served ? d.mtime !== served.mtime : d.source !== Number(document.body.dataset.source); }
   function connect() {
     var ws;
     try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); }
     catch (e) { pollFallback(); return; }
     ws.onopen = function () {
       fetch('/check-modified').then(function (r) { return r.json(); }).then(function (d) {
-        if (!served) served = d;
-        else if (d.fragment !== served.fragment) {
+        if (served && d.fragment !== served.fragment) {
           ws.onclose = null; ws.close();
           setStatus('offline', 'Closed - this port now serves another draft');
           return;
-        } else if (d.mtime !== served.mtime) { location.reload(); return; }
+        }
+        if (outdated(d)) { location.reload(); return; }
+        served = served || d;
         setStatus('live', 'Live');
       }).catch(function () { setStatus('live', 'Live'); });
     };
     ws.onmessage = function (e) {
       try {
         var d = JSON.parse(e.data);
-        if (d.type === 'reload') location.reload();
-        if (d.type === 'error') setStatus('offline', 'Build error');
+        // On an error the server answers with a page that shows the message.
+        if (d.type === 'reload' || d.type === 'error') location.reload();
       } catch (err) {}
     };
     ws.onclose = function () {
       setStatus('reconnecting', 'Reconnecting...');
-      setTimeout(connect, 1000);
+      setTimeout(reconnect, 1000);
     };
     ws.onerror = function () { try { ws.close(); } catch (err) {} };
   }
+  // Ask over HTTP first: Chrome holds back a WebSocket that has failed many times
+  // for seconds, and the restarted server opens a new tab when none is back in time.
+  function reconnect() {
+    fetch('/check-modified').then(function (r) { if (!r.ok) throw new Error(); connect(); })
+      .catch(function () { setTimeout(reconnect, 1000); });
+  }
   function pollFallback() {
-    var last = null;
     setInterval(function () {
       fetch('/check-modified').then(function (r) { return r.json(); }).then(function (d) {
-        if (last === null) { last = d.mtime; return; }
-        if (d.mtime !== last) location.reload();
+        if (outdated(d)) location.reload();
+        served = served || d;
       }).catch(function () {});
     }, 1000);
   }
 
   // Shortcuts: C/O act on the selection, [ ] move it. G/T/M/P select their
-  // destination and copy (the old lane keys); E/W open the mail app/WhatsApp.
+  // destination and copy; E/W open the mail app/WhatsApp.
   function move(step) {
     var i = ORDER.indexOf(current);
     var next = ORDER[(i + step + ORDER.length) % ORDER.length];
@@ -948,8 +989,8 @@
     else if (k === 'i' && $('image-note').children.length) copyImage(imageCursor, $('image-note').children[imageCursor]);
     else if (k === 'o') openSelected();
     else if (k === 'b') openSelected(true);
-    else if (k === '[' || (k === 'arrowleft' && e.target.classList.contains('chip'))) move(-1);
-    else if (k === ']' || (k === 'arrowright' && e.target.classList.contains('chip'))) move(1);
+    else if (k === '[' || ((k === 'arrowleft' || k === 'arrowup') && e.target.classList.contains('chip'))) move(-1);
+    else if (k === ']' || ((k === 'arrowright' || k === 'arrowdown') && e.target.classList.contains('chip'))) move(1);
     else if (k === 'r') location.reload();
     else return;
     e.preventDefault();
@@ -961,6 +1002,12 @@
     hideIfEmpty('cc', 'cc-row');
     hideIfEmpty('bcc', 'bcc-row');
     buildPicker();
+    $('copy-btn').addEventListener('click', copySelected);
+    $('open-btn').addEventListener('click', function () { openSelected(); });
+    $('web-btn').addEventListener('click', function () { openSelected(true); });
+    document.querySelectorAll('.copyfield').forEach(function (b) {
+      b.addEventListener('click', function () { copyFieldText(b.dataset.field, b); });
+    });
     select(resolveSelection(Object.assign({}, SOURCES.channel, {
       pick: loadPick(PICK_KEY), stored: load(STORE_KEY), fallback: 'gmail', valid: validDest
     })), false);

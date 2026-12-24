@@ -29,12 +29,7 @@ You need Claude Code on macOS or Linux, and Python 3.9 or later. That is all.
 
 On Claude Code 2.1.275 or later, in one step: `/plugin install tutor --marketplace henkisdabro/wookstar-claude-plugins`
 
-Already using this marketplace? Refresh it first, because it does not update by itself. In your terminal:
-
-```bash
-claude plugin marketplace update wookstar-claude-plugins
-claude plugin install tutor@wookstar-claude-plugins
-```
+On a Claude Code older than 2.1.232 that already has this marketplace, first run `claude plugin marketplace update wookstar-claude-plugins` in your terminal.
 
 **2. Keep the answers off your screen.** Claude saves each question together with its marking notes, in one command. Without the settings below, Claude Code shows you that command and asks your permission, so you can read the answer before you have tried the question. Grey prompt suggestions can give it away too. Add this to `~/.claude/settings.json`, then restart Claude Code:
 
@@ -107,7 +102,7 @@ If you do use it, the tutor can show lessons and questions in a panel beside Cla
 | | In the chat | In the panel |
 |---|---|---|
 | Answering | Type it, and say how sure you are | Type or click, and pick how sure you are |
-| Mock tests | Four questions at a time | One question per screen, with a countdown and flags |
+| Mock tests | Four questions at a time | One question per screen, with a countdown and a button to mark one unsure |
 | Choosing a topic | Ask Claude | Ask Claude, or pick one in the Tutor tab |
 
 **To turn it on**, start Claude Code in a Herdr terminal and begin a session. Claude asks once whether you want the panel. The panel comes with the plugin: saying yes copies it into Herdr as a mod, to `~/.config/herdr-app/mods/tutor`, once Herdr's own check has passed. It runs Python for the tutor's script, `hc` to send your answers to Claude, `herdr-app` to open panes, and your shell, which starts `claude` from the Tutor tab. It was tested with Herdr 0.1.21.

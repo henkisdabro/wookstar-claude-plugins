@@ -39,13 +39,13 @@ skills/shopify-developer/
     ├── api.md                 # API orientation: versioning, cost limits, webhooks, Ajax cart API
     ├── app-development.md     # React Router app template, Polaris web components, extensions
     ├── functions.md           # Function APIs, limits, CLI workflow, rebuilding retired Scripts
-    └── hydrogen.md            # Hydrogen on React Router 7, 2026.4 upgrade notes, Oxygen
+    └── hydrogen.md            # Hydrogen 2026.10+, migration from the legacy React Router line, Oxygen
 ```
 
 ## Coverage notes
 
 - **Shopify Scripts** stopped executing on 30 June 2026; Functions are the only path.
-- **Hydrogen 2026.4** made the Storefront API proxy mandatory and switched consent to backend mode, replacing the `_tracking_consent` cookie.
+- **Hydrogen 2026.10** and later is a framework-agnostic library. The React Router framework, 2026.4 and earlier, is now the legacy line; the skill covers both, and moving from one to the other.
 - **Apps** start from the React Router template (`@shopify/shopify-app-react-router`); the admin UI uses Polaris web components (`s-` elements), as Polaris React is deprecated.
 - **Images** use `image_url` and `image_tag`; `img_url` is deprecated.
 

@@ -11,7 +11,7 @@ Rewriting guidance for communication-level patterns. The index in SKILL.md says 
 **Problem:** Text meant as chatbot correspondence gets pasted as content.
 
 **Before:**
-> Here is an overview of the French Revolution. I hope this helps! Let me know if you'd like me to expand on any section.
+> Here is an overview of the French Revolution. It began in 1789, when financial crisis and food shortages led to widespread unrest. I hope this helps! Let me know if you'd like me to expand on any section.
 
 **After:**
 > The French Revolution began in 1789 when financial crisis and food shortages led to widespread unrest.
@@ -22,11 +22,11 @@ Rewriting guidance for communication-level patterns. The index in SKILL.md says 
 
 **Words to watch:** Up to my last training update, as of my last knowledge update, While specific details are limited/scarce..., not widely available/documented/disclosed, in the provided/available sources or search results, [claim] should be treated/presented as ... rather than ..., ... does not by itself establish ..., based on available information, likely exists, probably documented
 
-**Reorganised November 2026:** Wikipedia now dates this family. Didactic disclaimers are 2023-24 (see #31). Source-gap statements are 2024-25. Knowledge-cutoff statements moved to historical indicators, dated 2022-23.
+**Eras (Wikipedia):** knowledge-cutoff statements are 2022-23 and historical, didactic disclaimers 2023-24 (see #31), source-gap statements 2024-25.
 
 **Mid-2026 onward - "corrective framings":** chatbots now often correct how a source should be read. As of November 2026 Wikipedia ranks these among the most common signs of newly generated text. Graphite's data matches: "does not establish" is 275 times as common in GPT-6 Astra as in Claude Opus 5.5, and an editor reports the phrasing spiked with GPT-5.6 and eased slightly with GPT-6. It is mainly a GPT-family tell. There are three known forms: (a) "should be treated as [speculative or subjective] rather than [definitive]"; (b) a caution that the information does not establish some firm conclusion; (c) "should not be confused with", which is the least reliable of the three. Wikipedia says these were close to unheard-of before about July 2026, so an older text carrying them is far less likely to be AI.
 
-**Removed September 2026:** bare "as of [date]" is no longer a signal. Wikipedia dropped it because it is ordinary dating language that humans and templates produce constantly. Only the self-referential versions - "as of my last knowledge update", "up to my last training update" - point at a model.
+**Not a signal:** bare "as of [date]". It is ordinary dating language that humans and templates produce constantly. Only the self-referential versions - "as of my last knowledge update", "up to my last training update" - point at a model.
 
 **Problem:** Three related behaviours: (1) AI disclaimers about incomplete information get left in text; (2) RAG-enabled models speculate about undocumented information as if it probably exists somewhere - pairing hedges with "likely" or "probably" claims about sources that may not exist at all; (3) since 2026, models append a disclaimer telling the reader how to use a claim or source, usually as a "should be treated as X rather than Y" negative parallelism (#9, subtype C). Wikipedia files this third one as the current-model successor to the 2022-24 didactic disclaimers (#31), and its example was disclosed as ChatGPT or Claude output.
 
@@ -34,7 +34,7 @@ Rewriting guidance for communication-level patterns. The index in SKILL.md says 
 > While specific details about the company's founding are not extensively documented in readily available sources, it appears to have been established sometime in the 1990s.
 
 **After:**
-> The company was founded in 1994, according to its registration documents.
+> The company was probably founded in the 1990s.
 
 **Before (source-gap speculation):**
 > While the full details are not available in the provided sources, documentation likely exists within the company's internal records confirming the 1994 founding date.
@@ -65,11 +65,15 @@ This is the fastest-growing section of the Wikipedia source. As of September 202
 **Before:**
 > Refined the export module for improved clarity and flow, ensuring the implementation adheres to project conventions while preserving existing behaviour and avoiding regressions.
 
+**Known from the change itself:** export used to hold the whole file in memory, 2GB for the annual report.
+
 **After:**
 > Export now streams rows instead of buffering the whole file. Same output, no longer holds 2GB in memory on the annual report.
 
 **Before:**
 > Enhanced the client onboarding documentation with additional detail and improved structure, retaining all original content.
+
+**Supplied by the author:** the new text is the credential handover steps. Nobody had written them down, and the last two engagements stalled on them.
 
 **After:**
 > Added the credential handover steps to the onboarding doc. They were only in my head and the last two engagements both stalled on them.
@@ -114,6 +118,8 @@ This is the fastest-growing section of the Wikipedia source. As of September 202
 
 **Before:**
 > Dear [Recipient Name], I am writing to express my interest in the [Position Title] role at [Company Name]. With my experience in [Relevant Field], I believe I would be a strong fit.
+
+**Supplied by the author:** the recipient (Sarah), the role (Senior Analyst), the company (Acme Corp), and six years in financial modelling.
 
 **After:**
 > Dear Sarah, I am writing to express my interest in the Senior Analyst role at Acme Corp. With six years of experience in financial modelling, I believe I would be a strong fit.

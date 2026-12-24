@@ -8,6 +8,8 @@ allowed-tools: Bash, Read, Glob, Grep, Write, Edit
 
 Needs `ffmpeg` on PATH (`ffmpeg -version`); install with `brew install ffmpeg`, `sudo apt install ffmpeg` or `scoop install ffmpeg`.
 
+Homebrew's `ffmpeg` has no `drawtext` or `subtitles` filter, so adding text or burning in subtitles there needs `brew install ffmpeg-full`. Homebrew does not put that build on PATH: run it as `"$(brew --prefix ffmpeg-full)/bin/ffmpeg"`. To check any build: `ffmpeg -filters | grep -E 'drawtext|subtitles'`.
+
 The common tasks are inline below. Read the reference file for the task before writing a command it covers:
 
 | Read | When the task is |
@@ -16,7 +18,7 @@ The common tasks are inline below. Read the reference file for the task before w
 | `references/audio-processing.md` | Replacing, extracting or mixing audio, combining MP3 tracks, crossfade, changing audio format, merging and normalising |
 | `references/advanced-editing.md` | Playback speed, FPS change, jump cuts, cropping for social, drawtext overlay, subtitles (burn/embed/extract), combining media (overlay, logo, background, concat intro/main/outro, vstack) |
 | `references/asset-generation.md` | Image to video, slideshow with fade, Ken Burns (zoompan), GIFs, video compilation with fades, thumbnails (single/multiple/scene), image thumbnails, storyboards (scene tile/keyframe/Nth frame) |
-| `references/encoding-and-settings.md` | Choosing or tuning an encoder: optimised daily command, codec flags, H264 (libx264) CRF, H265 (libx265) Apple compatibility, VP9 (libvpx-vp9) constant quality, 1-pass vs 2-pass, GPU encoders (Nvidia, Intel, AMD, Apple) |
+| `references/encoding-and-settings.md` | Choosing or tuning an encoder: optimised daily command, H264 (libx264) CRF, H265 (libx265) Apple compatibility, VP9 (libvpx-vp9) constant quality, 1-pass vs 2-pass, GPU encoders (Nvidia, Intel, AMD, Apple) |
 
 ## Glossary of flags and filters
 
@@ -33,8 +35,14 @@ The common tasks are inline below. Read the reference file for the task before w
 | `0:v:0` | First input, first video stream |
 | `0:a:1` | First input, second audio stream |
 | `[name]` | Named stream, used with `-filter_complex` |
-| `-map [name]` | [Select stream for output](https://trac.ffmpeg.org/wiki/Map) |
+| `-map "[name]"` | [Select stream for output](https://trac.ffmpeg.org/wiki/Map) |
 | `-y` | Auto-overwrite output files without confirmation |
+| `-c:v`, `-c:a` | Video encoder, audio encoder (`copy` = no re-encoding) |
+| `-c:a aac` | AAC audio (the MP4 default, good practice to specify) |
+| [`-c:a libmp3lame`](https://trac.ffmpeg.org/wiki/Encode/MP3) | MP3 audio |
+| `-an` | No audio in the output |
+
+Quote every `[label]` on the command line: zsh, the macOS default shell, reads bare brackets as a file pattern and stops.
 
 [Expression evaluations](https://ffmpeg.org/ffmpeg-all.html#Expression-Evaluation): `if`, `lte`, `gte` and more.
 
@@ -43,22 +51,26 @@ The common tasks are inline below. Read the reference file for the task before w
 Remux MP4 to MKV (no re-encoding):
 
 ```sh
-ffmpeg -i input.mp4 -c copy output.mkv
+ffmpeg -i input.mp4 -map 0 -dn -c copy output.mkv
 ```
+
+`-map 0` keeps every video, audio and subtitle track; without it ffmpeg keeps one of each type. `-dn` leaves out data tracks such as camera timecode, which MKV refuses. If the MP4 has text subtitles, add `-c:s srt`, since MKV cannot hold the MP4 subtitle format.
 
 MKV and MP4 are both containers for H264/H265 video and AAC/MP3 audio. Video quality is determined by the codec, not the container. MKV supports multiple video streams; MP4 has wider device support.
 
 Remux MP4 to MOV:
 
 ```sh
-ffmpeg -i input.mp4 -c copy output.mov
+ffmpeg -i input.mp4 -map 0 -dn -c copy output.mov
 ```
 
 Encode MP4 to AVI (re-encodes):
 
 ```sh
-ffmpeg -i input.mp4 output.avi
+ffmpeg -i input.mp4 -q:v 3 -c:a libmp3lame -q:a 2 output.avi
 ```
+
+Keep `-q:v` (2 = best, 31 = worst): without it the AVI default is 200 kbit/s video, which looks blocky.
 
 `ffmpeg -formats` and `ffmpeg -codecs` list what the installed build supports.
 
@@ -95,17 +107,17 @@ ffmpeg -i input.mp4 -i logo.png \
     [s0]scale=w=1920:h=1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1:1[out1]; \
     [s1]scale=w=720:h=1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1:1[s2]; \
     [s2][1]overlay=(main_w-overlay_w)/2:(main_w-overlay_w)/5[out2]" \
-  -map [out1] -map 0:a output_youtube.mp4 \
-  -map [out2] -map 0:a output_shorts.mp4
+  -map "[out1]" -map 0:a output_youtube.mp4 \
+  -map "[out2]" -map 0:a output_shorts.mp4
 ```
 
 ## Trim by time
 
 ```sh
-ffmpeg -i input.mp4 -ss 00:00:10 -to 00:00:25 output.mp4
+ffmpeg -ss 00:00:10 -to 00:00:25 -i input.mp4 output.mp4
 ```
 
-For faster but less accurate trimming, or trimming with `-c copy`, read `references/core-concepts.md` first.
+Fast and frame-accurate, because the output is re-encoded. Keep `-ss` and `-to` together: with only `-ss` before `-i`, `-to` counts from the new start and the clip comes out too long. Before trimming with `-c copy`, or in the same command as burned subtitles or a timed overlay, read `references/core-concepts.md`.
 
 ## Verify the output
 

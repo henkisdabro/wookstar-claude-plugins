@@ -3,48 +3,44 @@ name: message
 description: Draft and preview emails, replies and messages (Gmail, Outlook, WhatsApp, Slack, Teams, X, LinkedIn and other social posts) with a live browser preview that opens automatically. Use whenever the end product is text the user will send - "draft an email", "reply to", "respond to", "help me answer this email", "draft a response", "write a message I can send", "write a tweet or X thread", "write a LinkedIn post" - including when the request starts with reading or analysing a thread first, and for revising an existing .fragment.md draft or "restart the preview"; write the draft through this skill, never inline in chat. Do NOT use for only reading emails, managing contacts or calendar invitations - use the user's mail, contacts or calendar tooling.
 argument-hint: "[--<destination> e.g. --x --linkedin --whatsapp --plain] [--tier premium] [path to existing .fragment.md]"
 allowed-tools: Bash, Write, Read, Edit
-hooks:
-  PostToolUse:
-    - matcher: "Write|Edit"
-      hooks:
-        - type: command
-          command: 'B="$(command -v bun || echo "$HOME/.bun/bin/bun")"; [ -x "$B" ] || exit 0; "$B" run "${CLAUDE_PLUGIN_ROOT}/hooks/auto-serve-fragment.ts"'
-          timeout: 30
 ---
 
 # Message Drafts
 
-Fragments are Markdown; the build converts them to each destination's format. The plugin's PostToolUse hook (`hooks/auto-serve-fragment.ts`, on the `Write|Edit` matcher in this file's frontmatter) builds the fragment, starts a Bun preview server and opens the browser whenever a `.fragment.md` is written or edited.
+Fragments are Markdown; the build converts them to each destination's format. The plugin's PostToolUse hook (`hooks/hooks.json`, which runs `hooks/auto-serve-fragment.ts`) builds the fragment, starts a Bun preview server and opens the browser whenever a `.fragment.md` is written or edited.
 
 ## Flow
 
 1. **Check dates.** If the draft names a date, a weekday or a relative time, resolve it per **Dates** first. Done when every such reference has been confirmed by a `python3` run.
 2. **Write the fragment** to the drafts directory (see **File naming**) in ONE Write call, with its destination set (see **Choosing the destination**). The draft lives in the file, not in chat: run the **Pre-preview check** and **Before the first preview** over it, then compose it straight into the Write call. Done when Write returns - the hook has by then built the fragment, started the server and opened the browser, so there is nothing to wait for.
-3. **Read the URL** the hook wrote, and the remote note if there is one:
+3. **Read the URL** the hook wrote for this draft, and the note under it if there is one. The file sits under `.message-previews`, at the fragment's own absolute path plus `.txt`:
    ```bash
-   cat "${CLAUDE_PROJECT_DIR}/.claude/.message-preview-url" 2>/dev/null; cat "${CLAUDE_PROJECT_DIR}/.claude/.message-preview-note" 2>/dev/null; true
+   cat "${CLAUDE_PROJECT_DIR}/.claude/.message-previews/absolute/path/to/NAME.fragment.md.txt" 2>/dev/null; true
    ```
-   Done when you hold a URL. No URL with a `Build error:` note means the fragment is wrong: fix what the note names with Edit and re-run this step. No URL and no note means the hook started no server (it is not installed in this session, or bun is missing) - run the **Fallback**.
+   On Windows, write the drive without its colon: `.message-previews/C/Users/...`.
+   Done when you hold a URL with no `Build error:` line. A `Build error:` line, with or without a URL, means the fragment is wrong and the preview does not show your last change: fix what it names with Edit and re-run this step. Anything else without a URL, or no output at all, means no server started (hooks are off, or bun is missing) - run the **Fallback**.
 4. **Reply** with the preview URL and a one-line summary:
    `Draft ready: email to Sam re invoice follow-up → http://127.0.0.1:XXXX`
-   Analysis the user asked for goes after that line; the draft body itself stays in the preview. No output after the URL means a local session: add nothing. A `remote-preview:` note means the server is on a machine the user may not be sitting at, and a `tailnet:` line carries a tailnet link - see **Remote sessions**. When the note has a `tailnet: https://...` link, give that link instead of the local one.
+   Analysis the user asked for goes after that line; the draft body itself stays in the preview. Nothing after the URL means a local session: add nothing. A `remote-preview:` note means the server is on a machine the user may not be sitting at, and a `tailnet:` line carries a tailnet link - see **Remote sessions**. When the note has a `tailnet: https://...` link, give that link instead of the local one.
 5. **After sending.** When the user says a client-facing draft is sent, carry out any follow-up their project defines for sent messages (a comms log, say) straight away, without asking again.
 
 **One server per fragment, started by the hook.** Never run `serve.ts` or `open <url>` yourself while the hook is working - that launches a second server and a second tab.
 
-**Write and Edit only.** Every change to a fragment goes through the Write or Edit tool - several Edits for several substitutions. The hook fires on those tools alone: a heredoc, `sed` or Python write leaves the preview stale and the URL file pointing at a dead port.
+**Write and Edit only.** Every change to a fragment goes through the Write or Edit tool - several Edits for several substitutions. The hook fires on those tools alone: a heredoc, `sed` or Python write starts no preview and reports no build error.
 
 **Revision** ("make it shorter", "change the tone"): Read the fragment, apply the change with Edit, re-run step 3, then confirm the change in one line with the URL it printed. The running server hot-reloads the open tab, and the hook restarts it if it had shut down.
 
 **Preview died** ("restart the preview", "preview not working", the URL does not load): run the hook by hand for the fragment - it serves the draft again without changing it - then re-run step 3 and relay the URL:
 
 ```bash
-printf '{"tool_input":{"file_path":"%s"}}' "/absolute/path/to/name.fragment.md" | bun run "${CLAUDE_PLUGIN_ROOT}/hooks/auto-serve-fragment.ts"
+CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR}" bun run "${CLAUDE_PLUGIN_ROOT}/hooks/auto-serve-fragment.ts" "/absolute/path/to/NAME.fragment.md"
 ```
+
+If `bun` is not found, use `~/.bun/bin/bun`, here and in the other `bun` commands below.
 
 The server comes back on the port it had where it can, so a tab left open reconnects and reloads by itself.
 
-**Several drafts at once**: each fragment gets its own server on its own port. A server with no connected tab shuts down after 2 hours idle; writing or editing the fragment starts it again. The URL file holds only the latest draft; the URL of any earlier draft is in `${CLAUDE_PROJECT_DIR}/.claude/.message-previews.json`, a map of absolute fragment path to URL.
+**Several drafts at once**: each fragment gets its own server on its own port. A server with no connected tab shuts down after 2 hours idle; writing or editing the fragment starts it again. Each has its own file in `${CLAUDE_PROJECT_DIR}/.claude/.message-previews/`.
 
 ## Remote sessions
 
@@ -67,7 +63,7 @@ Publishing is opt-in because it makes the draft reachable from every device on t
 
 ## Fallback - if hook is not firing
 
-Run the preflight first. It resolves or installs bun, self-tests the build and prints the exact serve command, or fails with the fix:
+Run the preflight first. It finds bun, self-tests the build and prints the exact serve command, or fails with the fix. When bun is missing, show the user the install command it prints and let them choose; never install it unasked:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/skills/message/scripts/preflight.sh"
@@ -101,7 +97,7 @@ Skill arguments name the destination directly: `/message --x ...`, `--linkedin`,
 
 Every other id, label, group and alias: `bun run "${CLAUDE_PLUGIN_ROOT}/skills/message/scripts/serve.ts" --list-channels` (`--json` for JSON).
 
-The fragment's `channel:` / `tier:` beat the choice remembered in the browser. A `?channel=<id>&tier=<t>` on the preview URL beats both and re-points a running server without a restart. Full precedence: `references/preview.md` ("Destination precedence").
+The fragment's `channel:` / `tier:` beat the choice remembered in the browser (Gmail or the mail app, and the X tier). A `?channel=<id>&tier=<t>` on the preview URL beats both and re-points a running server without a restart. Full precedence: `references/preview.md` ("Destination precedence").
 
 Write a long X, Bluesky, Threads or Mastodon post as one body: past the destination's limit the preview splits it into a numbered thread, one card per post.
 
@@ -113,7 +109,7 @@ Markdown with YAML frontmatter.
 ---
 to: recipient@example.com
 subject: Subject line
-cc: optional
+cc: optional - one line, separated by commas: a@example.com, b@example.com
 bcc: optional
 channel: optional - a destination id or alias, e.g. x, slack, linkedin, plaintext
 tier: optional - free or premium, for X
@@ -125,16 +121,17 @@ Body content in Markdown. Supports bold, italic, ~~strikethrough~~, headings, li
 - **Required:** `to` and `subject` for email - no `channel`, or `channel: gmail` / `mail`. Every other channel needs neither.
 - **Recipient addresses come from the user or a source you read** (the thread, a contact record). When you have none, ask, or write `to: ADDRESS NEEDED` and say so in the reply - a plausible-looking guess gets sent.
 - **Extra frontmatter keys** (`status:`, `note:`) are ignored by the build and never render, so drafts can carry their own bookkeeping.
-- **Build errors** show in the preview with the exact message, and the fix hot-reloads. Two are by design: an unknown `channel` (the error lists the valid ids), and an em or en dash in the subject or body (house style: use " - ").
-- **Line breaks:** a single newline inside a paragraph is a real line break in every lane, so write sign-offs as `Best,` newline `Alex`, and keep each paragraph on one source line - a hard-wrapped paragraph renders with the wraps. A blank line separates paragraphs.
+- **Build errors** show in the preview with the exact message, and the fix hot-reloads. Three are by design: an unknown `channel` (the error lists the valid ids), an em or en dash in the subject or body (house style: use " - "), and a word in angle brackets that is not HTML.
+- **Angle brackets:** `<name>` or `List<String>` is read as an HTML tag and would vanish from the message. Put it in backticks, or write `\<name>`.
+- **Line breaks:** a single newline inside a paragraph is a real line break for every destination, so write sign-offs as `Best,` newline `Alex`, and keep each paragraph on one source line - a hard-wrapped paragraph renders with the wraps. A blank line separates paragraphs.
 - **Horizontal rules** render poorly in email clients - leave them out.
 - **WhatsApp has no hyperlinks.** In a WhatsApp-bound fragment put the full `https://` URL on its own line, not `[label](url)`: a label is copied as `label (url)`.
-- **Images:** `![alt](shot.png)` embeds a local PNG, JPEG or GIF; the path is relative to the fragment, absolute, or starts with `~/`. Gmail, the mail app, Teams and iMessage paste it inline. Every other destination takes the text only, and the preview adds a Copy image button per image for a second paste - say so in the reply when the draft is bound for one. A missing file or another format is a build error. An `https://` image stays a remote link, which the recipient's mail client may block.
+- **Images:** `![alt](shot.png)` embeds a local PNG, JPEG or GIF; the path is relative to the fragment, absolute, or starts with `~/`. A path with spaces goes in angle brackets: `![alt](<my shot.png>)`. Gmail, the mail app, Teams and iMessage paste it inline. Every other destination takes the text only, and the preview adds a Copy image button per image for a second paste - say so in the reply when the draft is bound for one. A missing file or another format is a build error. An `https://` image stays a remote link, which the recipient's mail client may block.
 
 ## Tables
 
 - **Name every header.** A blank header row (`| | |`) renders as a styled header with no labels; where no natural header exists use `Item` / `Amount`, `Field` / `Value` or `Category` / `Notes`.
-- **Numeric columns** align themselves: in the email lanes a column whose body cells are all numbers is right-aligned in a monospaced font, unless the column sets an explicit alignment.
+- **Numeric columns** align themselves: for the email destinations a column whose body cells are all numbers is right-aligned in a monospaced font, unless the column sets an explicit alignment.
 - **Negative amounts take a leading minus** (`-1,200`, `-12%`, `-AUD 1,200`), not accounting brackets.
 - **WhatsApp-bound tables stay at 2-3 lean columns**, so they render as an aligned grid rather than stacked rows.
 
@@ -168,6 +165,7 @@ Write for the recipient, not from your notes:
 - **Short by default.** Cut anything the recipient does not need to act or decide. Internal reasoning, file paths and how the work was done stay out.
 - **Sound like a person.** Use contractions; vary sentence length; no bold inline headers or bold-lead bullets in an ordinary email; one thank-you, not three.
 - **Only what is true for the sender.** Never claim the sender did, read or decided something they did not. Re-check every fact, date, venue and recipient carried over from an earlier message before reusing it.
+- **Sign off with the sender's name** from the project's CLAUDE.md or AGENTS.md, or from the thread. Ask when neither has it.
 
 ## Pre-preview check
 
@@ -186,13 +184,6 @@ Run this over every draft and every revision before the Write or Edit, and fix e
 1. **Second opinion.** For a high-stakes email - one that prices, declines, pushes back or positions the sender - have a second model or a fresh read-only agent challenge the draft, revise, and say in one line what changed.
 2. **Humanise.** If a humanise skill is installed, run it on the draft, and tell it to keep the draft's tables, labels and formatting - left alone it tends to strip them.
 
-## Your defaults
-
-Customise these for the user's context:
-
-- From / reply-to: `your-email@example.com`
-- Sign-off: `Best,\n[Your Name]`
-
 ## References
 
 - `references/preview.md` - open when the user asks how the preview behaves (destination picker, Copy and Open, keyboard shortcuts, counters, X threads), when a table renders unexpectedly, when an image fails to build or arrives the wrong size, when the browser or an Open button fails on some platform, when running headless (`MESSAGE_NO_OPEN`), or for what remote mode changes (`MESSAGE_REMOTE`).
@@ -203,7 +194,7 @@ will mislead you into hand-writing raw HTML. Open one only to audit or change a
 transform or a destination.
 
 - `references/formatting-rules.md` - Gmail native HTML the build transform emits
-- `references/outlook-formatting.md` - Outlook element styles and colour palette
+- `references/outlook-formatting.md` - paste results and spacing rules for Outlook and other mail apps
 - `references/whatsapp-formatting.md` - WhatsApp text conversion and fixed-width table mechanics
 - `references/plaintext-formatting.md` - plain-text conversion rules (X and other social posts)
 - `references/destinations.md` - every destination: what its composer accepts, limits, compose URLs, sources

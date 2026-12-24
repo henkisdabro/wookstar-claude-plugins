@@ -1,7 +1,7 @@
 {
   "name": "lsp-json",
-  "version": "1.1.2",
-  "description": "JSON Language Server via vscode-langservers-extracted",
+  "version": "1.2.0",
+  "description": "JSON and JSONC language server via vscode-langservers-extracted - schema validation and hover documentation, with schemas for package.json, tsconfig.json and Wrangler config",
   "author": {
     "name": "henkisdabro",
     "email": "whom-wealthy.2z@icloud.com"
@@ -17,30 +17,47 @@
         ".json": "json",
         ".jsonc": "jsonc"
       },
-      "initializationOptions": {
-        "provideFormatter": true,
-        "schemas": [
-          {
-            "fileMatch": [
-              "wrangler.jsonc",
-              "wrangler.json"
-            ],
-            "url": "https://www.unpkg.com/wrangler/config-schema.json"
+      "settings": {
+        "json": {
+          "validate": {
+            "enable": true
           },
-          {
-            "fileMatch": [
-              "tsconfig.json",
-              "tsconfig.*.json"
-            ],
-            "url": "https://www.schemastore.org/tsconfig.json"
-          },
-          {
-            "fileMatch": [
-              "package.json"
-            ],
-            "url": "https://www.schemastore.org/package.json"
-          }
-        ]
+          "schemas": [
+            {
+              "fileMatch": [
+                "wrangler.jsonc",
+                "wrangler.json"
+              ],
+              "url": "https://www.unpkg.com/wrangler/config-schema.json"
+            },
+            {
+              "fileMatch": [
+                "tsconfig.json",
+                "tsconfig.*.json"
+              ],
+              "url": "https://www.schemastore.org/tsconfig.json"
+            },
+            {
+              "fileMatch": [
+                "package.json"
+              ],
+              "url": "https://www.schemastore.org/package.json"
+            },
+            {
+              "fileMatch": [
+                "tsconfig.json",
+                "tsconfig.*.json",
+                "jsconfig.json",
+                "devcontainer.json",
+                ".vscode/*.json"
+              ],
+              "schema": {
+                "allowComments": true,
+                "allowTrailingCommas": true
+              }
+            }
+          ]
+        }
       }
     }
   }

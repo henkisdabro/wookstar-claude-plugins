@@ -4,15 +4,12 @@ Helper scripts that sit beside the wookstar-claude-plugins marketplace rather th
 
 ## upgrade.sh
 
-**Purpose:** Brings an existing install up to the current release, from 6.x or 7.x. It updates the plugins you keep, uninstalls the retired ones and installs the official replacement where one exists, fills in the settings that credential plugins ask for (reusing old shell variables it finds), and lists suggestions for plugins that lost components. It only acts on what is still outstanding, so it is safe to run again. See [MIGRATION.md](../MIGRATION.md).
+Brings an existing install up to the current release, from 6.x or later. [MIGRATION.md](../MIGRATION.md) has the command to run and the steps it takes; `upgrade.sh --help` lists the options.
 
-Preview first, then run for real:
+Users pipe it from `main` into bash, so a push is live at once. Run its tests before you merge a change:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/henkisdabro/wookstar-claude-plugins/main/scripts/upgrade.sh | bash -s -- --dry-run
-curl -fsSL https://raw.githubusercontent.com/henkisdabro/wookstar-claude-plugins/main/scripts/upgrade.sh | bash
+uv run --no-project --with pytest pytest scripts/tests
 ```
-
-Options: `--dry-run` prints what would happen without changing anything; `--no-install` only updates kept plugins and uninstalls retired ones. Needs `claude` and `jq` on `PATH`.
 
 `upgrade-v7.sh` is the old name, kept as a wrapper so links in earlier release notes still work.

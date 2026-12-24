@@ -16,10 +16,5 @@ export interface BuildResult {
   teamsBody: string;
   rawBody: string;
   html: string;
-}
-
-export interface BuildError {
-  message: string;
-  line?: number;
-  source?: string;
+  source: number;   // the fragment's mtime (ms) this build was made from
 }

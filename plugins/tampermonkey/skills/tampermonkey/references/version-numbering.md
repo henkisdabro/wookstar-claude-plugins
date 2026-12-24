@@ -116,11 +116,11 @@ Beta
 ### Semantic Versioning (Recommended)
 
 ```javascript
-// Major.Minor.Patch
-// @version 1.0.0    // Initial release
-// @version 1.0.1    // Bug fix
-// @version 1.1.0    // New feature
-// @version 2.0.0    // Breaking change
+// Major.Minor.Patch: initial release, bug fix, new feature, breaking change
+// @version 1.0.0
+// @version 1.0.1
+// @version 1.1.0
+// @version 2.0.0
 ```
 
 ### With Pre-release Tags
@@ -136,8 +136,9 @@ Beta
 ### Date-Based Versions
 
 ```javascript
+// The second line is a second release on the same day
 // @version 2024-01-15
-// @version 2024-01-15.1    // Second release same day
+// @version 2024-01-15.1
 // @version 2024-01-16
 ```
 
@@ -187,12 +188,7 @@ Beta
 
 ### 4. Build Metadata
 
-Use `+` for build info (doesn't affect comparison order):
-
-```javascript
-// @version 1.0.0+build.123
-// @version 1.0.0+20240115
-```
+Avoid `+` build info. Unlike in SemVer it changes the order, and not consistently: in the list above `1.12+4` ranks below `1.12`, but `2023-08-17+alpha` ranks above `2023-08-17`. A build published as `1.0.0+20240115` is older than `1.0.0`, so users on `1.0.0` are not offered it. Raise the version itself instead.
 
 ---
 
@@ -244,9 +240,11 @@ Use `+` for build info (doesn't affect comparison order):
 ### 3. Invalid Characters
 
 ```javascript
-// AVOID special characters in version
-// @version 1.0.0-final!     // May cause issues
-// @version 1.0.0-final      // OK
+// AVOID special characters in version - may cause issues
+// @version 1.0.0-final!
+
+// OK
+// @version 1.0.0-final
 ```
 
 ### 4. Skipping Versions

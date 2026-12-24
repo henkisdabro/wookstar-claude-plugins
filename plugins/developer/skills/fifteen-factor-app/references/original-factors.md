@@ -22,7 +22,7 @@ cd fifteen-factor-app
 **Create a new Git Repository:**
 
 ```bash
-git init
+git init -b main
 git add .
 git commit -m "Initial commit for the application"
 git remote add origin https://github.com/<username>/fifteen-factor-app.git
@@ -174,20 +174,20 @@ Automation using CI/CD tools (like Jenkins, GitHub Actions) facilitates the buil
 **Build Stage:** Transform code repo into executable bundle (build)
 
 ```bash
-mvn clean install
-npm run build
-```
-
-**Release Stage:** Combine build with deploy's current config
-
-```bash
+npm run build    # or: mvn clean install
 docker build -t myapp:v1.2.3 .
 ```
 
-**Run Stage:** Run the app in execution environment by launching processes
+**Release Stage:** Combine build with deploy's current config. A Helm release, for example, records the image tag and the config together under one revision number:
 
 ```bash
-docker run --name <container_id> -it <image_id>
+helm upgrade --install myapp ./chart --set image.tag=v1.2.3 -f values.production.yaml
+```
+
+**Run Stage:** Run the app in execution environment by launching processes. Kubernetes starts them for the Helm release above; with Docker alone:
+
+```bash
+docker run -d --name myapp --env-file production.env myapp:v1.2.3
 ```
 
 ### Key Points
@@ -253,11 +253,11 @@ The share-nothing, horizontally partitionable nature of application processes me
 **Docker:**
 
 ```bash
-docker run --name 15factor-app-1 -p 8081:8080 \
-  --network dev-network -d vikasg11/15factor-app:0.0.1-SNAPSHOT
+docker run --name myapp-1 -p 8081:8080 \
+  --network dev-network -d myapp:v1.2.3
 
-docker run --name 15factor-app-2 -p 8082:8080 \
-  --network dev-network -d vikasg11/15factor-app:0.0.1-SNAPSHOT
+docker run --name myapp-2 -p 8082:8080 \
+  --network dev-network -d myapp:v1.2.3
 ```
 
 ### Key Points

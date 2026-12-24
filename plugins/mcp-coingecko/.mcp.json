@@ -5,9 +5,7 @@
       "args": [
         "-y",
         "@coingecko/coingecko-mcp@9.0.0",
-        "--client=claude-code",
-        "--resource=coins,global,search,simple*",
-        "--operation=read"
+        "--code-allow-http-gets"
       ],
       "env": {
         "COINGECKO_DEMO_API_KEY": "${user_config.coingecko_demo_api_key}",

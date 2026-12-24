@@ -2,7 +2,7 @@
 
 Test suites gather tests that look like coverage but guard nothing: they assert a deleted feature is gone, check what the type system already guarantees, recompute the expected value the way the code does, or repeat another test. This plugin finds and removes them in one cheap pass, and rewrites the ones that cover real behaviour.
 
-It is the 80/20 pass. The evidence is the test, the code it names, and at most one deliberate break of the code for a test it is unsure of. No mutation campaign, no kill matrix, no new property or E2E suites - run those separately once the obvious waste is gone.
+It is the 80/20 pass. The evidence is the test, the code it names, and a deliberate break of the code for each close call and each deletion. No mutation campaign, no kill matrix, no new property or E2E suites - run those separately once the obvious waste is gone.
 
 ## What it prunes
 
@@ -23,11 +23,11 @@ It is Chesterton's fence with a test harness: rather than asking why a test was 
 
 1. **Scope** - the path you give, or the whole suite. Over about 30 test files with no path, it proposes a scope and asks first.
 2. **Baseline** - runs the suite. A suite that is already failing stops the run: a pruned test and a broken one would look the same.
-3. **Classify** every test in scope as keep, rewrite or delete. Lint rules the repo already has for skipped, focused or assertion-less tests run first, so judgement goes only where a reader is needed.
-4. **Break-it check** for close calls only - a suspected sole guard, a test a fix commit added, or a copy's doubtful partner: break the behaviour once at its boundary (`>` to `>=`, off by one), see whether the test fails, revert.
+3. **Classify** every test in scope as keep, rewrite or delete.
+4. **Break-it check** for close calls only - a suspected sole guard, a test a fix commit added, a copy whose partner is in doubt or runs other inputs, or a kept test whose assertion looks weak: break the behaviour once at its boundary (`>` to `>=`, off by one), see whether the test fails, revert.
 5. **Prune** and rewrite.
 6. **Verify** - suite green (the full suite too when production code or shared helpers changed), the test count down by exactly the deletions, the coverage gate still passing, and every deletion attacked once more: a surviving test must catch its break, or the ledger must show why nothing could.
-7. **Report** a ledger of every deletion and rewrite, with the close calls listed separately and the lint rules that would stop each category coming back.
+7. **Report** a ledger of every deletion and rewrite, every break and what it showed, and what it left in place: decisions, follow-ups and older dead code.
 
 Changes are left uncommitted so you review the diff before keeping it, unless you ask for a commit.
 
@@ -56,7 +56,7 @@ The skill sets `model: opus` and `effort: high` for its turn; your session model
 
 ## Works well with
 
-The skill uses the vocabulary of Matt Pocock's [`/tdd`](https://github.com/mattpocock/skills) skill - seam, tautological, implementation-coupled - and points to it for rewrites and to `/codebase-design` when a test has no seam to rewrite against. Neither is required.
+The skill uses the vocabulary of Matt Pocock's [`/tdd`](https://github.com/mattpocock/skills) skill - seam, tautological, implementation-coupled. It is not required.
 
 ## Credit
 

@@ -1,22 +1,30 @@
 # Migrating
 
-Updates arrive without release notes, so this file is where each release says what you need to do. Find the section for the version you are coming from; if you are on 6.x, do the 7.0.0 section first, or let the upgrade script do both.
+Updates arrive without release notes, so this file is where each release says what you need to do. Find the section for the version you are coming from; if you are on 6.x, start with the 7.0.0 section, or let the upgrade script do all of them.
 
 | Coming from | Read |
 |---|---|
 | 8.0.0 or 8.0.1 | [To 8.1.0](#to-810-from-80x) |
 | 7.0.0 or 7.1.0 | [To 8.0.0](#to-800-from-7x), then [To 8.1.0](#to-810-from-80x) |
 | 6.x | [To 7.0.0](#to-700-from-6x), then the two above |
-| 5.x | The v5 notes in the [README](./README.md#upgrading), then both sections here |
+| 5.x | The v5 notes in the [README](./README.md#upgrading), then all three sections here |
 
-The upgrade script covers every case and is safe to run twice:
+The upgrade script covers 6.x and later and is safe to run twice. On 5.x it only uninstalls the old umbrella plugins; the README notes say what to install in their place.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/henkisdabro/wookstar-claude-plugins/main/scripts/upgrade.sh | bash -s -- --dry-run   # preview
 curl -fsSL https://raw.githubusercontent.com/henkisdabro/wookstar-claude-plugins/main/scripts/upgrade.sh | bash
 ```
 
-It needs `claude` and `jq` on your `PATH`, acts on user-scope installs, and prints the commands to run yourself for project or local installs.
+The script:
+
+1. refreshes this marketplace
+2. installs the official replacement for each retired plugin you have at user scope, adding that marketplace if you lack it, then uninstalls the retired one. If the replacement does not install, the retired plugin stays and the next run tries again
+3. updates every plugin you keep, and uninstalls any that is no longer published here
+4. fills in the settings credential plugins need - it reuses the shell variable 6.x read where you still have it set, keeps `mcp-mikrotik` on port 2200 as 6.x did if none of its settings are filled in yet, and otherwise asks on the terminal, hiding secrets as you type
+5. prints the commands for anything installed at project or local scope, project by project, and suggestions for plugins that lost components
+
+It needs `claude` and `jq` on your `PATH`, and exits non-zero if any step failed.
 
 ## To 8.1.0 from 8.0.x
 
@@ -40,8 +48,8 @@ Why: both servers are other people's products with their own install instruction
 
 | If you have installed | Do this | Why |
 |---|---|---|
-| `google-analytics` | (Superseded by 8.1.0, which removes the bundled server and its settings.) `claude plugin configure google-analytics@wookstar-claude-plugins` and enter the credentials file path and Google Cloud project ID. The script fills them from `GOOGLE_APPLICATION_CREDENTIALS` and `GOOGLE_CLOUD_PROJECT` if they are set. | 2.0.0 no longer reads those two shell variables. Until it is configured its MCP server stays off and a startup notice reminds you. The skills work either way. |
-| `mcp-google-workspace` | Nothing if you use it for Gmail, Drive and Calendar. If you used its Docs, Sheets, Slides, Forms, Tasks, Chat, Contacts or Apps Script tools, add the server yourself with those services: `claude mcp add google-workspace -- uvx workspace-mcp --tools gmail drive calendar docs sheets` (see the plugin README). | 3.0.0 loads 38 tools for three services, where it used to load about 120 for twelve. |
+| `google-analytics` | See [To 8.1.0](#to-810-from-80x). | 8.0.0 gave its MCP server prompted settings; 8.1.0 removed the server and the settings. |
+| `mcp-google-workspace` | Nothing if you use it for Gmail, Drive and Calendar. If you used its Docs, Sheets, Slides, Forms, Tasks, Chat, Contacts or Apps Script tools, uninstall the plugin and add the server yourself with the services you want: the [plugin README](./plugins/mcp-google-workspace/README.md) has the command. | 3.0.0 loads 38 tools for three services, where it used to load about 120 for twelve. |
 | `timezone-tools` | `claude plugin uninstall timezone-tools@wookstar-claude-plugins` | Retired: current Claude models convert timezones on their own, daylight saving included. Its final version shows only a notice. Nothing replaces it. |
 | `codex`, `gemini`, `mcp-gemini-bridge`, `mcp-notion`, `mcp-cloudflare` or `mcp-fetch` | Uninstall it, and install the replacement from the [7.0.0 table](#retired-plugins) if you have not already. | These were retired in 7.0.0 and are now deleted from the marketplace. An installed copy shows as "Removed from the marketplace" and its entry is dropped from your settings. |
 | Any other plugin | `claude plugin update <plugin>@wookstar-claude-plugins`, or **Update now** on the Installed tab of `/plugin` | Nothing else needs action. |
@@ -51,8 +59,8 @@ Then restart Claude Code.
 ### What changes without action
 
 - **`google-tagmanager` 2.0.0 and `google-analytics` 2.0.0 are rebuilt.** The long tutorial reference files are gone. Each skill now holds a glossary of the terms models blur, the mistakes they typically make, what changed recently (the optimised container, the 2026 install snippet, Data Manager), and links to Google's own docs for everything else. If you linked to a reference file inside either plugin, that file may no longer exist.
-- **Both skills can use a command-line tool** as well as their bundled MCP server: [owntag/gtm-cli](https://github.com/owntag/gtm-cli) for Tag Manager and [daidalytics/google-analytics-cli](https://github.com/daidalytics/google-analytics-cli) for Analytics. Neither is bundled or required; Claude offers to install one when a task needs it.
-- **Local MCP servers are pinned to an exact release** (`mcp-coingecko`, `mcp-n8n`, `mcp-open-meteo`, `mcp-perplexity`, `mcp-google-workspace`, `mcp-mikrotik`, and the Analytics server). A new upstream version reaches you only when the plugin is updated here.
+- **Both skills can use a command-line tool** as well as an MCP server: [owntag/gtm-cli](https://github.com/owntag/gtm-cli) for Tag Manager and [daidalytics/google-analytics-cli](https://github.com/daidalytics/google-analytics-cli) for Analytics. Neither is bundled or required; Claude offers to install one when a task needs it.
+- **Local MCP servers are pinned to an exact release** (`mcp-coingecko`, `mcp-n8n`, `mcp-open-meteo`, `mcp-perplexity`, `mcp-google-workspace` and `mcp-mikrotik`). A new upstream version reaches you only when the plugin is updated here.
 - **Every other skill was fact-checked and tightened.** Behaviour is the same; the files are shorter and several outdated facts are corrected. `CHANGELOG.md` lists them.
 
 ### Retiring a plugin: what to expect
@@ -79,41 +87,14 @@ claude plugin update <plugin>@wookstar-claude-plugins   # once per plugin you ke
 
 Inside Claude Code, `/plugin` does the same from its Installed tab. If you enabled auto-update, Claude Code updates in the background and shows `Plugin updated: <name> · Run /reload-plugins to apply`.
 
-The next time Claude Code starts after the update, notices tell you what needs doing. `/reload-plugins` loads the new versions but does not show them - restart to see them.
+The next time Claude Code starts after the update, notices tell you what needs doing. `/reload-plugins` loads the new versions but does not show them - restart to see them. A scripted `claude -p` run can use up a notice that shows only once, before you have seen it.
 
-
-- **A retired plugin** still installed shows a notice at every start naming its replacement and the uninstall command, until you uninstall it. Its final version contains nothing else.
 - **A credential plugin** with no settings yet (`mcp-n8n`, `mcp-coingecko`, `mcp-perplexity`, `mcp-mikrotik`, `mcp-google-workspace`) shows a notice at every start until you configure it. Without settings its MCP server does not start.
 - **`developer`, `documents` and `shopify-developer`** show one notice, once, listing what moved.
 
-### Fastest path
+### Hand it to Claude
 
-From a clone of this repo:
-
-```bash
-scripts/upgrade.sh --dry-run   # see what it would do
-scripts/upgrade.sh             # do it
-```
-
-Without a clone:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/henkisdabro/wookstar-claude-plugins/main/scripts/upgrade.sh | bash -s -- --dry-run
-curl -fsSL https://raw.githubusercontent.com/henkisdabro/wookstar-claude-plugins/main/scripts/upgrade.sh | bash
-```
-
-The script:
-
-1. refreshes this marketplace and updates every plugin you keep from it
-2. uninstalls every retired plugin you have at user scope and installs its official replacement, adding that marketplace if you lack it
-3. fills in the settings credential plugins now need - it reuses the shell variable 6.x read where you still have it set, keeps `mcp-mikrotik` on port 2200 as 6.x did, and otherwise asks on the terminal, hiding secrets as you type
-4. prints the commands for anything installed at project or local scope, and suggestions for plugins that lost components
-
-It needs `claude` and `jq` on your `PATH`, is safe to run twice, and exits non-zero if any step failed.
-
-### Or hand it to Claude
-
-Paste this into a Claude Code session:
+If you would rather not run the [upgrade script](#migrating), paste this into a Claude Code session:
 
 ```text
 Migrate my wookstar-claude-plugins installs from 6.x using
@@ -141,7 +122,7 @@ by listing what changed and telling me to restart Claude Code.
 | `mcp-cloudflare` | Cloudflare's official plugin (same server, plus Workers and Wrangler skills) | `claude plugin install cloudflare@claude-plugins-official` |
 | `mcp-fetch` | Claude Code's built-in WebFetch tool | nothing to install |
 
-Uninstall each with `claude plugin uninstall <name>@wookstar-claude-plugins`, adding `--scope project` or `--scope local` if that is where you installed it. Until you do, the retired plugin's final version shows a startup notice and does nothing else. A later release removes these names from the marketplace for good.
+Uninstall each with `claude plugin uninstall <name>@wookstar-claude-plugins`, adding `--scope project` or `--scope local` if that is where you installed it. 8.0.0 deleted these names from the marketplace, so after a refresh an installed copy is disabled.
 
 ### Moved components
 
@@ -164,7 +145,7 @@ These plugins stay, but parts of them moved to official plugins.
 
 ### Credential changes
 
-These MCP plugins now take their settings from plugin configuration and keep secrets in your system keychain instead of reading shell variables. A fresh install prompts when you enable the plugin. An existing install does **not** prompt on update - its MCP server stays off and a startup notice appears until you set the values with either of:
+These MCP plugins now take their settings from plugin configuration and keep secrets in Claude Code's credential store instead of reading shell variables. A fresh install prompts when you enable the plugin. An existing install does **not** prompt on update - its MCP server stays off and a startup notice appears until you set the values with either of:
 
 - `/plugin configure <plugin>@wookstar-claude-plugins` inside Claude Code
 - `claude plugin configure <plugin>@wookstar-claude-plugins` in a terminal, which lists what is unset; add `--values-stdin` to pipe a JSON object of values
@@ -176,13 +157,11 @@ The upgrade script does this for you. Afterwards you can unset the old variables
 | `mcp-coingecko` | demo API key | `COINGECKO_DEMO_API_KEY` |
 | `mcp-perplexity` | API key | `PERPLEXITY_API_KEY` |
 | `mcp-n8n` | instance URL and API key | `N8N_API_KEY` (the URL used to be hard-coded) |
-| `mcp-mikrotik` | host, username, password, port | `MIKROTIK_HOST`, `MIKROTIK_USER`, `MIKROTIK_PASSWORD`; the port defaults to 22 instead of the 2200 that 6.x hard-coded, so set `mikrotik_port` to 2200 if that is where your router listens (the script does) |
+| `mcp-mikrotik` | host, username, password, port | `MIKROTIK_HOST`, `MIKROTIK_USER`, `MIKROTIK_PASSWORD`; the port defaults to 22 instead of the 2200 that 6.x hard-coded, so set `mikrotik_port` to 2200 if that is where your router listens (the script does so only while none of the four is set) |
 | `mcp-google-workspace` | OAuth client ID and secret | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` |
 | `mcp-alphavantage` | nothing - sign in through `/mcp` (OAuth) | `ALPHAVANTAGEAPIKEY` |
 
-In 7.0.0 `google-analytics` began passing `GOOGLE_CLOUD_PROJECT` (the variable Google's auth library reads) instead of `GOOGLE_PROJECT_ID`, which the server never used. If you exported `GOOGLE_PROJECT_ID`, export `GOOGLE_CLOUD_PROJECT` instead.
-
-`mcp-currency-conversion` and `google-tagmanager` now connect to their remote servers directly, so they no longer need Node or the `mcp-remote` proxy. For `google-tagmanager` that means signing in to Stape again: run `/mcp`, pick its server and complete the browser sign-in. Tokens that `mcp-remote` cached do not carry over.
+`mcp-currency-conversion` now connects to its remote server directly, so it no longer needs Node or the `mcp-remote` proxy.
 
 ### Everything else
 

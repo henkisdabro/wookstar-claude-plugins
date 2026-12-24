@@ -2,7 +2,7 @@
 
 CSS, SCSS, and Less language server for Claude Code, powered by [vscode-langservers-extracted](https://github.com/hrsh7th/vscode-langservers-extracted).
 
-Provides real-time diagnostics, completions, hover documentation, and formatting for `.css`, `.scss`, and `.less` files.
+Provides diagnostics after each edit, hover documentation and symbol lookup for `.css`, `.scss`, and `.less` files.
 
 ## Installation
 
@@ -15,7 +15,7 @@ npm install -g vscode-langservers-extracted
 Verify installation:
 
 ```bash
-vscode-css-language-server --version
+command -v vscode-css-language-server
 ```
 
 ### 2. Install the plugin
@@ -36,11 +36,9 @@ On Claude Code 2.1.275 or later, in one step without adding the marketplace firs
 
 ## Features
 
-- Syntax diagnostics and error highlighting
-- Property and value completions
+- Syntax diagnostics (unknown at-rules are not reported, so Tailwind files stay clean)
 - Hover documentation with MDN references
-- Code formatting
-- Colour previews
+- Go-to-definition, references and symbols within a file
 
 ## Notes
 

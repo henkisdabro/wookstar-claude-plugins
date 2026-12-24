@@ -10,52 +10,59 @@ Complete directory organisation for Shopify themes:
 
 ```
 theme/
-├── assets/                     {# Static resources #}
-│   ├── style.css              {# Main stylesheet #}
-│   ├── style.css.liquid       {# Dynamic CSS with Liquid #}
-│   ├── theme.js               {# Main JavaScript #}
-│   ├── theme.js.liquid        {# Dynamic JS with Liquid #}
-│   ├── logo.png               {# Images #}
-│   └── fonts/                 {# Custom fonts #}
+├── assets/                     # Static files: CSS, JavaScript, images, fonts
+│   ├── style.css               # Main stylesheet
+│   ├── style.css.liquid        # Dynamic CSS with Liquid
+│   ├── theme.js                # Main JavaScript
+│   ├── theme.js.liquid         # Dynamic JS with Liquid
+│   ├── logo.png
+│   └── custom-font.woff2
 │
-├── config/                     {# Configuration #}
-│   ├── settings_schema.json   {# Theme settings UI #}
-│   └── settings_data.json     {# Default values #}
+├── blocks/                     # Theme blocks, usable in any section
+│   └── text.liquid
 │
-├── layout/                     {# Master templates #}
-│   ├── theme.liquid           {# Main wrapper #}
-│   ├── password.liquid        {# Password protection #}
-│   └── checkout.liquid        {# Checkout (Plus only) (deprecated - use Checkout Extensibility) #}
+├── config/                     # Configuration
+│   ├── settings_schema.json    # Theme settings UI
+│   └── settings_data.json      # Saved setting values
 │
-├── locales/                    {# Translations #}
-│   ├── en.default.json        {# English #}
-│   └── fr.json                {# French #}
+├── layout/                     # Master templates
+│   ├── theme.liquid            # Main wrapper
+│   └── password.liquid         # Password protection
 │
-├── sections/                   {# Reusable sections #}
+├── locales/                    # Translations
+│   ├── en.default.json         # English
+│   └── fr.json                 # French
+│
+├── sections/                   # Reusable sections and section groups
 │   ├── header.liquid
+│   ├── header-group.json       # Section group
 │   ├── hero-banner.liquid
-│   ├── product-card.liquid
+│   ├── featured-products.liquid
 │   └── footer.liquid
 │
-├── snippets/                   {# Reusable partials #}
+├── snippets/                   # Reusable partials
+│   ├── product-card.liquid
 │   ├── product-price.liquid
 │   ├── product-rating.liquid
 │   └── icon.liquid
 │
-└── templates/                  {# Page templates #}
-    ├── index.json              {# Homepage (JSON) #}
-    ├── product.json            {# Product page (JSON) #}
-    ├── collection.json         {# Collection page (JSON) #}
-    ├── product.liquid          {# Product (Liquid - legacy) #}
+└── templates/                  # Page templates
+    ├── index.json              # Homepage (JSON)
+    ├── product.json            # Product page (JSON)
+    ├── collection.json         # Collection page (JSON)
+    ├── product.liquid          # Product (Liquid - legacy)
     ├── cart.liquid
     ├── search.liquid
     ├── page.liquid
     ├── 404.liquid
-    └── customers/
-        ├── account.liquid
-        ├── login.liquid
-        └── register.liquid
+    ├── customers/
+    │   ├── account.liquid
+    │   ├── login.liquid
+    │   └── register.liquid
+    └── metaobject/             # One template per metaobject type
 ```
+
+Shopify supports no other subfolders, so font files sit directly in `assets/`.
 
 **Starting a new theme:** `shopify theme init` clones Shopify's Skeleton theme, a minimal starting point. Horizon (2025) is Shopify's current full-featured theme and succeeds Dawn as the one to read for patterns.
 
@@ -94,8 +101,7 @@ Modern template format using JSON configuration:
       },
       "block_order": ["block_1", "block_2"],
       "settings": {
-        "title": "Featured Products",
-        "products_to_show": 4
+        "title": "Featured Products"
       }
     }
   },
@@ -158,6 +164,7 @@ Sections are reusable content blocks with schema configuration:
 {% stylesheet %}
   .hero {
     position: relative;
+    isolation: isolate; /* keeps the image (z-index: -1) in front of the background colour */
     min-height: 500px;
     display: flex;
     align-items: center;
@@ -239,7 +246,7 @@ Sections can contain dynamic blocks for flexible layouts:
 
 **sections/featured-products.liquid:**
 ```liquid
-<div class="featured-products" {{ section.shopify_attributes }}>
+<div class="featured-products">
   <h2>{{ section.settings.title }}</h2>
 
   <div class="product-grid">
@@ -247,11 +254,10 @@ Sections can contain dynamic blocks for flexible layouts:
       <div class="product-item" {{ block.shopify_attributes }}>
         {% case block.type %}
           {% when 'product' %}
-            {% assign product = all_products[block.settings.product] %}
-            {% render 'product-card', product: product %}
+            {% render 'product-card', product: block.settings.product %}
 
           {% when 'collection' %}
-            {% assign collection = collections[block.settings.collection] %}
+            {% assign collection = block.settings.collection %}
             <h3>{{ collection.title }}</h3>
             {% for product in collection.products limit: block.settings.products_to_show %}
               {% render 'product-card', product: product %}
@@ -280,15 +286,6 @@ Sections can contain dynamic blocks for flexible layouts:
       "id": "title",
       "label": "Section Title",
       "default": "Featured Products"
-    },
-    {
-      "type": "range",
-      "id": "products_per_row",
-      "label": "Products per Row",
-      "min": 2,
-      "max": 5,
-      "step": 1,
-      "default": 4
     }
   ],
   "blocks": [
@@ -366,6 +363,16 @@ Sections can contain dynamic blocks for flexible layouts:
 }
 {% endschema %}
 ```
+
+These blocks belong to this one section. **Theme blocks** are files in `blocks/` with their own markup and schema, which any section can use and which can be nested. A section takes one kind or the other, not both. To accept theme blocks, set `"blocks": [{ "type": "@theme" }, { "type": "@app" }]` in the section's schema and render them with one tag:
+
+```liquid
+<div class="flexible-section">
+  {% content_for 'blocks' %}
+</div>
+```
+
+A theme block needs a preset to show in the block picker, and cannot read variables created outside it. Docs: <https://shopify.dev/docs/storefronts/themes/architecture/blocks/theme-blocks>.
 
 ### 5. Snippets
 
@@ -596,7 +603,7 @@ Master template wrappers:
 
   <title>
     {{ page_title }}
-    {%- if current_tags %} &ndash; {{ 'general.meta.tags' | t: tags: current_tags.join(', ') }}{% endif -%}
+    {%- if current_tags %}{% assign meta_tags = current_tags | join: ', ' %} &ndash; {{ 'general.meta.tags' | t: tags: meta_tags }}{% endif -%}
     {%- if current_page != 1 %} &ndash; {{ 'general.meta.page' | t: page: current_page }}{% endif -%}
     {%- unless page_title contains shop.name %} &ndash; {{ shop.name }}{% endunless -%}
   </title>
@@ -607,7 +614,7 @@ Master template wrappers:
   <script src="{{ 'theme.js' | asset_url }}" defer></script>
 </head>
 <body class="template-{{ request.page_type }}">
-  {% section 'header' %}
+  {% sections 'header-group' %}
 
   <main role="main">
     {{ content_for_layout }}
@@ -618,9 +625,30 @@ Master template wrappers:
 </html>
 ```
 
+`{% sections 'header-group' %}` renders a **section group**, a JSON file in `sections/` that lets merchants add, remove and reorder sections around the header or footer. `{% section 'footer' %}` renders one fixed section.
+
+**sections/header-group.json:**
+```json
+{
+  "type": "header",
+  "name": "Header Group",
+  "sections": {
+    "header": {
+      "type": "header",
+      "settings": {}
+    }
+  },
+  "order": ["header"]
+}
+```
+
 ## Settings Schema Input Types
 
-All 28+ input types for theme customisation in `settings_schema.json` and section schemas.
+Common input types for `settings_schema.json` and section schemas. Shopify's page has the full list and every attribute: <https://shopify.dev/docs/storefronts/themes/architecture/settings/input-settings>.
+
+- **Not shown below:** `text_alignment`, `video` (a Shopify-hosted video), `metaobject`, the multiple pickers `product_list`, `collection_list`, `article_list` and `metaobject_list`, and the colour types `color_scheme`, `color_scheme_group` and `color_palette` (the last two only in `settings_schema.json`).
+- **Not input types:** `boolean` (use `checkbox`), `media` (use `image_picker` or `video`) and `date` (use `text`).
+- **Resource settings return the object**, so read `section.settings.product.title` directly. Looking it up by handle, as in `all_products[settings.product]`, is the legacy form.
 
 ### Text Inputs
 
@@ -694,10 +722,11 @@ Numeric input field:
   "default": 12,
   "min": 1,
   "max": 100,
-  "step": 1,
   "info": "Number of products to show per page"
 }
 ```
+
+`step` is for `range` only.
 
 #### range
 
@@ -737,19 +766,6 @@ Toggle checkbox:
   "label": "Show Search Bar",
   "default": true,
   "info": "Display search in header"
-}
-```
-
-#### boolean
-
-Boolean setting (same as checkbox):
-
-```json
-{
-  "type": "boolean",
-  "id": "enable_feature",
-  "label": "Enable Feature",
-  "default": false
 }
 ```
 
@@ -864,20 +880,6 @@ Access in Liquid:
 {{ settings.logo.src }}
 ```
 
-#### media
-
-Image or video picker:
-
-```json
-{
-  "type": "media",
-  "id": "hero_media",
-  "label": "Hero Media",
-  "accept": ["image", "video"],
-  "info": "Upload image or video"
-}
-```
-
 #### video_url
 
 Video URL input (YouTube, Vimeo):
@@ -897,8 +899,8 @@ Access in Liquid:
 
 ```liquid
 {% if settings.promo_video %}
-  {{ settings.promo_video.type }}  {# youtube or vimeo #}
-  {{ settings.promo_video.id }}    {# Video ID #}
+  {{ settings.promo_video.type }}  {% # youtube or vimeo %}
+  {{ settings.promo_video.id }}    {% # Video ID %}
 {% endif %}
 ```
 
@@ -930,7 +932,7 @@ Access in Liquid:
 {{ settings.heading_font.weight }}
 {{ settings.heading_font.style }}
 
-{# CSS font face #}
+{% # CSS font face %}
 <style>
   {{ settings.heading_font | font_face }}
 
@@ -960,7 +962,7 @@ Product selector:
 Access in Liquid:
 
 ```liquid
-{% assign product = all_products[settings.featured_product] %}
+{% assign product = settings.featured_product %}
 {{ product.title }}
 {{ product.price | money }}
 ```
@@ -981,7 +983,7 @@ Collection selector:
 Access in Liquid:
 
 ```liquid
-{% assign collection = collections[settings.featured_collection] %}
+{% assign collection = settings.featured_collection %}
 {{ collection.title }}
 {% for product in collection.products limit: 4 %}
   {{ product.title }}
@@ -1004,7 +1006,7 @@ Page selector:
 Access in Liquid:
 
 ```liquid
-{% assign page = pages[settings.about_page] %}
+{% assign page = settings.about_page %}
 <a href="{{ page.url }}">{{ page.title }}</a>
 {{ page.content }}
 ```
@@ -1025,7 +1027,7 @@ Blog selector:
 Access in Liquid:
 
 ```liquid
-{% assign blog = blogs[settings.main_blog] %}
+{% assign blog = settings.main_blog %}
 {{ blog.title }}
 {% for article in blog.articles limit: 3 %}
   {{ article.title }}
@@ -1062,12 +1064,11 @@ Menu/navigation selector:
 Access in Liquid:
 
 ```liquid
-{% assign menu = linklists[settings.main_menu] %}
-{% for link in menu.links %}
+{% for link in settings.main_menu.links %}
   <a href="{{ link.url }}">{{ link.title }}</a>
 
   {% if link.links.size > 0 %}
-    {# Nested links #}
+    {% # Nested links %}
     {% for child_link in link.links %}
       <a href="{{ child_link.url }}">{{ child_link.title }}</a>
     {% endfor %}
@@ -1086,30 +1087,8 @@ URL input field:
   "type": "url",
   "id": "twitter_url",
   "label": "Twitter URL",
-  "placeholder": "https://twitter.com/username",
-  "info": "Your Twitter profile URL"
+  "info": "Your profile address, such as https://twitter.com/username"
 }
-```
-
-### Date & Time Inputs
-
-#### date
-
-Date picker:
-
-```json
-{
-  "type": "date",
-  "id": "sale_end_date",
-  "label": "Sale End Date",
-  "info": "When the sale ends"
-}
-```
-
-Access in Liquid:
-
-```liquid
-{{ settings.sale_end_date | date: '%B %d, %Y' }}
 ```
 
 ### Organisation Elements
@@ -1172,10 +1151,10 @@ Inline rich text (no `<p>` wrapper):
 
 1. **Use JSON templates** for Online Store 2.0 compatibility
 2. **Make sections dynamic** with blocks for merchant flexibility
-3. **Add `shopify_attributes`** to section/block containers for theme editor
+3. **Add `block.shopify_attributes`** to each block's container for the theme editor (sections have no such property)
 4. **Provide sensible defaults** in schema settings
 5. **Use snippets** for repeated UI components
-6. **Add `{% stylesheet %}` and `{% javascript %}`** blocks in sections for scoped styles
+6. **Add `{% stylesheet %}` and `{% javascript %}`** blocks in sections, and prefix the class names: the CSS is not scoped to the section
 7. **Include accessibility** attributes (ARIA labels, alt text)
 8. **Test in theme editor** to ensure live preview works
 9. **Document snippet parameters** with comments
@@ -1183,7 +1162,7 @@ Inline rich text (no `<p>` wrapper):
 11. **Group related settings** into logical sections
 12. **Provide clear labels and info text** for guidance
 13. **Use appropriate input types** for each setting
-14. **Add placeholder text** for URL and text inputs
+14. **Add placeholder text** for text inputs
 15. **Use headers and paragraphs** to organise complex sections
 16. **Limit range values** to reasonable min/max
 17. **Test in theme customiser** to ensure good UX

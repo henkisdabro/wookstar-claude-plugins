@@ -12,7 +12,7 @@ Take from the sample: sentence lengths, vocabulary level, how paragraphs open, p
 
 **A stored voice profile counts as a sample.** Where one exists for this author and genre, read it before drafting. A profile is strongest when built from a piece the author wrote alongside a draft they rejected, so keep the rejected version and note what changed.
 
-To keep one, save it as a file in this directory named for the author and genre (`<author>-<genre>-voice.md`) and list it here.
+To keep one, save it as `<author>-<genre>-voice.md` in the stored-profile folder that step 1 of [SKILL.md](../SKILL.md) names. Never save one inside the installed plugin: an update replaces that folder.
 
 ## Pulse
 
@@ -48,4 +48,4 @@ The wordy-construction point cuts against #22, and both are true: filler reads a
 
 ### After
 
-> I don't know how to feel about this one. 3 million lines of code, generated while the humans presumably slept. Half the dev community is losing their minds, half are explaining why it doesn't count. The truth is probably somewhere boring in the middle - but I keep thinking about those agents working through the night.
+> I don't know how to feel about this one. 3 million lines of code, all of it written by agents. Some developers are losing their minds, others are explaining why it doesn't count. The truth is probably somewhere boring in the middle - but I keep coming back to that number.

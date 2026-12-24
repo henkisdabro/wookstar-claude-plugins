@@ -77,7 +77,7 @@ GM_cookie.list({}, (cookies, error) => {
         console.log(cookie.path);           // Path (e.g., "/")
         console.log(cookie.secure);         // HTTPS only
         console.log(cookie.httpOnly);       // Not accessible via JS
-        console.log(cookie.sameSite);       // "strict", "lax", "none"
+        console.log(cookie.sameSite);       // "strict", "lax", "no_restriction" (SameSite=None), "unspecified"
         console.log(cookie.session);        // Session cookie (no expiry)
         console.log(cookie.expirationDate); // Unix timestamp (seconds)
         console.log(cookie.hostOnly);       // Exact domain match only
@@ -129,7 +129,7 @@ GM_cookie.set({
     // Optional - security
     secure: true,                         // HTTPS only
     httpOnly: true,                       // Not accessible via JS
-    sameSite: 'strict',                   // "strict", "lax", "none"
+    sameSite: 'strict',                   // "strict", "lax", "no_restriction" (SameSite=None)
 
     // Optional - expiry
     expirationDate: Math.floor(Date.now() / 1000) + 86400,  // 24 hours
@@ -164,11 +164,11 @@ GM_cookie.set({
     expirationDate: Math.floor(Date.now() / 1000) + (30 * 24 * 60 * 60)
 });
 
-// Expire at specific date
+// Expire at a specific date (the end of this year, UTC)
 GM_cookie.set({
     name: 'endOfYear',
     value: 'data',
-    expirationDate: new Date('2025-12-31').getTime() / 1000
+    expirationDate: Date.UTC(new Date().getUTCFullYear() + 1, 0, 1) / 1000
 });
 ```
 
@@ -229,9 +229,12 @@ async function updateCookie(name, modifier) {
     await GM.cookie.set({
         name: cookie.name,
         value: newValue,
-        domain: cookie.domain,
+        // Passing a domain for a host-only cookie creates a second cookie beside it
+        ...(cookie.hostOnly ? {} : { domain: cookie.domain }),
         path: cookie.path,
         secure: cookie.secure,
+        httpOnly: cookie.httpOnly,
+        sameSite: cookie.sameSite,
         expirationDate: cookie.expirationDate
     });
 
@@ -268,8 +271,10 @@ class CookieManager {
         });
     }
 
-    async delete(name) {
-        await GM.cookie.delete({ name, domain: this.domain });
+    // GM.cookie.delete takes no domain, only the URL the cookie belongs to
+    async delete(name, { domain = this.domain, path = '/' } = {}) {
+        const host = domain.replace(/^\./, '');
+        await GM.cookie.delete({ name, url: `https://${host}${path}` });
     }
 
     async getAll() {
@@ -279,7 +284,7 @@ class CookieManager {
     async clear() {
         const cookies = await this.getAll();
         for (const cookie of cookies) {
-            await this.delete(cookie.name);
+            await this.delete(cookie.name, cookie);
         }
     }
 }
@@ -305,7 +310,8 @@ async function restoreCookies() {
         await GM.cookie.set({
             name: cookie.name,
             value: cookie.value,
-            domain: cookie.domain,
+            url: `https://${cookie.domain.replace(/^\./, '')}${cookie.path}`,
+            ...(cookie.hostOnly ? {} : { domain: cookie.domain }),
             path: cookie.path,
             secure: cookie.secure,
             httpOnly: cookie.httpOnly,
@@ -334,7 +340,7 @@ async function checkSessionSecurity() {
             if (!cookie.httpOnly) {
                 issues.push(`${cookie.name}: Not httpOnly (accessible via JS)`);
             }
-            if (cookie.sameSite === 'none' && !cookie.secure) {
+            if (cookie.sameSite === 'no_restriction' && !cookie.secure) {
                 issues.push(`${cookie.name}: SameSite=None without Secure`);
             }
         }

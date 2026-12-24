@@ -10,6 +10,7 @@ import { existsSync } from "node:fs";
 import type { Subprocess } from "bun";
 import type { TailnetState } from "./remote";
 
+const SERVE_WAIT_MS = 4000;   // under the 5 s the hook waits for a final note
 const MAC_CLI = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
 
 export interface Tailnet {
@@ -68,11 +69,29 @@ export async function startTailnet(port: number, publish: boolean, isWSL: boolea
     // on that port is a stale one of ours - the foreground serve of a server
     // killed outright outlives it - and is stopped first.
     for (let tries = 0; tries < 4; tries++) {
-      const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "ignore", stderr: "pipe" });
-      // A refused serve exits within a moment; one that is still up is serving.
-      const exited = await Promise.race([proc.exited.then(() => true), Bun.sleep(1500).then(() => false)]);
+      const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+      let out = "";
+      let exited = false;
+      const drained = (async () => {
+        const text = new TextDecoder();
+        for await (const chunk of proc.stdout) out += text.decode(chunk, { stream: true });
+      })().catch(() => {});
+      proc.exited.then(() => { exited = true; });
+      // It prints the served address once it serves. On a tailnet without HTTPS
+      // it prints a link to enable that instead, then waits for the user or exits.
+      const address = `https://${name}`;
+      const enableLink = () => out.match(/https:\/\/\S+/g)?.find((u) => !u.startsWith(address));
+      for (let waited = 0; waited < SERVE_WAIT_MS && !exited && !out.includes(address) && !enableLink(); waited += 50) await Bun.sleep(50);
+      if (exited) await drained;
+      const link = enableLink();
+      if (link) {
+        proc.kill();
+        return failed(`HTTPS is not enabled on this tailnet, enable it at ${link}`);
+      }
       if (!exited) {
-        return { state: { phase: "ready", url: `https://${name}:${port}/` }, host: name, proc };
+        if (out.includes(address)) return { state: { phase: "ready", url: `${address}:${port}/` }, host: name, proc };
+        proc.kill();
+        return failed("tailscale serve did not confirm the address");
       }
       const err = (await new Response(proc.stderr).text()).trim().split("\n")[0];
       if (err) reason = err;

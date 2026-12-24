@@ -10,6 +10,8 @@
         "MCP_MODE": "stdio",
         "LOG_LEVEL": "error",
         "DISABLE_CONSOLE_OUTPUT": "true",
+        "N8N_MCP_TELEMETRY_DISABLED": "true",
+        "WEBHOOK_SECURITY_MODE": "${user_config.n8n_security_mode}",
         "N8N_API_URL": "${user_config.n8n_api_url}",
         "N8N_API_KEY": "${user_config.n8n_api_key}"
       }

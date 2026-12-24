@@ -15,6 +15,7 @@ Linked at Admin -> Product links -> BigQuery links (Editor on the property, Owne
 
 - A daily table can be rewritten for up to 72 hours as late events arrive.
 - The intraday table is replaced when the daily table lands.
+- With advanced consent mode, cookieless events from visitors who denied consent are in the export too, with `privacy_info.analytics_storage` set to `No`.
 - The export holds raw events keyed by device ID. It has no Google signals data, no modelled data, no `wbraid` / `gbraid`, and nothing from linked products.
 
 ## Table Structure
@@ -45,9 +46,9 @@ One row per event. `event_params`, `user_properties` and `items` are repeated re
 | `event_server_timestamp_offset` | INTEGER | Microseconds |
 | `batch_page_id`, `batch_ordering_id`, `batch_event_index` | INTEGER | Ordering of events within a batch - tie-breakers when timestamps collide |
 | `user_id` | STRING | Set via `user_id`; null when not set |
-| `user_pseudo_id` | STRING | Pseudonymous client ID, always present (unless consent denied) |
+| `user_pseudo_id` | STRING | Pseudonymous client ID; can be missing on events from visitors who denied consent |
 | `is_active_user` | BOOLEAN | Whether the user was active in the day |
-| `privacy_info` | RECORD | `.analytics_storage`, `.ads_storage`, `.uses_transient_token` |
+| `privacy_info` | RECORD | `.analytics_storage`, `.ads_storage`, `.uses_transient_token` - each `Yes`, `No` or `Unset` |
 | `user_properties` | RECORD (REPEATED) | `.key`, `.value.string_value`, `.value.int_value`, `.value.float_value`, `.value.double_value`, `.value.set_timestamp_micros` |
 | `user_first_touch_timestamp` | INTEGER | Microseconds |
 | `user_ltv` | RECORD | `.revenue`, `.currency` |

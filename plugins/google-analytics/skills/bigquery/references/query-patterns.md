@@ -56,14 +56,14 @@ WITH sessions AS (
 )
 SELECT
   COUNT(DISTINCT user_pseudo_id) AS users,
-  COUNT(*) AS sessions,
-  COUNTIF(engaged) AS engaged_sessions,
-  SAFE_DIVIDE(COUNTIF(engaged), COUNT(*)) AS engagement_rate,
+  COUNT(DISTINCT session_key) AS sessions,
+  COUNTIF(engaged AND session_key IS NOT NULL) AS engaged_sessions,
+  SAFE_DIVIDE(COUNTIF(engaged AND session_key IS NOT NULL), COUNT(DISTINCT session_key)) AS engagement_rate,
   SUM(page_views) AS page_views
 FROM sessions
 ```
 
-Needs the helper functions. For a daily trend, add `MIN(event_date)` as the session's date in the CTE and group by it - never count sessions per shard and sum.
+Needs the helper functions. `session_key` is NULL for an event without a client ID or session ID; its page views count, but it is not a session. For a daily trend, add `MIN(event_date)` as the session's date in the CTE and group by it - never count sessions per shard and sum.
 
 ## Landing pages
 
@@ -83,7 +83,7 @@ Strip query strings with `REGEXP_REPLACE(page, r'\?.*$', '')` when UTMs fragment
 
 ## Sessions by source / medium
 
-Newer exports (column present):
+Newer exports (the column is in every shard of the range - an older shard returns NULL, which this query would report as direct traffic):
 
 ```sql
 SELECT
@@ -115,6 +115,7 @@ SELECT
   CASE WHEN first_touch.gclid IS NOT NULL THEN 'cpc' ELSE COALESCE(first_touch.medium, '(none)') END AS medium,
   COUNT(*) AS sessions
 FROM firsts
+WHERE session_key IS NOT NULL
 GROUP BY 1, 2 ORDER BY 3 DESC
 ```
 
@@ -155,27 +156,27 @@ LIMIT 50
 ## Closed funnel (session-scoped)
 
 ```sql
-WITH steps AS (
+WITH paths AS (
   SELECT
     CONCAT(user_pseudo_id, '.', CAST(param_int(event_params, 'ga_session_id') AS STRING)) AS session_key,
-    MIN(IF(event_name = 'view_item', event_timestamp, NULL)) AS t1,
-    MIN(IF(event_name = 'add_to_cart', event_timestamp, NULL)) AS t2,
-    MIN(IF(event_name = 'begin_checkout', event_timestamp, NULL)) AS t3,
-    MIN(IF(event_name = 'purchase', event_timestamp, NULL)) AS t4
+    STRING_AGG(CASE event_name WHEN 'view_item' THEN '1' WHEN 'add_to_cart' THEN '2'
+                               WHEN 'begin_checkout' THEN '3' WHEN 'purchase' THEN '4' END, ''
+               ORDER BY event_timestamp, batch_page_id, batch_ordering_id, batch_event_index) AS path
   FROM `project.analytics_123456789.events_*`
   WHERE _TABLE_SUFFIX BETWEEN '20260101' AND '20260131'
     AND event_name IN ('view_item', 'add_to_cart', 'begin_checkout', 'purchase')
   GROUP BY 1
 )
 SELECT
-  COUNTIF(t1 IS NOT NULL) AS view_item,
-  COUNTIF(t2 > t1) AS add_to_cart,
-  COUNTIF(t3 > t2 AND t2 > t1) AS begin_checkout,
-  COUNTIF(t4 > t3 AND t3 > t2 AND t2 > t1) AS purchase
-FROM steps
+  COUNTIF(path LIKE '%1%') AS view_item,
+  COUNTIF(path LIKE '%1%2%') AS add_to_cart,
+  COUNTIF(path LIKE '%1%2%3%') AS begin_checkout,
+  COUNTIF(path LIKE '%1%2%3%4%') AS purchase
+FROM paths
+WHERE session_key IS NOT NULL
 ```
 
-Drop the ordering conditions for an open funnel.
+`path` is the session's steps in order, such as `1234` or `21234`, so a repeated step or two steps sent in one request (same `event_timestamp`) still count. For an open funnel, test each step alone: `path LIKE '%3%'`.
 
 ## Event sequence for a sample of users
 

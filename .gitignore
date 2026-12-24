@@ -3,32 +3,13 @@
 .cache/
 
 # Logs
-logs/
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
-# TypeScript
-*.tsbuildinfo
-.tscache/
-
-# ESLint
-.eslintcache
 
 # Editor directories and files
-# Keep useful VS Code settings for team, ignore personal ones
-.vscode/*
-!.vscode/settings.json
-!.vscode/extensions.json
-!.vscode/launch.json
-!.vscode/tasks.json
+.vscode/
 
 # Environment variables
 .env*
-!.env.example
 
 # Temporary files
 *.tmp
@@ -36,7 +17,8 @@ lerna-debug.log*
 
 # Claude Code Files
 .claude
-# Dependencies (plugins install on first use via their hooks)
+
+# Dependencies
 node_modules/
 
 # macOS Finder metadata

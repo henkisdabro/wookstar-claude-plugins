@@ -1,18 +1,19 @@
 # Message Plugin
 
-Message drafts with a live browser preview: rich-text email for Gmail and desktop mail apps, and correctly converted text for WhatsApp, Slack, Telegram, Discord, X, LinkedIn, Bluesky and 15 more destinations.
+Message drafts with a live browser preview: rich-text email for Gmail and desktop mail apps, and correctly converted text for WhatsApp, Slack, Telegram, Discord, X, LinkedIn, Bluesky and 13 more destinations.
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) runtime on PATH. Without it the preview hook exits silently (no error on every write) and no preview opens; the preflight below installs it.
+- [Bun](https://bun.sh) runtime, on PATH or in `~/.bun/bin`. Without it the preview hook exits silently (no error on every write) and no preview opens.
+- On Windows, [Git for Windows](https://git-scm.com/downloads/win): the hook and the preflight are Bash commands, and Claude Code runs them in PowerShell, where they fail, when Git Bash is missing.
 
-There is nothing else to install: the one dependency (`marked`) ships with the plugin. To check the environment, or to install bun:
+There is nothing else to install: the one dependency (`marked`) ships with the plugin. To check the environment (without bun, it prints the command that installs it):
 
 ```bash
 bash <skill-dir>/scripts/preflight.sh
 ```
 
-The skill directory is typically `~/.claude/plugins/message/skills/message/`.
+The skill directory is typically `~/.claude/plugins/cache/wookstar-claude-plugins/message/<version>/skills/message/`. Or ask Claude to run the message preflight.
 
 ## Installation
 
@@ -46,7 +47,7 @@ To edit an existing draft:
 Claude writes                Hook / build script          Output
 name.fragment.md   --->      Markdown -> HTML   --->      name.html
 (frontmatter + body)         Gmail transform               (self-contained preview
-                             Rich Text transform            with a destination
+                             Mail-app transform             with a destination
                              Inline client JS               picker + Copy/Open)
                              Inject into shell.html
 ```
@@ -58,11 +59,11 @@ name.fragment.md   --->      Markdown -> HTML   --->      name.html
 
 ## What's Included
 
-- **1 skill** - Message drafting with Gmail-native HTML, inline-styled Rich Text (pastes cleanly into any desktop mail client), and text converted for each messaging and social destination
+- **1 skill** - Message drafting with Gmail-native HTML, inline-styled rich text (pastes cleanly into any desktop mail client), and text converted for each messaging and social destination
 - **1 shell template** - Light/dark preview with WebSocket hot-reload, a destination picker, length counters, X threads and keyboard shortcuts
 - **TypeScript modules** in `scripts/` - `build.ts`, `parse.ts`, `serve.ts`, `cli-args.ts`, `open-url.ts`, `open-command.ts`, `transform-*.ts`, `images.ts`, `numeric-columns.ts`, `remote.ts`, `tailnet.ts`, `types.ts` - plus the client scripts above
-- **6 references** - Gmail rendering behaviour, Rich Text element styles, WhatsApp and plain-text conversion rules, `preview.md`, and `destinations.md` (what each platform's composer accepts, its limits and compose URLs, with sources)
-- **Preflight script** - `scripts/preflight.sh` installs bun if missing and self-tests the build
+- **6 references** - Gmail rendering behaviour, mail-app paste results, WhatsApp and plain-text conversion rules, `preview.md`, and `destinations.md` (what each platform's composer accepts, its limits and compose URLs, with sources)
+- **Preflight script** - `scripts/preflight.sh` finds bun (or prints how to install it) and self-tests the build
 - **Tests** - `bun run test` in `scripts/`
 
 ## Destinations
@@ -72,12 +73,12 @@ name.fragment.md   --->      Markdown -> HTML   --->      name.html
 | Email | Gmail, Mail app | Gmail-native HTML; inline-styled rich text |
 | Generic | Plain text, Markdown | no markup; clean GFM |
 | Messaging | WhatsApp, Slack, Telegram, Discord | each app's own typed markup |
-| Messaging | Teams | rich text |
-| Messaging | Signal, iMessage, Messenger | plain text (their formatting is menu-only) |
+| Messaging | Teams, iMessage | rich text |
+| Messaging | Signal, Messenger | plain text (their formatting is menu-only) |
 | Social | Reddit | Reddit Markdown |
 | Social | X, LinkedIn, Facebook, Instagram, Threads, Bluesky, Mastodon, TikTok, YouTube | plain text |
 
-**Open ↗** is offered where a real compose URL exists: Gmail, the mail app, WhatsApp, X, Threads and Bluesky. A counter beside Copy shows the destination's length limit where one is known (X uses its weighted count) and turns red past it.
+**Open ↗** is offered where a compose URL or an app link exists. Gmail, the mail app, WhatsApp (short messages), X, Threads and Bluesky open with the draft or its recipients filled in; Slack, Telegram, Discord, Teams, iMessage and Messenger open for you to paste. A counter beside Copy shows the destination's length limit where one is known (X uses its weighted count) and turns red past it.
 
 **X Free / Premium.** A toggle on X picks the account tier. Premium counts one post against 25,000. On Free, a post over 280 becomes a numbered thread (` 1/3`, ` 2/3` ...), one card per post; `C` copies the next post and moves on. Bluesky, Threads and Mastodon thread the same way past their limits.
 
@@ -88,7 +89,7 @@ The first match wins:
 1. the preview URL's `?channel=<id>&tier=<t>` - re-points a running preview without a restart
 2. a `serve.ts` flag - `--channel <id>`, a shorthand `--<id or alias>` (`--x`, `--linkedin`, `--plaintext` ...), `--tier premium`
 3. the fragment's `channel:` / `tier:` frontmatter
-4. the choice remembered in this browser
+4. the choice remembered in this browser, kept from draft to draft: Gmail or Mail app, and the X tier
 5. Gmail
 
 The auto-serve hook passes no flags, so the frontmatter decides for previews it starts. `/message --x ...` and similar skill arguments tell Claude which `channel:` to write. List every id, label, group and alias with:
@@ -119,16 +120,18 @@ One destination picker drives one **Copy** and one **Open ↗** button; the prev
 |-----|--------|
 | `C` | Copy for the selected destination (in a thread, the next post) |
 | `O` | Open the selected destination's compose window |
+| `B` | Open the selected destination's web version (WhatsApp, Slack, Telegram, Discord, Teams) |
 | `[` / `]` | Previous / next destination (arrow keys on a focused chip) |
 | `G` | Select and copy Gmail (rich HTML) |
-| `T` | Select and copy Rich Text (inline-styled HTML for any desktop mail client) |
+| `T` | Select and copy Mail app (inline-styled HTML for any desktop mail client) |
 | `M` | Select and copy WhatsApp (tables as aligned monospace grids, or stacked per row when too wide for a phone) |
 | `P` | Select and copy Plain text (no markup, `text/plain` only) |
 | `E` | Open the default mail app (`mailto:` with recipients + subject) |
 | `W` | Open WhatsApp |
+| `I` | Copy the next image alone, for a destination that takes images in a second paste |
 | `R` | Force reload |
 
-Gmail and Rich Text copy with the Clipboard API's HTML MIME type - paste into Gmail, Outlook, or Thunderbird preserves full formatting in one clean operation. Every other destination copies `text/plain`, with a hidden-textarea fallback when the Clipboard API is refused. Open buttons POST to the preview server's `/open` endpoint, which launches the URL via the OS default handler - so the right app opens even when the preview is viewed inside an embedded webview. The endpoint accepts only the destinations' compose URL forms (see `scripts/open-url.ts`) and answers 502 when no handler could be launched, so the page falls back to `window.open`.
+Gmail, the mail app, Teams and iMessage copy with the Clipboard API's HTML MIME type - paste into Gmail, Outlook, or Thunderbird preserves full formatting in one clean operation. Every other destination copies `text/plain`, with a hidden-textarea fallback when the Clipboard API is refused. Open buttons POST to the preview server's `/open` endpoint, which launches the URL via the OS default handler - so the right app opens even when the preview is viewed inside an embedded webview. The endpoint accepts only the destinations' compose URL forms (see `scripts/open-url.ts`) and answers 502 when no handler could be launched, so the page falls back to `window.open`.
 
 ## Workflow
 

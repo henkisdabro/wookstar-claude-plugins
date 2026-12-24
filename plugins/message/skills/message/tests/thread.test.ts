@@ -59,6 +59,11 @@ describe("splitThread", () => {
     expectWithinLimit(parts);
   });
 
+  test("a URL that touches Chinese text is not split either", () => {
+    const url = "https://example.com/abcdefghijklmnop";
+    expect(splitThread("中".repeat(132) + url, X)).toEqual(["中".repeat(132) + " 1/2", url + " 2/2"]);
+  });
+
   test("emoji and CJK weigh 2 and are never cut inside a grapheme", () => {
     const text = "👨‍👩‍👧".repeat(100) + "日本語".repeat(40);
     const parts = splitThread(text, X);

@@ -46,7 +46,7 @@ Rewriting guidance for style-level patterns. The index in SKILL.md says which ap
 > - **Security:** Security has been strengthened with end-to-end encryption.
 
 **After:**
-> The update improves the interface, speeds up load times through optimized algorithms, and adds end-to-end encryption.
+> The update brings a new interface, better performance through optimized algorithms, and end-to-end encryption.
 
 ---
 
@@ -67,21 +67,21 @@ Rewriting guidance for style-level patterns. The index in SKILL.md says which ap
 **Problem:** AI chatbots often decorate headings or bullet points with emojis.
 
 **Before:**
-> The product launches in Q3
-> Key Insight: Users prefer simplicity
-> Next Steps: Schedule follow-up meeting
+> 🚀 **Launch Phase:** The product launches in Q3
+> 💡 **Key Insight:** Users prefer simplicity
+> ✅ **Next Steps:** Schedule follow-up meeting
 
 **After:**
-> The product launches in Q3. User research showed a preference for simplicity. Next step: schedule a follow-up meeting.
+> The product launches in Q3. Users prefer simplicity. Next step: schedule a follow-up meeting.
 
 ---
 
 ## 18. Curly Quotation Marks
 
-**Problem:** ChatGPT and DeepSeek use curly quotes ("\u2026") and curly apostrophes instead of straight quotes ("..."). Note: Word processors and macOS also produce these, so not always AI-specific.
+**Problem:** ChatGPT and DeepSeek use curly quotes (“...”) and curly apostrophes (’) instead of straight quotes ("..."). Note: Word processors and macOS also produce these, so not always AI-specific.
 
 **Before:**
-> He said \u201cthe project is on track\u201d but others disagreed.
+> He said “the project is on track” but others disagreed.
 
 **After:**
 > He said "the project is on track" but others disagreed.
@@ -90,7 +90,7 @@ Rewriting guidance for style-level patterns. The index in SKILL.md says which ap
 
 ## 25. Unusual Use of Tables
 
-**Problem:** AI chatbots output small, minimally formatted tables for data that would read better as prose or as a summary box. The table adds formatting overhead without improving readability. Wikipedia strengthened this in September 2026, dropping its earlier "in rare cases" framing - it is now common rather than occasional.
+**Problem:** AI chatbots output small, minimally formatted tables for data that would read better as prose or as a summary box. The table adds formatting overhead without improving readability. This is common, not occasional.
 
 **Related artefact:** models also attempt Markdown table syntax *inside* a table written in another markup, producing a visibly garbled mess of pipes and dashes. In any environment that is not Markdown, that mix is a hard tell rather than a stylistic one.
 
@@ -169,6 +169,6 @@ Rewriting guidance for style-level patterns. The index in SKILL.md says which ap
 > The agency has worked with over 1,000 client accounts across healthcare and real estate[cite: 19, 20, 21]. Growth accelerated after 2024 :contentReference[oaicite:16]{index=16}.
 
 **After:**
-> The agency has worked with more than 1,000 client accounts, mostly in healthcare and real estate. Growth picked up after 2024.
+> The agency has worked with more than 1,000 client accounts in healthcare and real estate. Growth picked up after 2024.
 
 **Fix:** strip the artifact, then verify the underlying claim. These markers stand in for sources the model may have invented, so the sentence they decorate is the one most worth checking.

@@ -88,6 +88,8 @@ describe("handlerProbe", () => {
     const p = handlerProbe("msteams:", { ...env, platform: "win32" })!;
     expect(p.argv.slice(0, 4)).toEqual(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command"]);
     expect(p.argv[4]).toContain("AssocQueryString(0x1000,4,'msteams'");
+    // PowerShell reads the hex form of this code as a negative number, which never matches.
+    expect(p.argv[4]).toContain("$r -eq 2147943555){'absent'}");
     expect(p.read(0, "present\r\n")).toBe("present");
     expect(p.read(0, "absent\r\n")).toBe("absent");
     expect(p.read(0, "unknown\r\n")).toBe("unknown");

@@ -15,14 +15,15 @@ takes the safe choice: plain text, and an "about" label on the counter.
 ## Shared conclusions
 
 - **Typed markup that converts on send** is the only "markup" we emit: WhatsApp, Slack,
-  Telegram, Discord, Teams (desktop and web), Reddit (Markdown editor), YouTube comments.
+  Telegram, Discord, Reddit (Markdown editor).
 - **Rich paste** keeps formatting in iMessage (Messages on macOS 15+), so it gets rich text.
 - **Menu-only or no formatting** gets plain text: Signal, Messenger, X,
-  LinkedIn, Facebook, Instagram, Threads, Bluesky, Mastodon, TikTok. We never fake
+  LinkedIn, Facebook, Instagram, Threads, Bluesky, Mastodon, TikTok, YouTube (its
+  comments convert typed markup, but the registry targets the description). We never fake
   formatting with Unicode "bold" letters, which break search and screen readers.
 - **Rich HTML paste**: Gmail, desktop mail clients (Outlook, Apple Mail, Thunderbird).
-  Teams and Slack also take rich paste, but their markup path is documented, so the
-  registry uses that.
+  Teams takes it too and gets rich text of its own. Slack takes pasted Markdown, so the
+  registry writes that.
 - **Images** travel only as a `data:` URI inside the pasted HTML (`scripts/images.ts`), and
   only to the destinations marked `images: true`: Gmail, the mail app, Teams and iMessage. Pasted into a real
   compose window on 2026-12-14 (Chrome, macOS, nothing sent):
@@ -59,7 +60,7 @@ takes the safe choice: plain text, and an "about" label on the counter.
   [Google brand rules](https://about.google/brand-resource-center/rules/),
   [Workspace branding](https://developers.google.com/workspace/marketplace/terms/branding)
 
-### Outlook / Apple Mail / Thunderbird (Rich Text)
+### Mail app: Outlook / Apple Mail / Thunderbird
 
 - **Composer:** rich HTML paste. The Outlook (Word) engine strips `<style>`, so every
   element carries inline styles (`scripts/transform-outlook.ts`).
@@ -80,7 +81,9 @@ takes the safe choice: plain text, and an "about" label on the counter.
 - **Not supported:** headings, links (URLs auto-link), tables.
 - **Newlines:** literal.
 - **Compose URL:** `whatsapp://send?text=` (app), or `https://web.whatsapp.com/send?text=` on the
-  web, which Open uses when no desktop app is registered. Both prefill only up to 700 characters.
+  web, which Open uses when no desktop app is registered. Open prefills only messages up to 700
+  characters: our own cut-off, by observation, as longer text arrived truncated or mangled.
+  WhatsApp's own page states no limit and documents only the `https://wa.me/` form.
   [Click to chat](https://faq.whatsapp.com/5913398998672934)
 - **Limit:** unknown (no primary source). No counter.
 - **Tables:** a padded monospace grid while the table fits `TABLE_WIDTH_BUDGET`, stacked
@@ -154,11 +157,11 @@ takes the safe choice: plain text, and an "about" label on the counter.
 
 - **Typed Markdown on desktop and web, with live preview**
   ([Use Markdown in Teams](https://support.microsoft.com/en-us/teams/chat/use-markdown-formatting-in-microsoft-teams)):
-  - `**bold**`, `_italic_`, `~~strike~~`
+  - `*bold*`, `_italic_`, `~strikethrough~`
   - Lists, links, `` `code` ``, ```` ``` ```` blocks
   - Headings, `>` quotes
 - **Mobile:** views Markdown messages but cannot write them.
-- **Rich HTML paste works,** including tables, so the registry uses rich text - its own lane,
+- **Rich HTML paste works,** including tables, so the registry uses rich text - its own transform,
   `scripts/transform-teams.ts`. Teams keeps semantic HTML (`<blockquote>`, `<pre><code>`, `<s>`)
   and adds its own margin around lists, tables, quotes and code blocks, but strips inline
   styles: a border-left `<div>` loses its quote bar, a `<code>` per line pastes as one chip
@@ -217,6 +220,9 @@ takes the safe choice: plain text, and an "about" label on the counter.
     `transformedURLLength` 23.
   - Weight-100 ranges: U+0000-10FF, U+2000-200D, U+2010-201F, U+2032-2037.
   - Every emoji counts 2. The text is NFC-normalised first.
+  - A link is found by the library's own rules: `https://` is optional, and it ends before
+    closing punctuation and before Chinese or Japanese text. The counter knows every country
+    ending and the common generic ones; a bare domain with a rarer ending counts as text.
 - **Account tiers** (the registry's `tiers` on the X row; Free is the default):
   - **Free: 280** weighted characters per post, the `maxWeightedTweetLength` above. A longer
     post is split into a numbered thread (below). X's help on threads: post the first, then
@@ -230,7 +236,8 @@ takes the safe choice: plain text, and an "about" label on the counter.
     applies the same v3 weighting against 25,000 (unknown beyond that).
 - **Threads in the preview:** `splitThread()` (`scripts/client/thread.js`) splits at
   paragraph, then line, then sentence, then word boundaries, and between graphemes only as
-  a last resort. A URL is one word, so it is never split. Each part ends with ` i/n` (space,
+  a last resort. A link that fits a post is never split, also where Chinese or Japanese text
+  touches it. Each part ends with ` i/n` (space,
   part number, slash, total), and the part's weight *including* that suffix stays within
   the limit. When the total gains a digit (9 to 10 posts) the split is re-planned with the
   wider suffix.

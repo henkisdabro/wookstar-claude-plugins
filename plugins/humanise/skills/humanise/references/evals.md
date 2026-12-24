@@ -37,8 +37,8 @@ These phrases should NOT activate the humaniser skill.
 
 ## Section C: Pattern Detection Test Cases
 
-For each test paragraph, the known AI patterns are listed. A correct output must fix all flagged
-patterns and inject voice.
+For each test paragraph, the known AI patterns are listed. A correct output fixes all
+flagged patterns, adds pulse only where the register calls for it, and states nothing the input does not.
 
 ---
 
@@ -55,7 +55,7 @@ patterns and inject voice.
 **Patterns flagged:**
 
 - #1 Inflated significance: "stands as a testament", "pivotal moment"
-- #3 Superficial -ing analyses: "highlights", "showcasing", "reflecting"
+- #3 Superficial -ing analyses: "highlights", "showcasing", "reflect"
 - #4 Promotional language: "vibrant cultural heritage", "enduring commitment"
 - #5 Vague attribution: "Experts argue"
 - #6 Formulaic challenges: "Despite the challenges faced...", "future outlook"
@@ -63,9 +63,9 @@ patterns and inject voice.
 **Good output characteristics:**
 
 - Removes "stands as", "testament", "vibrant", "pivotal"
-- Attributes claims specifically or cuts them
+- Cuts "Experts argue", or asks who they are; names no expert the input does not
 - Drops the challenges/future outlook boilerplate
-- Has an actual opinion about the exhibition
+- Has an opinion about the exhibition only if the piece is the author's own, such as a review
 
 ---
 
@@ -84,7 +84,6 @@ patterns and inject voice.
 - #8 Copula avoidance: "serves as", "offers"
 - #9 Negative parallelism: "not only...but also"
 - #10 Rule of three: "enhance productivity, streamline workflows, and facilitate communication"
-- #12 False range: "a suite of tools" (not a scale)
 
 **Good output characteristics:**
 
@@ -131,12 +130,12 @@ where the vagueness is the correct term of art.
 > **Social impact:** Communities become stronger.
 > **Future potential:** The possibilities are endless.
 >
-> These gatherings represent an exciting journey toward excellence - a new beginning for civic
+> These gatherings represent an exciting journey toward excellence--a new beginning for civic
 > engagement.
 
 **Patterns flagged:**
 
-- #13 Em dash: "- a new beginning" used for dramatic effect
+- #13 Em dash (typed as `--`): "--a new beginning" used for dramatic effect
 - #14 Boldface overuse: mechanical bolding of every list item
 - #15 Inline-header lists: "**Key benefits:**", "**Social impact:**" etc.
 - #16 Title Case: "The Transformative Power Of Community Events"
@@ -147,7 +146,7 @@ where the vagueness is the correct term of art.
 - Heading in sentence case
 - List items written as prose or real bullet points without fake bold headers
 - Em dash replaced or restructured
-- Ending has a concrete takeaway, not a vague uplift
+- Vague uplift at the end is cut, not swapped for an invented takeaway
 
 ---
 
@@ -218,7 +217,7 @@ where the vagueness is the correct term of art.
 - "In order to" → "To"
 - "Due to the fact that" → "Because"
 - "could potentially possibly indicate" → "suggest" or "point to"
-- Ending replaced with a concrete statement or honest uncertainty
+- Ending cut, or replaced with honest uncertainty; no invented fact
 
 ---
 
@@ -252,22 +251,22 @@ where the vagueness is the correct term of art.
 
 ## Section D: Quality Scoring Rubric
 
-Use this rubric to evaluate humaniser output quality. All five criteria must pass for a correct
+Use this rubric to evaluate humaniser output quality. All six criteria must pass for a correct
 output.
 
 | Criterion | Pass | Fail |
 |-----------|------|------|
 | **Pattern removal** | All flagged patterns fixed | One or more flagged patterns remain unchanged |
-| **Voice injection** | Has rhythm variation + at least one opinion or specific detail | Still reads like cleaned-up AI - neutral, even, flat |
+| **No invented facts** | Every fact, name, number, date, quote and citation is in the input or came from the user | Any one of them is new |
+| **Pulse** | Matches the register: stance and varied rhythm where the text wants a person behind it, neutral and plain where it does not | A blog post or opinion piece left flat, or stance added to technical, legal or reference text |
 | **Meaning preserved** | Core message intact | Meaning changed or key information dropped |
 | **Over-editing** | Original tone and intent recognisable | Completely rewritten in a different voice |
 | **Readability** | Sounds natural when read aloud | Sounds awkward, stilted, or overly casual |
 
 ### Scoring
 
-- **5/5 pass**: Correct output
-- **4/5 pass**: Acceptable - note the failed criterion
-- **3/5 or below**: Needs revision - return to the relevant pattern reference files
+- **6/6 pass**: Correct output
+- **Anything less**: Needs revision - return to the relevant pattern reference files
 
 ---
 

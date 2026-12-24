@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!-- Template for a printable reference sheet. Keep the <style> block and the section types
      (intro with a margin note, figure, table, numbered steps, words, check yourself); replace all
-     content with the learner's corrected brain dump, in the learner's language. Drop a section the
-     skill has nothing for. Every fact stays sourced; the footer names the sources. -->
+     content with the lesson, or with the learner's corrected brain dump, in the learner's language.
+     Drop a section the skill has nothing for. Every fact stays sourced; the footer names the sources. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -47,6 +47,7 @@ svg .hotx{fill:var(--path)}
 @media(max-width:820px){section{grid-template-columns:minmax(0,1fr)}.note{grid-column:1;grid-row:auto;border-left:2px solid var(--rule);padding-left:.8em;margin:0 0 1em}}
 @media print{body{background:#fff;color:#000;font-size:11pt}main{padding:0;max-width:none}.note{color:#333}a{color:inherit}}
 @media(max-width:600px){table{font-size:13px}}
+@media screen and (max-width:600px){figure{overflow-x:auto}figure svg{min-width:820px}}
 </style>
 </head>
 <body>
@@ -58,7 +59,7 @@ svg .hotx{fill:var(--path)}
 <p>A lock is a chamber with gates at both ends, set between two level stretches of canal. The boat goes in at one level, the gates shut behind it, and water is let into the chamber or out of it until the boat has floated to the other level. Nothing is pumped: the water only ever runs downhill.</p>
 <aside class="note"><b>Why not just slope the canal?</b> Water on a slope runs away. A canal is a staircase of level stretches, and a lock is one step of it.</aside>
 
-<figure>
+<figure tabindex="0">
 <svg viewBox="0 0 980 300" role="img" aria-label="Cross-section of a lock being filled. Water runs from the upper level on the left, through an open paddle in the upper gate, into the chamber, where the boat rises. The lower gate and its paddle stay shut, holding the chamber above the lower level on the right.">
 <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
 <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hotx"/></marker></defs>

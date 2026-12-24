@@ -62,7 +62,7 @@ Issue numbers are [owntag/gtm-cli](https://github.com/owntag/gtm-cli/issues) iss
 - Reading `versions live`, `create` or `publish` as a table (45-420 KB) - use `-o json` and filter with `jq`.
 - Taking exit 0 from `versions create`, `versions publish`, `workspaces sync` or `workspaces preview` as success - they exit 0 on compile errors and merge conflicts (#15); read `compilerError`, `syncStatus` and `mergeConflict` from the JSON before the next step.
 - Passing only the changed field to `update` - outside tags, triggers and variables (whose `--config` is merged with the existing resource) the body is partial (#14) and drops what you leave out; repeat every field you want kept, e.g. `environments update --name ... --description ...`.
-- Running calls in parallel, as `gtm agent guide` advises - run them one at a time: the quota is per user per minute on a shared OAuth project, POSTs are never retried and other retries give up after about 2 s. On `Quota exceeded`, wait 60 s and retry once.
+- Running calls in parallel, as `gtm agent guide` advises - run them one at a time: the quota is per Google Cloud project, and `gtm auth login` shares one project between all its users; POSTs are never retried and other retries give up after about 2 s. On `Quota exceeded`, wait 60 s and retry once.
 - `gtm built-in-variables disable` on 1.5.8 or older - it calls the workspace's DELETE URL (#18); disable built-in variables in the GTM UI until a fixed release ships. This plugin's hook blocks it.
 
 ## Changing a live container

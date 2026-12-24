@@ -162,39 +162,13 @@ img.src = iconUrl;
 // @grant GM.xmlHttpRequest
 // @connect api.example.com
 
-try {
-    const response = await GM.xmlHttpRequest({
-        method: 'GET',
-        url: 'https://api.example.com/data',
-        headers: {
-            'Accept': 'application/json'
-        }
-    });
-
-    const data = JSON.parse(response.responseText);
-    console.log(data);
-} catch (error) {
-    console.error('Request failed:', error);
-}
-```
-
-The promise also has an `abort()` function:
-
-```javascript
-const request = GM.xmlHttpRequest({
+const response = await GM.xmlHttpRequest({
     method: 'GET',
-    url: 'https://api.example.com/large-file'
+    url: 'https://api.example.com/data'
 });
-
-// Cancel after 5 seconds
-setTimeout(() => request.abort(), 5000);
-
-try {
-    const response = await request;
-} catch (error) {
-    console.log('Request was aborted or failed');
-}
 ```
+
+Error handling and `abort()`: [http-requests.md](http-requests.md), "Async/Await Version".
 
 ---
 

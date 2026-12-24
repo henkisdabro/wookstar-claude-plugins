@@ -1,5 +1,5 @@
-The rules/ directory is copied unchanged from https://github.com/vercel-labs/agent-skills
-(commit 063bee94c3f4df8453406c830b0a7df0f2860278). Upstream declares the MIT licence in its
+The rule files in rules/ are copied unchanged from https://github.com/vercel-labs/agent-skills
+(the plugin's README.md names the synced commit). Upstream declares the MIT licence in its
 README and SKILL.md but publishes no LICENSE file or copyright line, so the notice below names
 the upstream authors collectively. local-notes.md and SKILL.md are this repo's own work.
 

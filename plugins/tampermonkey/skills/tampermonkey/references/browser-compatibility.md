@@ -26,7 +26,7 @@ Cross-browser differences and compatibility matrix for Tampermonkey userscripts.
 | `GM_registerMenuCommand` | ✅ | ✅ | ✅ | Universal |
 | `GM_cookie` | ✅ | ✅ | ✅ | Universal |
 | `GM_webRequest` | ❌ MV3 | ✅ | ❌ MV3 | Firefox only now |
-| `GM_audio` | ✅ | ✅ | ✅ | v5.0+ |
+| `GM_audio` | ✅ | ✅ | ✅ | v5.4+ |
 | `window.onurlchange` | ✅ | ✅ | ✅ | Universal |
 | `unsafeWindow` | ✅ | ✅ | ✅ | Universal |
 
@@ -182,7 +182,7 @@ Some features require specific Tampermonkey versions:
 | Feature | Minimum Version |
 |---------|-----------------|
 | `GM.* async APIs` | 4.0+ |
-| `GM_audio` | 5.0+ |
+| `GM_audio` | 5.4+ |
 | `@tag` | 5.0+ |
 | `GM_notification.tag` | 5.0+ |
 | `@run-in` | 5.3+ |

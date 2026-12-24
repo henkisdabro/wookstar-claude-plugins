@@ -8,7 +8,7 @@ allowed-tools: Bash, Read, Write
 
 # Transcribe
 
-Local speech-to-text with Whisper. On Apple Silicon, [mlx-whisper](https://pypi.org/project/mlx-whisper/) runs on the GPU and is fast (a 15-20 minute file takes a couple of minutes). Elsewhere, [openai-whisper](https://github.com/openai/whisper) does the same job more slowly. Both run through `uvx`, so nothing is installed permanently.
+Local speech-to-text with Whisper. On Apple Silicon, [mlx-whisper](https://pypi.org/project/mlx-whisper/) runs on the GPU and is fast (a 15-20 minute file takes a couple of minutes). Elsewhere, [openai-whisper](https://github.com/openai/whisper) does the same job more slowly. Both run through `uvx`, so nothing is installed permanently, and both need `ffmpeg` on PATH.
 
 ## Steps
 
@@ -32,7 +32,7 @@ Local speech-to-text with Whisper. On Apple Silicon, [mlx-whisper](https://pypi.
      --language en --output-format txt -o "$OUTPUT_DIR"
    ```
 
-   **Other platforms - openai-whisper** (needs `ffmpeg` on PATH; uses the `turbo` model by default; CPU-only is slow on long files)
+   **Other platforms - openai-whisper** (uses the `turbo` model by default; CPU-only is slow on long files)
 
    ```bash
    OUTPUT_DIR=$(mktemp -d)
@@ -42,6 +42,6 @@ Local speech-to-text with Whisper. On Apple Silicon, [mlx-whisper](https://pypi.
 
    Note the flag spelling differs: `--output-format` for mlx-whisper, `--output_format` for openai-whisper. Use `srt` or `vtt` instead of `txt` when the user wants subtitles, or `all` for every format.
 
-   Done when `$OUTPUT_DIR/<input-basename>.txt` exists and is non-empty.
+   Done when `$OUTPUT_DIR` holds a non-empty file in the format you asked for. mlx-whisper shortens a name with dots in it: `call 2026.12.24.m4a` becomes `call 2026.12.txt`.
 
 6. **Deliver the transcript.** Print the full verbatim text in the conversation - summarise only when asked. When it runs past about 2000 words, offer to save it as a `.txt` next to the source file.

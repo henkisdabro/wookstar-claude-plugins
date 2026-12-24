@@ -171,7 +171,7 @@ Control browser context (normal vs incognito tabs).
 // @run-in       container-id-3
 ```
 
-Default: Runs in all tabs if not specified.
+Default: Runs in all tabs if not specified. Before relying on containers, read "Firefox Containers" in [browser-compatibility.md](browser-compatibility.md).
 
 ### @noframes
 
@@ -231,7 +231,7 @@ Whitelist domains for GM_xmlhttpRequest.
 
 ```javascript
 // @connect      api.example.com
-// @connect      *.googleapis.com
+// @connect      googleapis.com
 // @connect      self
 // @connect      localhost
 // @connect      127.0.0.1
@@ -262,7 +262,7 @@ Load external JavaScript before script runs.
 ```javascript
 // External URLs
 // @require      https://code.jquery.com/jquery-3.6.0.min.js
-// @require      https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js
+// @require      https://cdn.jsdelivr.net/npm/lodash@4.18.1/lodash.min.js
 
 // With integrity hash (SRI)
 // @require      https://code.jquery.com/jquery-3.6.0.min.js#sha256-/xUj+3OJU...
@@ -319,7 +319,7 @@ Define request interception rules (experimental; not available in the Manifest V
 
 ```javascript
 // @webRequest   {"selector": "*://ads.example.com/*", "action": "cancel"}
-// @webRequest   {"selector": {"include": "*tracking*"}, "action": {"redirect": "https://example.com/blocked"}}
+// @webRequest   {"selector": {"include": "*tracking*"}, "action": "cancel"}
 ```
 
 ---

@@ -8,13 +8,14 @@ Good for archiving, streaming (non-live), and wide device playback:
 
 ```sh
 ffmpeg -i input.mp4 \
-  -vf "scale=w=1080:h=1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1:1" \
+  -c:v libx264 -pix_fmt yuv420p \
   -crf 18 -preset veryslow -threads 0 -tune fastdecode -movflags +faststart \
   output.mp4
 ```
 
 | Flag | Purpose |
 |---|---|
+| `-pix_fmt yuv420p` | Pixel format that most players support |
 | `-crf 18` | High quality constant rate factor (see H264 section) |
 | [`-preset veryslow`](https://trac.ffmpeg.org/wiki/Encode/H.264#Preset) | Slower encoding, better compression for same quality. Use `ultrafast` when speed matters more than size |
 | `-threads 0` | Let ffmpeg optimise thread count (default, usually best to omit) |
@@ -43,10 +44,10 @@ For player compatibility add `-vf format=yuv420p`, and for web delivery `-movfla
 
 ## H265 (libx265)
 
-Similar controls to H264, on the same 0-51 CRF scale but with a default of 28, which gives roughly the quality of libx264 at 23. Use `-vtag hvc1` for Apple compatibility (iOS AirDrop):
+Similar controls to H264, on the same 0-51 CRF scale but with a default of 28, which gives roughly the quality of libx264 at 23. Add `-tag:v hvc1` whenever an H265 encoder, software or GPU, writes MP4 or MOV: without it QuickTime and iOS refuse the file.
 
 ```sh
-ffmpeg -i input.mp4 -c:v libx265 -vtag hvc1 -c:a copy output.mp4
+ffmpeg -i input.mp4 -c:v libx265 -tag:v hvc1 -c:a copy output.mp4
 ```
 
 ## VP9 (libvpx-vp9)
@@ -57,7 +58,7 @@ Open, royalty-free format owned by Google. Used by YouTube. Saves 20-50% bitrate
 
 ### Constant quality encoding
 
-Must use `-crf` with `-b:v 0` (setting `-b:v` higher or omitting it invokes Constrained Quality mode instead):
+Use `-crf` with `-b:v 0`. A `-b:v` above 0 switches to Constrained Quality mode; leaving it out gives the same result as 0 (observed on ffmpeg 9.1):
 
 ```sh
 ffmpeg -i input.mp4 -c:v libvpx-vp9 -crf 15 -b:v 0 -c:a libopus output.webm
@@ -70,26 +71,16 @@ ffmpeg -i input.mp4 -c:v libvpx-vp9 -crf 15 -b:v 0 -c:a libopus output.webm
 
 ## 1-pass vs 2-pass encoding
 
-VP9, libx264, and libx265 all support both modes.
+VP9, libx264, and libx265 all support both modes. Two-pass with `-crf` is for VP9: libx264 refuses it, and libx265 does too unless `-maxrate` and `-bufsize` are set on both passes.
 
 | Use case | Recommended mode |
 |---|---|
 | Archival | CRF (single pass) |
-| Streaming (non-live) | Two-pass CRF or ABR with VBV-constrained bitrate |
+| Streaming (non-live) | Two-pass ABR with VBV-constrained bitrate; for VP9, two-pass CRF |
 | Live streaming | One-pass CRF or ABR with VBV, or CBR |
 | Encoding for devices | Two-pass ABR |
 
 Two-pass CRF in VP9 ([reference](https://trac.ffmpeg.org/wiki/Encode/VP9#twopass)): first pass calculates optimal encoding parameters, second pass achieves better compression for web-hosted video.
-
-## Codec flags
-
-| Flag | Purpose |
-|---|---|
-| `-c:v` | Video encoder |
-| `-c:a` | Audio encoder |
-| `-c:a aac` | AAC audio (default, good practice to specify) |
-| [`-c:a libmp3lame`](https://trac.ffmpeg.org/wiki/Encode/MP3) | MP3 encoding |
-| `-an` | Disable audio output |
 
 ## GPU acceleration
 
@@ -106,7 +97,7 @@ ffmpeg -i input.avi -c:v h264_nvenc output.mp4
 H265 via Nvidia GPU:
 
 ```sh
-ffmpeg -i input.avi -c:v hevc_nvenc output.mp4
+ffmpeg -i input.avi -c:v hevc_nvenc -tag:v hvc1 output.mp4
 ```
 
 ### Intel Quick Sync Video (QSV)
@@ -124,7 +115,13 @@ Encoders: `h264_amf` and `hevc_amf` through AMD's AMF, or `h264_vaapi` and `hevc
 ### Apple (VideoToolbox)
 
 ```sh
-ffmpeg -i input.mov -c:v h264_videotoolbox output.mp4   # hevc_videotoolbox for H265
+ffmpeg -i input.mov -c:v h264_videotoolbox output.mp4
+```
+
+H265:
+
+```sh
+ffmpeg -i input.mov -c:v hevc_videotoolbox -tag:v hvc1 output.mp4
 ```
 
 A hardware encoder exists only in builds compiled with it - `ffmpeg -encoders` lists what the installed build has.

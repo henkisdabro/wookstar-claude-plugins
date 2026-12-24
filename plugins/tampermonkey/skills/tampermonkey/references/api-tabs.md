@@ -12,6 +12,7 @@ Get an object that persists for the lifetime of the current tab.
 
 ```javascript
 // @grant GM_getTab
+// @grant GM_saveTab
 
 GM_getTab(function(tab) {
     console.log('Tab object:', tab);
@@ -21,7 +22,8 @@ GM_getTab(function(tab) {
     tab.visitCount = (tab.visitCount || 0) + 1;
     tab.lastVisit = Date.now();
 
-    // Data persists across page navigations within this tab
+    // Saved data persists across page navigations within this tab
+    GM_saveTab(tab);
     console.log('Visits in this tab:', tab.visitCount);
 });
 ```
@@ -89,7 +91,7 @@ GM_openInTab('https://example.com/', { active: true });
 const newTab = GM_openInTab('https://example.com/', {
     active: true,           // Focus the new tab
     insert: true,           // Insert next to current tab
-    setParent: true,        // Current tab is parent (closing parent closes this)
+    setParent: true,        // Child of the current tab: closing it returns here
     incognito: false,       // Open in private/incognito mode
     loadInBackground: false // Legacy: opposite of active
 });
@@ -250,15 +252,14 @@ broadcast('SETTINGS_CHANGED', { theme: 'dark' });
 // @grant GM_getTab
 // @grant GM_saveTab
 // @grant GM_getTabs
-// @grant GM_addValueChangeListener
 
-// Register this tab
-function registerTab() {
+// Register this tab; onSaved runs once the other functions can see it
+function registerTab(onSaved) {
     GM_getTab(tab => {
         tab.id = tab.id || Math.random().toString(36).substr(2, 9);
         tab.registered = Date.now();
         tab.url = location.href;
-        GM_saveTab(tab);
+        GM_saveTab(tab, onSaved);
     });
 }
 
@@ -289,11 +290,12 @@ function isDuplicateTab(callback) {
 }
 
 // Usage
-registerTab();
-isDuplicateTab((isDuplicate, others) => {
-    if (isDuplicate) {
-        console.log('Another tab has this page open:', others);
-    }
+registerTab(() => {
+    isDuplicateTab((isDuplicate, others) => {
+        if (isDuplicate) {
+            console.log('Another tab has this page open:', others);
+        }
+    });
 });
 ```
 
@@ -302,7 +304,6 @@ isDuplicateTab((isDuplicate, others) => {
 ```javascript
 // @grant GM_setValue
 // @grant GM_getValue
-// @grant GM_addValueChangeListener
 
 const TAB_ID = Math.random().toString(36).substr(2, 9);
 let isLeader = false;
@@ -323,24 +324,13 @@ async function electLeader() {
     // Wait and verify
     await new Promise(r => setTimeout(r, 100));
 
-    const currentLeader = GM_getValue('leader');
-    isLeader = currentLeader && currentLeader.id === TAB_ID;
-
-    console.log(isLeader ? 'This tab is the leader' : 'Another tab is leader');
+    const currentLeader = GM_getValue('leader', null);
+    isLeader = currentLeader?.id === TAB_ID;
 }
 
-// Heartbeat to maintain leadership
-setInterval(() => {
-    if (isLeader) {
-        GM_setValue('leader', { id: TAB_ID, timestamp: Date.now() });
-    }
-}, 3000);
-
-// Re-elect if leader disappears
-GM_addValueChangeListener('leader', () => {
-    setTimeout(electLeader, 100);
-});
-
+// Every tab runs this: the leader renews its claim, and another tab
+// takes over once the leader has been silent for 5 seconds
+setInterval(electLeader, 3000);
 electLeader();
 
 // Only leader performs certain actions

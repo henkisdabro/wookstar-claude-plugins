@@ -100,7 +100,7 @@ Review:
 - `package.json` for dependencies and scripts
 - `tsconfig.json` for TypeScript settings
 - Build configuration (vite.config.ts, etc.)
-- `.eslintrc` for linting rules
+- `eslint.config.*` for linting rules (`.eslintrc*` in projects on ESLint 9 or older)
 - `.prettierrc` for formatting rules
 - Note path aliases and special configurations
 

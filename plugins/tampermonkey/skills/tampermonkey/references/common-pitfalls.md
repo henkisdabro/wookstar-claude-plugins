@@ -69,35 +69,15 @@ document.querySelector('#dynamic-content').textContent = 'Modified';
 
 **Right:**
 ```javascript
-// Use waitForElement pattern
 async function init() {
     const element = await waitForElement('#dynamic-content');
     element.textContent = 'Modified';
 }
 
-function waitForElement(selector, timeout = 10000) {
-    return new Promise((resolve, reject) => {
-        const el = document.querySelector(selector);
-        if (el) return resolve(el);
-
-        const observer = new MutationObserver((_, obs) => {
-            const el = document.querySelector(selector);
-            if (el) {
-                obs.disconnect();
-                resolve(el);
-            }
-        });
-
-        observer.observe(document.body, { childList: true, subtree: true });
-        setTimeout(() => {
-            observer.disconnect();
-            reject(new Error(`Timeout: ${selector}`));
-        }, timeout);
-    });
-}
-
 init();
 ```
+
+Copy `waitForElement` from [patterns.md](patterns.md), "Wait for Specific Element".
 
 ---
 
@@ -144,24 +124,25 @@ A `<script>` built with `document.createElement` is blocked on pages with a Cont
 
 ## Pitfall 6: Sandbox Context Confusion
 
-Without unsafeWindow, you can't access page variables.
+A script with a real `@grant` runs in a sandbox, so read page variables through `unsafeWindow`.
 
 **Wrong:**
 ```javascript
-// @grant none
+// @grant GM_setValue
 
 // Trying to access page's React app
-console.log(window.React);  // undefined in sandbox
+console.log(window.React);  // Not reliable: may be undefined in the sandbox
 ```
 
 **Right:**
 ```javascript
+// @grant GM_setValue
 // @grant unsafeWindow
 
 console.log(unsafeWindow.React);  // Works
 ```
 
-**Note:** `@grant none` disables the sandbox entirely (different approach).
+**Note:** `@grant none` disables the sandbox, so there `window` is the page's own and `window.React` works. Leave such a script as it is.
 
 ---
 

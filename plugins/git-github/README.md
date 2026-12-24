@@ -9,11 +9,11 @@ Commit, workflow and release conventions for Git and GitHub, built around one pr
 
 ## The action-version check
 
-`scripts/check_actions_versions.py` asks GitHub directly for each action's latest release and tags, and prints the ref to use: the moving major tag (`actions/checkout@v7`) when one exists, otherwise the full release tag to pin (`astral-sh/setup-uv@v10.2.0`, which stopped publishing major tags). It covers third-party actions, and `--validate` flags outdated refs, tags that do not exist and SHA pins in a workflow file.
+`skills/git-github/scripts/check_actions_versions.py` asks GitHub directly for each action's latest release and tags, and prints the ref to use: the moving major tag (`actions/checkout@v7`) when one exists, otherwise the full release tag to pin (`astral-sh/setup-uv@v10.2.0`, which stopped publishing major tags). It covers third-party actions, and `--validate` flags outdated refs, refs that do not exist, and SHA pins and branches to confirm by hand in a workflow file.
 
 ```bash
-uv run scripts/check_actions_versions.py --common
-uv run scripts/check_actions_versions.py --validate .github/workflows/ci.yml
+uv run skills/git-github/scripts/check_actions_versions.py --common
+uv run skills/git-github/scripts/check_actions_versions.py --validate .github/workflows/ci.yml
 ```
 
 ## Prerequisites

@@ -15,7 +15,7 @@ schema.json is the output of:
 Checks performed:
     - Required fields are present and non-empty
     - Values do not exceed a field's max_length
-    - Choice-field values are one of the field's options
+    - Choice-field values are one of the field's options, unless it takes other text
     - Unknown field names are reported
 
 Exit codes:
@@ -73,7 +73,7 @@ def validate(data: Dict[str, Any], schema: Dict[str, Any]) -> List[str]:
             errors.append(f"Field {name} exceeds max length {max_length}")
 
         options = field.get('options')
-        if options and str(value) not in [str(opt) for opt in options]:
+        if options and not field.get('accepts_other_text') and str(value) not in [str(opt) for opt in options]:
             errors.append(f"Field {name} value {value!r} not in options: {options}")
 
         if field.get('readonly') and name in data:

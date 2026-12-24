@@ -25,26 +25,28 @@ This file is a structured digest of the Wikipedia article used to build this ski
    The API needs a User-Agent header or it returns 403. Never strip `<ref>` tags with a
    non-greedy regex before reading a section: `<ref name="x"/>` opens a match that runs to
    the next `</ref>`, silently eating the bullets in between and inventing a mangled list.
-   Style patterns moved to a subpage on 2026-10-31 and markup to WP:AIMARKUP (which redirects to `Wikipedia:Signs_of_AI_writing/Markup`), so diff `Wikipedia:Signs_of_AI_writing/Style` and `/Markup` as well, from the subpage revision ids in the header. Read `Wikipedia_talk:Signs_of_AI_writing` for the Watching list in sources.md. The `?action=raw` form above needs a User-Agent; `index.php?title=...&action=raw` works.
+   Style patterns moved to a subpage on 2026-10-31 and markup to WP:AIMARKUP (which redirects to `Wikipedia:Signs_of_AI_writing/Markup`), so diff `Wikipedia:Signs_of_AI_writing/Style` and `/Markup` as well, from the subpage revision ids in the header. Read `Wikipedia_talk:Signs_of_AI_writing` for the Watching list in sources.md.
 2. Compare the fetched content against this digest below
 3. Look for: new patterns, removed patterns, renamed patterns, updated keywords, new examples, new model-era information
 4. Update the relevant reference files and this digest
 
 ---
 
-## Pattern Digest (as of 2026-10-04; see the 2026-11-06 changes for later moves)
+## Pattern Digest (as of 2026-12-07)
+
+The # (Wiki) column holds older section numbers, and the article has been reordered since. Match sections by name.
 
 ### Content Patterns
 
 | # (Wiki) | # (Skill) | Pattern Name | Key Signals |
 |-----------|-----------|--------------|-------------|
-| 5 | 1 | Undue emphasis on significance/legacy/broader trends | stands as, testament, pivotal, broader, indelible mark, evolving landscape |
+| 5 | 1 | Undue emphasis on significance/legacy/broader trends | stands as, testament, pivotal, broader, indelible mark, evolving landscape, forms part of the wider; "influenced discussions" subsection: has/have shaped conversations/discussions/debate about |
 | 6 | 2 | Undue emphasis on notability/attribution/media coverage | independent coverage, music/business/tech outlets, trade publications, cited/featured/profiled in; online presence subsection: maintains an active / a strong digital presence, social media presence |
 | 7 | 3 | Superficial analyses (-ing endings) | highlighting, ensuring, reflecting, symbolizing, contributing to, showcasing, valuable insights, align/resonate with |
-| 8 | 4 | Promotional/advertisement-like language | boasts, vibrant, nestled, featuring, diverse array, showcasing, exemplifies, commitment to |
 | 10 | 5 | Vague attributions and overgeneralisation | Experts argue, Industry reports, Some critics argue, Observers have cited |
 | new | 32 | Vague expression of connection or association | in connection with/to, connected with/to, in association with, associated with (WP:AICONNECT; moved here from "Language and grammar" on 2026-09-28 - the skill keeps it in language-patterns.md) |
 | 11 | 6 | Outline-like challenges and future prospects | Despite its..., Despite these challenges, Future Outlook |
+| - | 35 | Undue emphasis on identification by primary or tertiary sources (WP:AIIDENTIFY, from 2026 on) | databases/records/listings identify/list/describe X as, was identified by [source] as, is listed in, professional profile lists |
 | - | 2 (noted) | "Awards and recognition" section | X-and-Y section headings, "Awards and recognition" above all; far more common than in human writing even against promotional-tagged articles (strengthened 2026-09-28) |
 
 Note: Wiki section 9 ("Vague See Also sections") appears to have been removed from the article since the 2026-03-03 snapshot. It was Wikipedia-specific and was never included in the skill.
@@ -67,7 +69,6 @@ Note: Wiki section 9 ("Vague See Also sections") appears to have been removed fr
 | 23 | 14 | Overuse of boldface | mechanical bolding of terms |
 | 24 | 15 | Inline-header vertical lists | **Header:** description bullet points |
 | 25 | 17 | Emoji decoration | emojis on headings and bullet points |
-| 26 | 13 | Overuse of em dashes | excessive -- usage for dramatic effect. **Tagged by Wikipedia 2026-09 for possible demotion to Historical indicators** |
 | 27 | 25 | Unusual use of tables | small minimally formatted tables better as prose; also Markdown table syntax nested inside another markup's table. Strengthened 2026-09 from "in rare cases" |
 | 28 | 18 | Curly quotation marks and apostrophes | smart quotes (ChatGPT/DeepSeek trait; Gemini/Claude avoid) |
 | 29 | 27 | Subject lines pasted into content | email-style subject lines left in body |
@@ -78,24 +79,27 @@ Note: Wiki section 9 ("Vague See Also sections") appears to have been removed fr
 
 | Wiki subsection | # (Skill) | Pattern Name | Key Signals |
 |-----------------|-----------|--------------|-------------|
-| Use of Markdown | 30 | Markdown surviving into a non-Markdown destination | `## Heading`, `**bold**`, ` ```wikitext ` fences |
-| Internal formatting and reference markup bugs | 30 | Leaked chatbot citation artifacts | ChatGPT: contentReference, oaicite/oai_citation, turn0search0/turn0image0, `Example+1`, attributableIndex JSON, utm_source=chatgpt.com. Gemini: `[cite: 1]`, `[span_1](start_span)`. Grok: grok_card, grok_render_citation_card_json. DeepSeek: lenticular brackets, daggers. Perplexity: attached_file, ppl-ai-file-upload. Unclassified: `:::writing` |
+| Use of Markdown | 30 | Markdown surviving into a non-Markdown destination | `## Heading`, `### Heading`, `**bold**`, ` ```wikitext ` fences |
+| Internal formatting and reference markup bugs | 30 | Leaked chatbot citation artifacts | ChatGPT: contentReference, oaicite/oai_citation, turn0search0/turn0image0, `Example+1`, attributableIndex JSON, utm_source=chatgpt.com. Gemini: `[cite: 1]`, `[span_1](start_span)`, `<mark>` wrapping. Grok: grok_card, grok_render_citation_card_json. DeepSeek: lenticular brackets, daggers. Perplexity: attached_file, ppl-ai-file-upload. Unclassified: `:::writing` |
 | Broken wikitext | - | Wikipedia-specific; not included in skill |
 
 ### Communication Patterns
 
 | # (Wiki) | # (Skill) | Pattern Name | Key Signals |
 |-----------|-----------|--------------|-------------|
-| 32 | 19 | Collaborative communication artifacts | I hope this helps, Let me know, Here is a... |
-| 33 | 20 | Disclaimers about knowledge cutoffs, source availability, or recommended usage | as of my last knowledge update, based on available information, *[claim] should be treated as ... rather than ...*. Section renamed and usage disclaimers added 2026-09-28. Bare *as of [date]* removed by Wikipedia 2026-09 |
-| 34 | 28 | Phrasal templates and placeholder text | [Name], 2025-XX-XX, unfilled blanks |
+| 32 | 19 | Collaborative communication artifacts | I hope this helps, Let me know, Here is a..., [check/verify/confirm] ... before [publishing/submitting] |
+| 33 | 20 | Hedging disclaimers about source availability and recommended usage | Mid-2026 on: *[claim] should be [treated/presented] as ... rather than ...*, *does not [by itself] establish that*. 2024-25: source gaps, *based on available information*, *not widely available*. Bare *as of [date]* removed by Wikipedia 2026-09 |
+| 34 | 28 | Phrasal templates and placeholder text | [Name], 2025-XX-XX, unfilled blanks, example.com citations |
 | Edit summaries (4 subsections) | 34 | Procedural self-congratulation in change summaries | refined, streamlined, enhanced, ensured adherence to, preserved, retained, avoided, improved clarity and flow. Generalised from Wikipedia edit summaries to commit messages, PR descriptions, changelogs |
 
 ### Historical Indicators (Wiki section "Historical indicators")
 
 | Wiki subsection | # (Skill) | Pattern Name | Key Signals |
 |-----------------|-----------|--------------|-------------|
-| Didactic disclaimers (Nov 2022-2024) | 31 | Didactic disclaimers | it's important/critical/crucial to note/remember/consider, worth noting, may vary |
+| Promotional and advertisement-like language (2023-2025) | 4 | Promotional language | boasts, vibrant, nestled, featuring, diverse array, showcasing, exemplifies, commitment to |
+| Statements about knowledge cutoffs (2022-2023) | 20 (noted) | Knowledge-cutoff statements | as of my last knowledge update, up to my last training update |
+| Overuse of em dashes (2022-September 2026) | 13 | Em dash overuse | excessive -- usage for dramatic effect |
+| Didactic disclaimers (2023-2024; filed under hedging disclaimers) | 31 | Didactic disclaimers | it's important/critical/crucial to note/remember/consider, worth noting, may vary |
 | Section summaries | 31 | Section summaries | In summary, In conclusion, Overall |
 | Prompt refusal | 31 (noted) | Refusal boilerplate | as an AI language model, I cannot offer medical advice but |
 | Abrupt cut offs | 31 (noted) | Generation-limit truncation | text stops mid-sentence |
@@ -124,19 +128,9 @@ Captured in SKILL.md under "Clusters, not single hits": perfect grammar; mixed c
 
 ---
 
-## AI Vocabulary Era Breakdown (as of 2026-08-02)
+## AI Vocabulary Era Breakdown
 
-### 2023 to mid-2024 (GPT-4 era)
-
-Additionally, boasts, bolstered, crucial, delve, emphasizing, enduring, garner, intricate/intricacies, interplay, key, landscape, meticulous/meticulously, pivotal, underscore, tapestry, testament, valuable, vibrant
-
-### Mid-2024 to mid-2025 (GPT-4o era)
-
-align with, bolstered, crucial, emphasizing, enhance, enduring, fostering, highlighting, pivotal, showcasing, underscore, vibrant
-
-### Mid-2025 to mid-2026 (GPT-5 era)
-
-emphasizing, enhance, highlighting, showcasing, plus increased notability-related terms (independent coverage, media outlets)
+The lists for GPT-4, GPT-4o and GPT-5 are in [language-patterns.md](language-patterns.md) #7, and match Wikipedia word for word as of 2026-12-24. Compare against them there and correct them there.
 
 ### Mid-2026 and on (GPT-6) - not carried
 

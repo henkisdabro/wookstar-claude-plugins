@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "pdfplumber",
+#     "pdfplumber>=0.11.6",
 #     "pandas",
 #     "openpyxl",
 # ]
@@ -33,6 +33,7 @@ from typing import List, Optional
 
 try:
     import pdfplumber
+    from pdfplumber.utils.exceptions import PdfminerException
     import pandas as pd
 except ImportError as e:
     print(f"Error: missing dependency ({e.name}). Run this script with: uv run {__file__}",
@@ -88,7 +89,7 @@ def write_output(frames: List['pd.DataFrame'], output: Optional[str], fmt: str) 
                 df.to_excel(writer, sheet_name=f'Table{i}', index=False)
         return
 
-    csv_parts = [df.to_csv(index=False) for df in frames]
+    csv_parts = [df.to_csv(index=False, lineterminator='\n') for df in frames]
     csv_text = '\n'.join(csv_parts)
 
     if output:
@@ -153,7 +154,7 @@ Exit codes:
             }, indent=2))
         return 0
 
-    except ValueError as e:
+    except (ValueError, PdfminerException) as e:
         logger.error(f"Invalid input: {e}")
         return 2
 

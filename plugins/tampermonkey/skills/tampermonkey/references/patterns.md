@@ -106,11 +106,14 @@ function observeDOM(targetSelector, callback, options = {}) {
     return observer;
 }
 
-// Usage - watch for new posts
+// Usage - watch for new posts, added directly or inside a wrapper
+const seen = new WeakSet();
 observeDOM('#feed', (node, action) => {
-    if (node.matches('.post')) {
-        console.log('New post added:', node);
-        processPost(node);
+    for (const post of [node, ...node.querySelectorAll('.post')]) {
+        if (!post.matches('.post') || seen.has(post)) continue;
+        seen.add(post);
+        console.log('New post added:', post);
+        processPost(post);
     }
 });
 ```
@@ -217,6 +220,8 @@ function postHandler(params) {
 
 ### Inject HTML
 
+Throws "This document requires 'TrustedHTML' assignment" on sites that enforce Trusted Types, such as YouTube and Google Docs. There, build the nodes with `document.createElement` and `textContent`.
+
 ```javascript
 function injectHTML(targetSelector, html, position = 'beforeend') {
     const target = document.querySelector(targetSelector);
@@ -264,7 +269,7 @@ function replaceText(find, replace, root = document.body) {
 
     textNodes.forEach(node => {
         if (node.nodeValue.includes(find)) {
-            node.nodeValue = node.nodeValue.replace(new RegExp(find, 'g'), replace);
+            node.nodeValue = node.nodeValue.replaceAll(find, () => replace);
         }
     });
 }
@@ -284,8 +289,10 @@ function autoFill(fieldValues) {
     for (const [selector, value] of Object.entries(fieldValues)) {
         const field = document.querySelector(selector);
         if (field) {
-            field.value = value;
-            // Trigger change event for reactive frameworks
+            // React ignores a plain field.value = ...; the prototype's setter gets the change through
+            const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')?.set;
+            if (setter) setter.call(field, value);
+            else field.value = value;
             field.dispatchEvent(new Event('input', { bubbles: true }));
             field.dispatchEvent(new Event('change', { bubbles: true }));
         }
@@ -358,8 +365,8 @@ document.addEventListener('keydown', (e) => {
         saveAction();
     }
 
-    // Alt+D
-    if (e.altKey && e.key === 'd') {
+    // Alt+D - by code, because Option+D on a Mac gives the key '∂'
+    if (e.altKey && e.code === 'KeyD') {
         e.preventDefault();
         toggleDarkMode();
     }
@@ -382,7 +389,9 @@ document.addEventListener('keydown', (e) => {
     if (e.ctrlKey) parts.push('ctrl');
     if (e.altKey) parts.push('alt');
     if (e.shiftKey) parts.push('shift');
-    parts.push(e.key.toLowerCase());
+    // With Alt, macOS reports the character Option produces, so use the physical letter or digit
+    const physical = e.altKey && e.code.match(/^(?:Key|Digit)(.)$/);
+    parts.push((physical ? physical[1] : e.key).toLowerCase());
 
     const combo = parts.join('+');
     const shortcut = shortcuts.get(combo);
@@ -409,14 +418,19 @@ function tableToArray(tableSelector) {
     const table = document.querySelector(tableSelector);
     if (!table) return [];
 
-    const headers = Array.from(table.querySelectorAll('th')).map(th => th.textContent.trim());
-    const rows = Array.from(table.querySelectorAll('tbody tr'));
+    const cellTexts = row => Array.from(row.cells, cell => cell.textContent.trim());
+
+    // Headings: the first row of <thead>, or a first row made of <th> only
+    const first = table.rows[0];
+    const headRow = table.tHead?.rows[0]
+        ?? (first && Array.from(first.cells).every(cell => cell.tagName === 'TH') ? first : null);
+    const headers = headRow ? cellTexts(headRow) : [];
+    const rows = Array.from(table.querySelectorAll('tbody tr')).filter(row => row !== headRow);
 
     return rows.map(row => {
-        const cells = Array.from(row.querySelectorAll('td'));
         const obj = {};
-        cells.forEach((cell, i) => {
-            obj[headers[i] || `col${i}`] = cell.textContent.trim();
+        cellTexts(row).forEach((text, i) => {
+            obj[headers[i] || `col${i}`] = text;
         });
         return obj;
     });

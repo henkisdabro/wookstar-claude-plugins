@@ -29,7 +29,7 @@ Done when you have one engine and one command for each input file.
 
 **lit** - run it through `uvx --from liteparse lit`, which needs nothing installed beyond uv. For repeated use, `uv tool install liteparse` puts `lit` on PATH. A bare `lit` on PATH may be LLVM's test runner instead - `lit --help` from LiteParse opens with "OSS document parsing tool"; `uvx --from liteparse lit` sidesteps the clash.
 
-**docparse** - check with `docparse --help`. If it is missing:
+**docparse** - check with `docparse --help`. If it is missing, show the user this command and let them choose - it downloads and runs an installer that writes to their home folder:
 
 ```bash
 curl -fsSL https://www.sunholo.com/ailang-parse/install.sh | sh   # installs the AILANG runtime and links docparse into ~/.local/bin
@@ -45,8 +45,8 @@ Done when the command for step 1 prints help without error.
 
 ```bash
 uvx --from liteparse lit parse file.pdf --format json --extract-blocks -o out.json   # headings, tables, lists with bounding boxes
-uvx --from liteparse lit parse file.pdf --target-pages "1-5,10" -o out.md
-uvx --from liteparse lit parse scan.pdf --ocr-language eng --dpi 300 -o out.md       # OCR engages on pages with no text
+uvx --from liteparse lit parse file.pdf --target-pages "1-5,10" --format markdown -o out.md
+uvx --from liteparse lit parse scan.pdf --ocr-language eng --dpi 300 --format markdown -o out.md   # OCR engages on pages with no text
 uvx --from liteparse lit batch-parse ./in ./out --recursive --extension pdf
 uvx --from liteparse lit screenshot file.pdf -o ./shots --target-pages "1,3"        # page images to look at
 ```
@@ -60,7 +60,7 @@ docparse report.docx                         # writes <name>.json and <name>.md 
 docparse *.eml --output-dir parsed/          # several files or a folder in one call compiles once - much faster than a loop
 docparse slides.pptx --describe              # AI descriptions of embedded images
 docparse report.docx --summarize             # AI summary
-docparse file.pdf --pdf-backend ai --ai MODEL   # multimodal AI parse; default model gemini-2.5-flash
+docparse file.pdf --pdf-backend ai --ai MODEL   # multimodal AI parse; `docparse --help` names the default model
 docparse in.docx --convert out.html          # targets: html docx pptx xlsx odt odp ods md qmd
 docparse notes.md --convert report.docx --reference-doc template.docx
 ```

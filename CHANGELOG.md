@@ -4,6 +4,141 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+Fixes in almost every plugin, after a review of the whole marketplace. Most need only the usual update. Check this list for the ones that ask something of you:
+
+| If you | Do this |
+|---|---|
+| Copied a script template from `google-ads-scripts` or `google-apps-script`, or a slide theme from `quarto-revealjs` | Copy it again. Updating a plugin does not change files you already copied. |
+| Sent out single pages made with the `split_pdf.py` script in `documents` | Split them again: the old files could carry other pages of the original, out of sight. |
+| Use `mcp-n8n` with an n8n on your own machine or network | Run `/plugin configure mcp-n8n@wookstar-claude-plugins` and set `n8n_security_mode`. |
+| Use `mcp-coingecko` | Install [Deno](https://deno.com) if you do not have it. |
+| Ran the upgrade script and lost contact with your MikroTik router | Set the port back with `/plugin configure mcp-mikrotik@wookstar-claude-plugins`: the script could change a working 22 to 2200. |
+
+### Added
+
+- `react-best-practices` 1.2.0: corrections for 23 of Vercel's rules whose "Correct" example fails or misleads. Among them: `ssr: false` in a layout breaks the Next.js build, a `useTransition` search can show results for an old query, and `requestIdleCallback` needs a fallback in Safari. The notes also list the lowest React version that five features need.
+- `react-best-practices` 1.2.0: a trigger eval, as every other model-invoked skill has. (#24)
+- `tutor` 1.1.0: three things in the Herdr panel no longer need the mouse. `?` asks for a hint, `v` folds or unfolds the last verdict, and Enter on the closing screen goes back to your topics.
+
+### Changed
+
+- `documents` 2.1.0: `fill_form.py --validate` makes the same checks as `validate_form.py`, so it also stops on a value that is not among a dropdown's options and on a read-only field. A dropdown that accepts free text takes any value.
+- `documents` 2.1.0: a damaged PDF gives exit code 2 from the PDF scripts, as documented, instead of 3. `validate_pdf.py` still gives 4.
+- `documents` 2.1.0: when `docparse` is missing, Claude shows you the install command and lets you choose, instead of running it.
+- `humanise` 4.8.0: saved voice profiles have moved to the plugin's data folder, so they survive updates. They used to sit inside the installed version's folder, which Claude Code deletes 14 days after an update. The first start after this update copies any that are still there. Uninstalling the plugin deletes the data folder unless you add `--keep-data`.
+- `mcp-mikrotik` 2.1.0: the server moves from 0.27.0.0 to 0.40.0.0 and has about 300 tools instead of 220, among them certificates, PPP, VPN clients, ping and traceroute. Many write to the router, so keep reviewing each call.
+- `mcp-n8n` 2.1.0: the server no longer sends usage data and workflow structures to its author. Upstream has this on by default; the plugin turns it off.
+- `mcp-perplexity` 2.1.0: the server moves from 1.3.0 to 1.5.0. A fifth tool, `perplexity_context`, reads the pages at URLs you give it. Like the others, it is billed to your key.
+- `message` 4.7.0: the preview hook now runs for **any `*.fragment.md` file Claude writes or edits**, with or without the skill, in resumed sessions too. Before, a resumed session could hand you the link to an older draft.
+- `message` 4.7.0: each draft has its own state file under `.claude/.message-previews/`. The old `.message-preview-url`, `.message-preview-note` and `.message-previews.json` are deleted on the first run; if your `.gitignore` names them, add the new folder.
+- `message` 4.7.0: a word in angle brackets that is not HTML (`<name>`, `List<String>`), an image path with a bare space, and a `cc` written as a YAML list are build errors that say how to write them. Before, the text, the image or the people in copy went missing without a word.
+- `message` 4.7.0: the preflight no longer installs Bun by itself. It prints the command, and Claude asks you first.
+- `message` 4.7.0: the preview remembers your choice between Gmail and the mail app, and between X Free and Premium, for the next draft.
+- `model-id-upgrade` 1.2.0: "0 hits" means the files were read. A folder that does not exist is an error, unreadable paths are listed with exit code 2, and files that git ignores, such as `.env.local`, are scanned.
+- `tutor` 1.1.0: a partly right answer, or one that needed a hint, marks the idea for a recheck, as a wrong answer does. Before, it could still show as retained. A right guess earns no credit, as before, and no longer counts as a miss.
+- `tutor` 1.1.0: a mock test waits until the one under way is finished, and `queue` takes a mock's questions from a file only (`--paper`), which keeps the answer key out of the command.
+- Plugins dropped before 8.0.0 (`productivity`, `marketing`, `utilities`, `git-worktrees`, `claudecode`, `ultimate-skill-creator`, `gemini-cli-headless`, `lsp-tailwind`) are removed cleanly instead of showing a "not found in marketplace" error, and `humanizer` becomes `humanise` by itself.
+
+### Fixed
+
+- `developer` 4.0.2: `/containerize` checks the Compose file without printing its credentials.
+- `developer` 4.0.2: `/execute-prp` no longer hangs on a watch-mode test. It runs the test once, and lists the manual checks for you at the end.
+- `developer` 4.0.2: new PRPs carry the success criteria you agreed to and use your project's own commands, instead of npm scripts and ready-made ticks from the template.
+- `developer` 4.0.2: the `fifteen-factor-app` examples work on Spring Boot 4, and its starter files work together: Compose reaches its own database and Redis, CI signs in before it pushes the image, and tracing follows `OTEL_EXPORTER_OTLP_ENDPOINT`.
+- `developer` 4.0.2: the uv Dockerfile from `/containerize` stops the build when the image lacks the Python your project needs. It used to build an image that failed at start.
+- `documents` 2.1.0: a page split from a PDF no longer carries other pages inside the file, which happened when it had links or buttons to them. If you sent out single pages, split them again. Split form pages also keep their fields.
+- `documents` 2.1.0: filling `name` no longer fills `spouse.name` as well, and a name the form does not have is reported instead of counted as written.
+- `documents` 2.1.0: flattening locks every field. Fields inside a group, such as `person.name`, could stay editable.
+- `documents` 2.1.0: dropdowns that pair a stored value with a label (`US`, "United States") can be validated and filled, and the page shows the label. (#21)
+- `documents` 2.1.0: more forms fill correctly: fields that take their type from a group are written, a value that is too long is refused, `null` leaves a field as it is, and you get a warning when the form's font lacks a letter.
+- `documents` 2.1.0: merging filled copies of one form keeps every copy's values. The later copies' fields get a prefix such as `copy2.`.
+- `documents` 2.1.0: PDFs with AES encryption open, CSV files made on Windows have no doubled line endings, and the OCR and `lit` commands in the instructions run as written.
+- `ffmpeg` 1.0.3: converting between MP4, MKV and MOV, or adding subtitles, keeps every audio and subtitle track. Before, a second language was dropped without a word.
+- `ffmpeg` 1.0.3: background music no longer halves the volume of the video's own sound, and the fade-out recipes say how to set the time, so longer tracks do not go silent halfway.
+- `ffmpeg` 1.0.3: for text and burnt-in subtitles on a Mac, the skill says to install `ffmpeg-full`, because Homebrew's `ffmpeg` is built without those filters.
+- `ffmpeg` 1.0.3: slideshows, stacked videos and joined clips accept inputs of different sizes, and Ken Burns clips, storyboards and everyday encodes keep the picture's shape.
+- `ffmpeg` 1.0.3: H265 files open in QuickTime and on iOS, AVI files are no longer encoded at the lowest quality, and trims from long files are much faster and just as exact.
+- `git-github` 1.1.0: the action check reports an old full pin. `v7.0.0` passed as current when `v7.1.0` was out. (#22)
+- `git-github` 1.1.0: branches and tags without a `v` are no longer called missing. `dtolnay/rust-toolchain@stable` is listed for you to confirm, and `1.2.3` style tags are compared like any other version.
+- `google-ads-scripts` 1.2.0: the campaign optimiser no longer reports budget changes it did not make. Campaigns on a shared budget are listed as `SKIPPED`, in a dry run as well, and every change shows the old and new amount.
+- `google-ads-scripts` 1.2.0: the bid manager keeps to its 25% change per run for bids outside the limits you set. A bid of 40 with a maximum of 10 dropped to 10 in one run; now it goes to 30 first.
+- `google-ads-scripts` 1.2.0: the optimiser's `LOW_ROAS_THRESHOLD` comment says what the setting does: below it the campaign is **paused**, not given a smaller budget. If you raised it to trim budgets, check your copy.
+- `google-ads-scripts` 1.2.0: the weekend budget and bid reduction examples start as a dry run, converting to micros no longer comes out one short (2.01 gave 2009999), and Claude knows that `AdsApp.mutate` can create campaigns. (#23)
+- `google-analytics` 3.1.1: the BigQuery funnel query no longer loses sessions when two steps arrive in one request or a step is repeated. Every step after the first came out too low.
+- `google-analytics` 3.1.1: BigQuery session counts leave out events without a client or session ID, which counted as extra sessions. The skill also says that the export can hold events from visitors who denied consent, and how to filter them out.
+- `google-analytics` 3.1.1: Claude asks before any change made through the Analytics MCP server too. The skill called that server read-only, but its `--allow-write` option lets it create dimensions, key events and annotations.
+- `google-analytics` 3.1.1: cost estimates work on Google's remote BigQuery MCP server without the `bq` command, and the README points to the login that works with the Analytics MCP server.
+- `google-analytics` 3.1.1: Google's changes up to 24 December 2026 are covered, two Analytics 360 limits are corrected, and questions about gtag.js or linking BigQuery reach the right skill.
+- `google-apps-script` 1.1.2: code for recurring events, document headings and tables, event guests, reminders, starred mail and HTML mail uses methods that exist. The reference listed several that Apps Script does not have.
+- `google-apps-script` 1.1.2: the permissions advice covers what a script calls, with a table of which call needs which scope.
+- `google-apps-script` 1.1.2: the sheet template reports the right row numbers after a blank row, stops above `MAX_ROWS_TO_PROCESS` instead of dropping the rest, and leaves the spreadsheet unchanged in a dry run.
+- `google-apps-script` 1.1.2: the caching, error handling, form and edit trigger examples work as described, and the description no longer lists Slides, which the skill does not cover.
+- `google-tagmanager` 3.1.1: the glossary says that one Google tag can serve several destinations, and that changing its settings affects all of them.
+- `google-tagmanager` 3.1.1: covers Google's November and December 2026 changes: each Google tag becomes a Tag Manager container, unsupported installations are upgraded in January 2027, and web containers have built-in country and region variables.
+- `google-tagmanager` 3.1.1: scripts that call the API wait on HTTP 403 with a quota message, as Google documents, not HTTP 429. Consent advice for Custom HTML tags no longer names functions they cannot call.
+- `google-analytics` 3.1.1 and `google-tagmanager` 3.1.1: the one-time notice about the removed MCP servers opens with "Upgraded from an earlier version?", so a new user knows it is not for them.
+- `humanise` 4.8.0: the worked examples no longer invent facts. Several added a survey, a date or a founder that the original never mentioned.
+- `humanise` 4.8.0: the emoji and curly quote examples show emoji and curly quotes again, and the word lists that date a text to a model match Wikipedia's.
+- `lsp-css` 1.0.3: Tailwind's `@theme`, `@apply`, `@utility` and `@tailwind` no longer give warnings.
+- `lsp-json` 1.2.0: `package.json`, `tsconfig.json` and Wrangler config are checked against their schemas, so you may see errors that were missed before. Comments and trailing commas in `tsconfig.json`, `jsconfig.json`, `devcontainer.json` and `.vscode/*.json` are no longer reported.
+- `lsp-yaml` 1.1.3: CloudFormation tags such as `!Ref` and `!Sub` no longer give errors.
+- `lsp-bash` 1.0.3, `lsp-css` 1.0.3, `lsp-html` 1.0.3, `lsp-json` 1.2.0 and `lsp-yaml` 1.1.3: the READMEs and descriptions list only what Claude Code uses, so no completions, formatting or Kubernetes detection, and `lsp-html` is described as checking the CSS and JavaScript in a page, not its HTML.
+- `mcp-coingecko` 2.0.2: the README says that the plugin needs [Deno](https://deno.com); without it every price request fails. Three settings the server ignored are replaced by one that limits it to read operations.
+- `mcp-excalidraw` 1.0.2: the README and description say that diagrams appear in claude.ai and the Claude desktop app, not in Claude Code.
+- `mcp-google-workspace` 3.0.1: the server moves from 2.4.0 to 2.10.2, with the same 38 tools. Gmail links open the right account when you are signed in to several, a copied Drive file lands in your My Drive, and calendar times without a time zone convert correctly. The README's command for adding Docs, Sheets and other services passes your Google credentials.
+- `mcp-mikrotik` 2.1.0: Claude no longer reports a change as made when the router refused it, changing the DNS servers no longer stops the router answering DNS for your network, and passwords and comments with quotes, `\` or `$` are stored as typed. The README says to use the server only over a trusted network or VPN, and why.
+- `mcp-n8n` 2.1.0: works with an n8n on your own machine or network. Set the new `n8n_security_mode` to `moderate` for localhost, or `permissive` for private and Tailscale addresses. Nothing to do if your n8n has a public address.
+- `mcp-open-meteo` 1.0.3: README without the repeated sections.
+- `mcp-perplexity` 2.1.0: a search no longer fails when one of its results has no date.
+- `media-tools` 1.1.0: a YouTube search that fails says so and exits 1. A blocked request or an outdated yt-dlp was reported as "No results found".
+- `media-tools` 1.1.0: `--months 12` keeps videos from the oldest days of the period, and results say how many hits they were picked from, since "most viewed" means most viewed among those.
+- `media-tools` 1.1.0: captions are found in any language, and one made by a person is preferred to an automatic one. The transcribe skill says that both Whisper engines need ffmpeg.
+- `message` 4.7.0: when an edit breaks a draft, Claude is told and the open page shows the error. Before, the old text stayed on screen, ready to copy.
+- `message` 4.7.0: two drafts written at the same moment no longer get each other's link, and an edit made while the page loads is no longer missed.
+- `message` 4.7.0: code keeps its indentation in Gmail and the mail app, column alignment works there, and lists, tables and headings no longer lose content or show stray asterisks in chat apps.
+- `message` 4.7.0: `"Doe, Jane" <jane@example.com>` opens as one recipient, `;` separates recipients, and quotes round a subject are no longer sent.
+- `message` 4.7.0: the X counter counts links written without `https://`, and never cuts a link in two.
+- `message` 4.7.0: scripts inside a draft's raw HTML no longer run in the preview.
+- `message` 4.7.0: on a tailnet without HTTPS you get the link that enables it instead of an address that does not work. On Windows and WSL, Open uses the web version when the desktop app is missing.
+- `message` 4.7.0: the preview is easier to use on a phone, by keyboard and with a screen reader.
+- `model-id-upgrade` 1.2.0: the scan finds old names it missed, such as an ID at the end of a sentence or "Claude 3.5 Sonnet" in text, and flags made-up forms of the current model.
+- `model-id-upgrade` 1.2.0: live code is no longer filed as history because of its name (`historyStore.ts`, `backup_job.py`), and neither are chezmoi dotfiles.
+- `model-id-upgrade` 1.2.0: before it changes a Bedrock ID, Claude checks that the new model is offered with the same region prefix, and asks you when it is not.
+- `prune-tests` 1.0.10: the README describes what the skill does today: it breaks the code for every deletion, not only for doubtful ones, and it has no lint step.
+- `quarto-revealjs` 1.0.2: in both bundled themes, big text no longer runs off the right edge, slides sit in the centre, text stays readable on a slide with the opposite background, and the title slide gets its own size and colours.
+- `quarto-revealjs` 1.0.2: Mermaid labels are no longer cut off. They stay on one line; use `<br/>` to break a long one.
+- `quarto-revealjs` 1.0.2: the technical-talk template no longer prints the diagram's source on the slide, and its code walkthrough highlights the right lines.
+- `quarto-revealjs` 1.0.2: corrected guidance on showing and wrapping code, positioned images, backgrounds, slide number formats and the blackout key. Every block in the YAML options reference now renders when pasted.
+- `react-best-practices` 1.2.0: the local notes are read in every React project, not only with Next.js or React Compiler, and React Compiler is recognised in current Vite projects.
+- `react-best-practices` 1.2.0: `'use cache: private'` is no longer suggested in place of a cache shared across requests.
+- `react-best-practices` 1.2.0: reviews rank a finding by the rule's own impact level, so a server action without authentication is reported as CRITICAL.
+- `shopify-developer` 3.1.1: Liquid comments in the examples no longer show up on your storefront. They used `{# ... #}`, which Liquid prints as text; they now use `{% # ... %}`. If you pasted an example into a theme, check it for these.
+- `shopify-developer` 3.1.1: the App Store checklist covers expiring offline access tokens. Public apps without them are delisted on 1 January 2027.
+- `shopify-developer` 3.1.1: examples that failed or printed nothing now work: pagination, table rows, metaobjects, the page title, the Core Web Vitals script and the hero section.
+- `shopify-developer` 3.1.1: filters, object properties and setting types that Shopify does not have are gone, such as the `limit` filter and the `boolean` setting.
+- `shopify-developer` 3.1.1: Claude knows that a Liquid loop stops at 50 items, that `paginate` and not `limit` reduces the data loaded, and which header a private Storefront token needs. Theme blocks and section groups are covered.
+- `tampermonkey` 2.1.2: the header template has no notes after its values. Violentmonkey, and possibly Tampermonkey, read them as part of the `@match` or `@grant`, so a script copied as shown matched no page.
+- `tampermonkey` 2.1.2: TypeScript builds keep the `==UserScript==` header, which esbuild strips from the source.
+- `tampermonkey` 2.1.2: auto-fill works on React forms, the panel example works on sites that refuse HTML strings, such as YouTube, and Alt shortcuts work on a Mac.
+- `tampermonkey` 2.1.2: request examples no longer hang on an empty reply or a timeout, and cookie and tab examples save and delete in the right place.
+- `tampermonkey` 2.1.2: corrected advice on `@match`, `@include`, `@grant none`, version numbers and redirect rules. "Allow User Scripts" is now the first check for a script that does not run.
+- `tutor` 1.1.0: recalling an idea the day after a miss, a hint or a guess no longer counts as remembering it for the whole gap, and a wrong answer while going over a mock no longer sets its schedule back.
+- `tutor` 1.1.0: a mock question with an impossible or missing answer key is refused before the test, instead of being marked wrong whatever you pick.
+- `tutor` 1.1.0: one damaged topic file, such as after a git conflict, no longer stops every other topic. The tutor names the file.
+- `tutor` 1.1.0: the panel shows the right question, progress bar, review count and "last practised" day, and a mock you carried on elsewhere keeps its newer answers.
+- `tutor` 1.1.0: small grey text in the panel's light theme is easier to read, cards keep their edge with long names and with Chinese or Japanese text, and the figure on a printable sheet can be read on a phone.
+- `typst` 1.0.2: reference examples that failed to compile now work on Typst 0.15.1, among them counters and `target()`, outline leader dots, amounts and numbers in tables, and the B and C paper sizes.
+- `typst` 1.0.2: examples that compiled but gave the wrong result are right: equations restart in each section, a running header names the chapter its page belongs to, and a restyled heading stays apart from the next paragraph.
+- `typst` 1.0.2: alt text goes on the image instead of the figure, so it is no longer lost in HTML export. The skill also says what a PDF/UA export does not check, such as whether a language is set.
+- Upgrade script: a retired plugin is uninstalled only after its official replacement is installed. If the install fails, run the script again and it retries.
+- Upgrade script: it no longer changes a working `mcp-mikrotik` from port 22 to 2200.
+- Upgrade script: plugins that are no longer published are uninstalled instead of failing on every run, and commands for project and local installs are listed per project, with the folder to run them in.
+- README and `MIGRATION.md`: the prerequisites name everything a plugin needs, committed team settings are described as adding the marketplace but not installing the plugins, and steps that 8.1.0 made unnecessary are gone.
+
+### Removed
+
+- `google-ads-scripts` 1.2.0: `TARGET_ROAS` is gone from the bid manager, because it never changed a bid. `HIGH_ROAS_THRESHOLD` and `LOW_ROAS_THRESHOLD` decide, and the report email prints them.
+
 ## [8.3.1] - 2026-12-23
 
 No action needed. Update `tutor` to pick up the fixes: `claude plugin marketplace update wookstar-claude-plugins`, then `claude plugin update tutor@wookstar-claude-plugins`, and restart Claude Code.

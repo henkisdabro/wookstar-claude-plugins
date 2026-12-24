@@ -1,6 +1,6 @@
 # GA4 pitfalls
 
-Each line is the wrong move, then the right one. Read the group for the task in hand. The pitfalls listed in SKILL.md apply to every task and are not repeated here. Terms are defined in [glossary.md](glossary.md); numbers are in [limits.md](limits.md).
+Each line is the wrong move, then the right one. Read the group for the task in hand. The pitfalls listed in SKILL.md apply to every task as well. Terms are defined in [glossary.md](glossary.md); numbers are in [limits.md](limits.md).
 
 ## Designing and sending events
 
@@ -55,7 +55,6 @@ Each line is the wrong move, then the right one. Read the group for the task in 
 
 ## Server-side sending
 
-- Minting a new `client_id` on the server -> reuse the browser's, or the event belongs to a new user with no session, geography or device.
 - Omitting `session_id` and `engagement_time_msec` -> the event shows in some reports but not in sessions, engagement or Realtime.
 - Sending `analytics_storage` or lower-case values in the Measurement Protocol `consent` object -> it takes only `ad_user_data` and `ad_personalization`, each `GRANTED` or `DENIED`.
 - Sending `session_start`, `first_visit` or `user_engagement` from a server -> reserved; a new `session_id` starts the session.

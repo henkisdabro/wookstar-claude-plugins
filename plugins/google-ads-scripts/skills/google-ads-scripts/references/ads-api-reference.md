@@ -143,7 +143,7 @@ campaign.enable();
 campaign.createNegativeKeyword('[free shoes]');   // [exact], "phrase", plain = broad
 ```
 
-Filter by channel with `campaign.advertising_channel_type = SEARCH` (also `DISPLAY`, `SHOPPING`, `VIDEO`, `PERFORMANCE_MAX`, `DEMAND_GEN`, and others). Performance Max, Shopping and Video campaigns have their own selectors: `AdsApp.performanceMaxCampaigns()`, `AdsApp.shoppingCampaigns()`, `AdsApp.videoCampaigns()`.
+`AdsApp.campaigns()` returns Search and Display campaigns only; a condition for any other channel matches nothing and raises no error. Tell the two apart with `campaign.advertising_channel_type = SEARCH` or `DISPLAY`. Performance Max, Shopping and Video campaigns have their own selectors: `AdsApp.performanceMaxCampaigns()`, `AdsApp.shoppingCampaigns()`, `AdsApp.videoCampaigns()`. GAQL reads every channel (`SHOPPING`, `VIDEO`, `PERFORMANCE_MAX`, `DEMAND_GEN` and others).
 
 ---
 

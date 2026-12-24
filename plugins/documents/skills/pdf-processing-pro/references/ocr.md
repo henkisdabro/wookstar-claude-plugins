@@ -1,6 +1,6 @@
 # OCR for scanned PDFs
 
-`validate_pdf.py` warns "No text layer found" when a PDF needs OCR.
+`validate_pdf.py` warns "No text layer found" when a PDF needs OCR. The ocr skill is the first choice: one command, and its output keeps the pages and gains a text layer the other scripts can read. Use the loop below only when you need your own image clean-up or per-word confidence; it writes plain text.
 
 ## Prerequisites
 

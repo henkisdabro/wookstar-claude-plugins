@@ -14,14 +14,15 @@ import json
 import shutil
 import subprocess
 import sys
-from datetime import datetime, timedelta
+
+MAX_FETCH = 50
 
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Search YouTube via yt-dlp")
     parser.add_argument("query", help="Search keywords or topic")
     parser.add_argument("-n", "--max-results", type=int, default=10,
-                        help="Maximum results to return (default: 10)")
+                        help=f"Maximum results to return (default: 10, at most {MAX_FETCH})")
     parser.add_argument("--months", type=int, default=None,
                         help="Only videos uploaded in the last N months (implies --full)")
     parser.add_argument("--sort", choices=["relevance", "date", "views"], default="relevance",
@@ -37,25 +38,37 @@ def parse_args():
     return parser.parse_args()
 
 
-def run_ytdlp(cmd: list[str], timeout: int) -> str:
+def run_ytdlp(cmd: list[str], timeout: int) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         sys.exit(f"ERROR: search timed out after {timeout} seconds")
 
 
+def exit_if_failed(results: list[dict], done: subprocess.CompletedProcess, filtered_out: bool = False):
+    """Stop when yt-dlp failed and gave no rows. With --ignore-errors it can also fail beside good rows,
+    or beside videos that it read and then left out for their date."""
+    if done.returncode and not results:
+        reason = (done.stderr.strip().splitlines() or [f"exit code {done.returncode}"])[-1]
+        if not filtered_out:
+            sys.exit(f"ERROR: yt-dlp failed: {reason}")
+        print(f"NOTE: yt-dlp could not read every video: {reason}", file=sys.stderr)
+
+
 def run_search_fast(query: str, fetch_count: int) -> list[dict]:
     """One request: metadata from the search results page (no upload dates)."""
-    out = run_ytdlp([
+    done = run_ytdlp([
         "yt-dlp", f"ytsearch{fetch_count}:{query}",
         "--flat-playlist", "--dump-single-json",
         "--no-warnings", "--ignore-errors", "--socket-timeout", "15",
     ], timeout=60)
     try:
-        data = json.loads(out)
+        data = json.loads(done.stdout)
     except json.JSONDecodeError:
-        return []
-    return data.get("entries", []) if isinstance(data, dict) else []
+        data = None
+    results = data.get("entries", []) if isinstance(data, dict) else []
+    exit_if_failed(results, done)
+    return results
 
 
 def run_search_full(query: str, fetch_count: int, months: int | None) -> list[dict]:
@@ -64,15 +77,18 @@ def run_search_full(query: str, fetch_count: int, months: int | None) -> list[di
         "yt-dlp", f"ytsearch{fetch_count}:{query}",
         "--dump-json", "--no-download",
         "--no-warnings", "--ignore-errors", "--socket-timeout", "15",
+        "--print", "pre_process:read %(id)s",  # a line per video read, also when --dateafter drops it
     ]
     if months is not None:
         cmd += ["--dateafter", f"today-{months}months"]
+    done = run_ytdlp(cmd, timeout=300)
     results = []
-    for line in run_ytdlp(cmd, timeout=300).splitlines():
+    for line in done.stdout.splitlines():
         try:
             results.append(json.loads(line))
         except json.JSONDecodeError:
             continue
+    exit_if_failed(results, done, filtered_out="read " in done.stdout)
     return results
 
 
@@ -129,16 +145,10 @@ def extract_fields(video: dict, full_mode: bool) -> dict:
 
 
 def apply_filters(results: list[dict], args, full_mode: bool) -> list[dict]:
-    date_cutoff = None
-    if args.months is not None:
-        date_cutoff = (datetime.now() - timedelta(days=args.months * 30)).strftime("%Y%m%d")
-
     filtered = []
     for video in results:
         v = extract_fields(video, full_mode)
         if v["live_status"] in ("is_live", "is_upcoming"):
-            continue
-        if date_cutoff and v["upload_date"] and v["upload_date"] < date_cutoff:
             continue
         if args.channel and args.channel.lower() not in v["channel"].lower():
             continue
@@ -159,9 +169,10 @@ def apply_filters(results: list[dict], args, full_mode: bool) -> list[dict]:
     return filtered[:args.max_results]
 
 
-def print_markdown(results: list[dict], query: str, months: int | None, full_mode: bool):
+def print_markdown(results: list[dict], query: str, months: int | None, full_mode: bool, fetch_count: int):
     date_label = f"last {months} months" if months else "any date"
-    print(f'\n## YouTube Search: "{query}" ({len(results)} results, {date_label})\n')
+    print(f'\n## YouTube Search: "{query}" ({len(results)} results, {date_label}, '
+          f'from the top {fetch_count} by relevance)\n')
     if not results:
         print("No results found matching the criteria.")
         return
@@ -189,7 +200,10 @@ def main():
                  "or see https://github.com/yt-dlp/yt-dlp#installation")
 
     full_mode = args.full or args.months is not None or args.sort == "date"
-    fetch_count = min(args.max_results * 3, 50)  # over-fetch to survive filtering
+    fetch_count = min(args.max_results * 3, MAX_FETCH)  # over-fetch to survive filtering
+    if args.max_results > MAX_FETCH:
+        print(f"NOTE: a search covers at most {MAX_FETCH} videos, so -n {args.max_results} returns {MAX_FETCH} or fewer",
+              file=sys.stderr)
 
     if full_mode:
         results = run_search_full(args.query, fetch_count, args.months)
@@ -200,7 +214,7 @@ def main():
     if args.json:
         print(json.dumps(filtered, indent=2, ensure_ascii=False))
     else:
-        print_markdown(filtered, args.query, args.months, full_mode)
+        print_markdown(filtered, args.query, args.months, full_mode, fetch_count)
 
 
 if __name__ == "__main__":

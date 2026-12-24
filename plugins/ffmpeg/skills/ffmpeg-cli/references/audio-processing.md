@@ -48,16 +48,17 @@ Mix video's existing audio with a new audio file at lower volume:
 
 ```sh
 ffmpeg -i video.mp4 -i music.mp3 \
-  -filter_complex "[1:a]volume=0.2[a1];[0:a][a1]amix=inputs=2:duration=shortest" \
+  -filter_complex "[1:a]volume=0.2[a1];[0:a][a1]amix=inputs=2:duration=shortest:normalize=0" \
   -shortest -map 0:v -c:v copy -c:a aac output.mp4
 ```
 
 - [`volume=0.2`](https://trac.ffmpeg.org/wiki/AudioVolume) - lowers music volume to 20%
 - [`amix=inputs=2`](https://ffmpeg.org/ffmpeg-filters.html#amix) - mixes two audio streams
+- `normalize=0` - keeps the video's own sound at full level. By default `amix` lowers every input, here by half. If both inputs are loud the sum can clip: lower `volume` further
 - `duration=shortest` - output audio as short as shortest input
 - `-shortest` - still required to control final video length
 
-Without volume change, simplify the filter to:
+To mix both at equal level, each lowered by half so that the sum cannot clip:
 
 ```sh
 -filter_complex "[0:a][1:a]amix=inputs=2:duration=shortest"
@@ -67,7 +68,7 @@ Without volume change, simplify the filter to:
 
 ## Combine two MP3 tracks
 
-Fade out first track, fade in second, concatenate:
+Fade out first track, fade in second, concatenate. This example is for a 5-second first track:
 
 ```sh
 ffmpeg -i track1.mp3 -i track2.mp3 \
@@ -78,7 +79,7 @@ ffmpeg -i track1.mp3 -i track2.mp3 \
 [`afade`](https://ffmpeg.org/ffmpeg-filters.html#afade-1) parameters:
 
 - `t=out` / `t=in` - fade type
-- `st=2` - start time in seconds
+- `st=2` - start time in seconds. For a fade-out, set it to the track's length minus `d`; everything after the fade is silent. Get the length with `ffprobe -v error -show_entries format=duration -of csv=p=0 track1.mp3`
 - `d=3` - duration in seconds
 
 [`concat=n=2:v=0:a=1`](https://ffmpeg.org/ffmpeg-filters.html#concat) - concatenate 2 audio streams, no video (`v=0`).
@@ -97,7 +98,7 @@ ffmpeg -i track1.mp3 -i track2.mp3 \
 
 ## Change audio format
 
-MP3 to WAV pcm_s32le (unsigned 32-bit little-endian), mono, 48kHz:
+MP3 to WAV pcm_s32le (signed 32-bit little-endian), mono, 48kHz:
 
 ```sh
 ffmpeg -i input.mp3 -acodec pcm_s32le -ac 1 -ar 48000 output.wav

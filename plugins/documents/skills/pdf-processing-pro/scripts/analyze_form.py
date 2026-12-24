@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "pypdf>=5",
+#     "pypdf[crypto]>=7.4",
 # ]
 # ///
 """
@@ -30,9 +30,13 @@ from typing import Dict, List, Optional, Any
 
 try:
     from pypdf import PdfReader
+    from pypdf.errors import PdfReadError
+    from pypdf.generic import DictionaryObject
 except ImportError:
     print(f"Error: pypdf not installed. Run this script with: uv run {__file__}", file=sys.stderr)
     sys.exit(3)
+
+from form_fields import choice_options, form_fields
 
 # Configure logging
 logging.basicConfig(
@@ -45,14 +49,18 @@ logger = logging.getLogger(__name__)
 class FormField:
     """Represents a PDF form field."""
 
-    def __init__(self, name: str, field_dict: Dict[str, Any]):
+    def __init__(self, name: str, field_dict: DictionaryObject):
         self.name = name
         self.raw_data = field_dict
+
+    def _get(self, key: str, default: Any = None) -> Any:
+        """Read an attribute, which a field may inherit from its parent."""
+        return self.raw_data.get_inherited(key, default)
 
     @property
     def field_type(self) -> str:
         """Get field type."""
-        ft = self.raw_data.get('/FT', '')
+        ft = self._get('/FT', '')
         type_map = {
             '/Tx': 'text',
             '/Btn': 'button',  # checkbox or radio
@@ -64,51 +72,56 @@ class FormField:
     @property
     def value(self) -> Optional[str]:
         """Get current field value."""
-        val = self.raw_data.get('/V')
+        val = self._get('/V')
         return str(val) if val else None
 
     @property
     def default_value(self) -> Optional[str]:
         """Get default field value."""
-        dv = self.raw_data.get('/DV')
+        dv = self._get('/DV')
         return str(dv) if dv else None
 
     @property
     def is_required(self) -> bool:
         """Check if field is required."""
-        flags = self.raw_data.get('/Ff', 0)
+        flags = self._get('/Ff', 0)
         # Bit 2 indicates required
         return bool(flags & 2)
 
     @property
     def is_readonly(self) -> bool:
         """Check if field is read-only."""
-        flags = self.raw_data.get('/Ff', 0)
+        flags = self._get('/Ff', 0)
         # Bit 1 indicates read-only
         return bool(flags & 1)
 
     @property
     def options(self) -> List[str]:
-        """Get options for choice fields."""
+        """Get the values a choice field can store."""
         if self.field_type != 'choice':
             return []
+        return [stored for stored, _ in choice_options(self.raw_data)]
 
-        opts = self.raw_data.get('/Opt', [])
-        if isinstance(opts, list):
-            return [str(opt) for opt in opts]
-        return []
+    @property
+    def accepts_other_text(self) -> bool:
+        """Check if a dropdown also takes text that is not in its options."""
+        # Bit 19 of a choice field
+        return self.field_type == 'choice' and bool(self._get('/Ff', 0) & 1 << 18)
 
     @property
     def max_length(self) -> Optional[int]:
         """Get max length for text fields."""
         if self.field_type == 'text':
-            return self.raw_data.get('/MaxLen')
+            return self._get('/MaxLen')
         return None
 
     @property
     def rect(self) -> Optional[List[float]]:
-        """Get field position and size [x0, y0, x1, y1]."""
-        return self.raw_data.get('/Rect')
+        """Get the position [x0, y0, x1, y1] of the field, or of its first widget."""
+        if '/Rect' in self.raw_data:
+            return self.raw_data['/Rect']
+        kids = self.raw_data['/Kids'] if '/Kids' in self.raw_data else []
+        return kids[0].get_object().get('/Rect') if kids else None
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary."""
@@ -127,6 +140,8 @@ class FormField:
 
         if self.options:
             result['options'] = self.options
+            if self.accepts_other_text:
+                result['accepts_other_text'] = True
 
         if self.max_length is not None:
             result['max_length'] = self.max_length
@@ -142,6 +157,17 @@ class FormField:
             }
 
         return result
+
+
+def describe_fields(reader: PdfReader) -> Dict[str, Dict[str, Any]]:
+    """Map the full name of each form field to its description."""
+    fields = {}
+    for field_name, field_dict in form_fields(reader):
+        try:
+            fields[field_name] = FormField(field_name, field_dict).to_dict()
+        except Exception as e:
+            logger.warning(f"Error processing field {field_name}: {e}")
+    return fields
 
 
 class PDFFormAnalyzer:
@@ -182,25 +208,13 @@ class PDFFormAnalyzer:
 
             logger.info(f"Analyzing PDF with {len(self.reader.pages)} pages")
 
-            # Get form fields
-            raw_fields = self.reader.get_fields()
+            fields = describe_fields(self.reader)
 
-            if not raw_fields:
+            if not fields:
                 logger.warning("PDF has no form fields")
                 return {}
 
-            logger.info(f"Found {len(raw_fields)} form fields")
-
-            # Process fields
-            fields = {}
-            for field_name, field_dict in raw_fields.items():
-                try:
-                    field = FormField(field_name, field_dict)
-                    fields[field_name] = field.to_dict()
-                except Exception as e:
-                    logger.warning(f"Error processing field {field_name}: {e}")
-                    continue
-
+            logger.info(f"Found {len(fields)} form fields")
             return fields
 
         except Exception as e:
@@ -297,7 +311,7 @@ Exit codes:
         logger.error(f"File not found: {args.input}")
         return 1
 
-    except ValueError as e:
+    except (ValueError, PdfReadError) as e:
         logger.error(f"Invalid input: {e}")
         return 2
 
