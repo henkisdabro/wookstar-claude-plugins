@@ -261,7 +261,7 @@
       "name": "mcp-coingecko",
       "source": "./plugins/mcp-coingecko",
       "description": "Cryptocurrency prices, market data, and historical trends via CoinGecko",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
