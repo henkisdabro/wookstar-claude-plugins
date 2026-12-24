@@ -504,8 +504,8 @@
     {
       "name": "lsp-json",
       "source": "./plugins/lsp-json",
-      "description": "JSON and JSONC language server via vscode-langservers-extracted - provides schema validation, completions, and formatting for JSON files",
-      "version": "1.1.2",
+      "description": "JSON and JSONC language server via vscode-langservers-extracted - schema validation and hover documentation, with schemas for package.json, tsconfig.json and Wrangler config",
+      "version": "1.2.0",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"

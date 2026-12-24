@@ -52,7 +52,8 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `humanise` 4.8.0: the worked examples no longer invent facts. Several added a survey, a date or a founder that the original never mentioned.
 - `humanise` 4.8.0: the emoji and curly quote examples show emoji and curly quotes again, and the word lists that date a text to a model match Wikipedia's.
 - `lsp-css` 1.0.3: Tailwind's `@theme`, `@apply`, `@utility` and `@tailwind` no longer give warnings.
-- `lsp-bash` 1.0.3, `lsp-css` 1.0.3 and `lsp-html` 1.0.3: the READMEs and descriptions list only what Claude Code uses, so no completions, formatting, and `lsp-html` is described as checking the CSS and JavaScript in a page, not its HTML.
+- `lsp-json` 1.2.0: `package.json`, `tsconfig.json` and Wrangler config are checked against their schemas, so you may see errors that were missed before. Comments and trailing commas in `tsconfig.json`, `jsconfig.json`, `devcontainer.json` and `.vscode/*.json` are no longer reported.
+- `lsp-bash` 1.0.3, `lsp-css` 1.0.3, `lsp-html` 1.0.3 and `lsp-json` 1.2.0: the READMEs and descriptions list only what Claude Code uses, so no completions, formatting, and `lsp-html` is described as checking the CSS and JavaScript in a page, not its HTML.
 
 ### Removed
 
