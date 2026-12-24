@@ -24,6 +24,11 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `documents` 2.1.0: more forms fill correctly: fields that take their type from a group are written, a value that is too long is refused, `null` leaves a field as it is, and you get a warning when the form's font lacks a letter.
 - `documents` 2.1.0: merging filled copies of one form keeps every copy's values. The later copies' fields get a prefix such as `copy2.`.
 - `documents` 2.1.0: PDFs with AES encryption open, CSV files made on Windows have no doubled line endings, and the OCR and `lit` commands in the instructions run as written.
+- `ffmpeg` 1.0.3: converting between MP4, MKV and MOV, or adding subtitles, keeps every audio and subtitle track. Before, a second language was dropped without a word.
+- `ffmpeg` 1.0.3: background music no longer halves the volume of the video's own sound, and the fade-out recipes say how to set the time, so longer tracks do not go silent halfway.
+- `ffmpeg` 1.0.3: for text and burnt-in subtitles on a Mac, the skill says to install `ffmpeg-full`, because Homebrew's `ffmpeg` is built without those filters.
+- `ffmpeg` 1.0.3: slideshows, stacked videos and joined clips accept inputs of different sizes, and Ken Burns clips, storyboards and everyday encodes keep the picture's shape.
+- `ffmpeg` 1.0.3: H265 files open in QuickTime and on iOS, AVI files are no longer encoded at the lowest quality, and trims from long files are much faster and just as exact.
 
 ## [8.3.1] - 2026-12-23
 

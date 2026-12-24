@@ -374,7 +374,7 @@
       "name": "ffmpeg",
       "source": "./plugins/ffmpeg",
       "description": "FFmpeg CLI reference for video and audio processing, format conversion, encoding, filtering, and media automation",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"

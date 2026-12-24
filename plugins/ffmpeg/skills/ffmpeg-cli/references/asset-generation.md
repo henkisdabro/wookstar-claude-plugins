@@ -24,14 +24,15 @@ For faster processing, download the image locally first (ffmpeg re-downloads eac
 ```sh
 ffmpeg -loop 1 -t 5 -i image1.png -loop 1 -t 5 -i image2.png -i audio.mp3 \
   -filter_complex " \
-    [0:v]format=yuv420p,fade=t=in:st=0:d=0.5,setpts=PTS-STARTPTS[v0]; \
-    [1:v]format=yuv420p,fade=t=out:st=4.5:d=0.5,setpts=PTS-STARTPTS[v1]; \
+    [0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p,fade=t=in:st=0:d=0.5,setpts=PTS-STARTPTS[v0]; \
+    [1:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p,fade=t=out:st=4.5:d=0.5,setpts=PTS-STARTPTS[v1]; \
     [v0][v1]xfade=transition=fade:duration=0.5:offset=4.5,format=yuv420p[v]" \
   -map "[v]" -map 2:a -c:v libx264 -c:a aac -shortest output.mp4
 ```
 
 Output is 9.5 seconds (0.5s overlap during transition). First image fades in, last fades out.
 
+- `scale`, `pad` and `setsar` - `xfade` needs both images at the same size
 - Streams flow: `[0:v]` filtered to `[v0]`, `[1:v]` to `[v1]`, then xfade to `[v]`
 - [`xfade=transition=fade:duration=0.5:offset=4.5`](https://trac.ffmpeg.org/wiki/Xfade) - starts transition at 4.5s of first image, lasts 0.5s
 
@@ -42,8 +43,8 @@ Zoom in on first image centre, fade to second image which zooms out from left:
 ```sh
 ffmpeg -loop 1 -i image1.png -loop 1 -i image2.png -i audio.mp3 \
   -filter_complex " \
-    [0:v]scale=8000:-1,zoompan=z='zoom+0.005':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=100:s=1920x1080:fps=25,trim=duration=4,format=yuv420p,setpts=PTS-STARTPTS[v0]; \
-    [1:v]scale=8000:-1,zoompan=z='if(lte(zoom,1.0),1.5,max(zoom-0.005,1.005))':x=0:y='ih/2-(ih/zoom/2)':d=100:s=1920x1080:fps=25,trim=duration=4,format=yuv420p,setpts=PTS-STARTPTS[v1]; \
+    [0:v]scale=8000:4500:force_original_aspect_ratio=increase,crop=8000:4500,zoompan=z='zoom+0.005':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=100:s=1920x1080:fps=25,trim=duration=4,format=yuv420p,setpts=PTS-STARTPTS[v0]; \
+    [1:v]scale=8000:4500:force_original_aspect_ratio=increase,crop=8000:4500,zoompan=z='if(lte(zoom,1.0),1.5,max(zoom-0.005,1.005))':x=0:y='ih/2-(ih/zoom/2)':d=100:s=1920x1080:fps=25,trim=duration=4,format=yuv420p,setpts=PTS-STARTPTS[v1]; \
     [v0][v1]xfade=transition=fade:duration=1:offset=3,format=yuv420p[v]" \
   -map "[v]" -map 2:a -c:v libx264 -c:a aac -shortest output.mp4
 ```
@@ -65,7 +66,7 @@ Output is 7 seconds (4s + 4s - 1s fade overlap).
 
 **Key details:**
 
-- `scale=8000:-1` - upscale first to avoid [jitteriness bug](https://trac.ffmpeg.org/ticket/4298) with zoompan. Costs more compute but smooth result.
+- `scale=8000:4500:force_original_aspect_ratio=increase,crop=8000:4500` - crop to the 16:9 shape of the output, since `zoompan` stretches any other shape. The large size avoids the [jitteriness bug](https://trac.ffmpeg.org/ticket/4298) with zoompan, at the cost of more compute.
 - `trim=duration=4` required instead of `-t` because zoompan's internal frame/fps control overrides `-t`
 - [Ken Burns Effect](https://en.wikipedia.org/wiki/Ken_Burns_effect)
 
@@ -75,11 +76,11 @@ Looping GIF from video, auto-scaled to 320px height, every 2nd frame, 10x speed:
 
 ```sh
 ffmpeg -i input.mp4 \
-  -vf "select='gt(trunc(t/2),trunc(prev_t/2))',setpts='PTS*0.1',scale=trunc(oh*a/2)*2:320:force_original_aspect_ratio=decrease,pad=trunc(oh*a/2)*2:320:-1:-1" \
+  -vf "select='not(mod(n,2))',setpts='PTS*0.1',scale=trunc(oh*a/2)*2:320:force_original_aspect_ratio=decrease,pad=trunc(oh*a/2)*2:320:-1:-1" \
   -loop 0 -an output.gif
 ```
 
-- `select='gt(trunc(t/2),trunc(prev_t/2))'` - take every 2nd frame
+- `select='not(mod(n,2))'` - take every 2nd frame
 - `setpts='PTS*0.1'` - 10x playback speed
 - `-loop 0` - infinite loop (default, can be omitted); `-loop 1` loops once
 - `-an` - no audio
@@ -110,13 +111,13 @@ ffmpeg -i input.mp4 \
 ### Single frame at specific time
 
 ```sh
-ffmpeg -i input.mp4 -ss 00:00:07 -frames:v 1 thumbnail.png
+ffmpeg -ss 00:00:07 -i input.mp4 -frames:v 1 thumbnail.png
 ```
 
 With quality control (JPEG, 2 = best, 31 = worst):
 
 ```sh
-ffmpeg -i input.mp4 -ss 00:00:07 -frames:v 1 -q:v 2 thumbnail.jpg
+ffmpeg -ss 00:00:07 -i input.mp4 -frames:v 1 -q:v 2 thumbnail.jpg
 ```
 
 ### Multiple thumbnails at different times
@@ -124,8 +125,8 @@ ffmpeg -i input.mp4 -ss 00:00:07 -frames:v 1 -q:v 2 thumbnail.jpg
 ```sh
 ffmpeg -i input.mp4 \
   -filter_complex "[0:v]split=2[first][second];[first]select='gte(t,5)'[thumb1];[second]select='gte(t,15)'[thumb2]" \
-  -map [thumb1] -frames:v 1 thumb_5s.png \
-  -map [thumb2] -frames:v 1 thumb_15s.png
+  -map "[thumb1]" -frames:v 1 thumb_5s.png \
+  -map "[thumb2]" -frames:v 1 thumb_15s.png
 ```
 
 `-frames:v 1` - output only 1 video frame.
@@ -145,8 +146,8 @@ Overlay multiple images on a base image:
 ```sh
 ffmpeg -i base.png -i overlay1.png -i overlay2.png \
   -filter_complex " \
-    [1]scale=640:360,pad=648:368:4:4:black[overlay1]; \
-    [2]scale=640:360,pad=648:368:4:4:black[overlay2]; \
+    [1]scale=640:360:force_original_aspect_ratio=decrease,pad=648:368:(ow-iw)/2:(oh-ih)/2:black[overlay1]; \
+    [2]scale=640:360:force_original_aspect_ratio=decrease,pad=648:368:(ow-iw)/2:(oh-ih)/2:black[overlay2]; \
     [0][overlay1]overlay=0:main_h-overlay_h[tmp1]; \
     [tmp1][overlay2]overlay=main_w-overlay_w:main_h-overlay_h" \
   -frames:v 1 thumbnail.png
@@ -158,7 +159,7 @@ ffmpeg -i base.png -i overlay1.png -i overlay2.png \
 
 ```sh
 ffmpeg -i input.mp4 \
-  -vf "select='gt(scene,0.4)',scale=640:480,tile=2x2" \
+  -vf "select='gt(scene,0.4)',scale=640:-2,tile=2x2" \
   -frames:v 1 storyboard.jpg
 ```
 
@@ -178,7 +179,7 @@ ffmpeg -i input.mp4 \
 
 ```sh
 ffmpeg -skip_frame nokey -i input.mp4 \
-  -vf 'scale=640:480,tile=4x4' \
+  -vf 'scale=640:-2,tile=4x4' \
   -an -fps_mode passthrough keyframes_%03d.png
 ```
 
@@ -188,7 +189,7 @@ ffmpeg -skip_frame nokey -i input.mp4 \
 
 ```sh
 ffmpeg -i input.mp4 \
-  -vf "select=not(mod(n\,10)),scale=640:480,tile=4x2" \
+  -vf "select=not(mod(n\,10)),scale=640:-2,tile=4x2" \
   -fps_mode passthrough tile_%03d.png
 ```
 
