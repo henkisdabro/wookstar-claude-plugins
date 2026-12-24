@@ -9,6 +9,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `documents` 2.1.0: `fill_form.py --validate` makes the same checks as `validate_form.py`, so it also stops on a value that is not among a dropdown's options and on a read-only field. A dropdown that accepts free text takes any value.
 - `documents` 2.1.0: a damaged PDF gives exit code 2 from the PDF scripts, as documented, instead of 3. `validate_pdf.py` still gives 4.
 - `documents` 2.1.0: when `docparse` is missing, Claude shows you the install command and lets you choose, instead of running it.
+- `humanise` 4.8.0: saved voice profiles have moved to the plugin's data folder, so they survive updates. They used to sit inside the installed version's folder, which Claude Code deletes 14 days after an update. The first start after this update copies any that are still there. Uninstalling the plugin deletes the data folder unless you add `--keep-data`.
 
 ### Fixed
 
@@ -48,6 +49,8 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `google-tagmanager` 3.1.1: covers Google's November and December 2026 changes: each Google tag becomes a Tag Manager container, unsupported installations are upgraded in January 2027, and web containers have built-in country and region variables.
 - `google-tagmanager` 3.1.1: scripts that call the API wait on HTTP 403 with a quota message, as Google documents, not HTTP 429. Consent advice for Custom HTML tags no longer names functions they cannot call.
 - `google-analytics` 3.1.1 and `google-tagmanager` 3.1.1: the one-time notice about the removed MCP servers opens with "Upgraded from an earlier version?", so a new user knows it is not for them.
+- `humanise` 4.8.0: the worked examples no longer invent facts. Several added a survey, a date or a founder that the original never mentioned.
+- `humanise` 4.8.0: the emoji and curly quote examples show emoji and curly quotes again, and the word lists that date a text to a model match Wikipedia's.
 
 ### Removed
 

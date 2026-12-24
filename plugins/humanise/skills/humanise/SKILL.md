@@ -21,7 +21,7 @@ metadata:
 
 ## Process
 
-1. Calibrate on the author's voice when a sample or stored profile exists.
+1. Calibrate on the author's voice when a sample or stored profile exists. Stored profiles are the `<author>-<genre>-voice.md` files in `${CLAUDE_PLUGIN_DATA}/voices/`; a copy of this skill that is not installed as a plugin keeps them in its own `references/` folder.
 2. Scan the text against every row of the pattern index.
 3. Read the reference file for every pattern found.
 4. Rewrite each flagged section, replacing the pattern with pulse where the register allows it.
@@ -42,9 +42,9 @@ Ask these of your own draft, in these words:
 
 The rewrite carries every claim from the source and adds none. No fact, name, number, date, quote or citation appears in the output unless it was in the input or the user supplied it.
 
-The rest of this skill pulls the other way: #5 flags vague attributions and pulse asks for detail, so the tempting move is to turn "the fee increase reflects the expanded scope" into "the 12% fee increase reflects the expanded scope". That number is invented. Trade vagueness for specificity only when the specific comes from the source or the user; otherwise ask for it, or write the plain version. A fabrication is a defect even when it reads more human than the vague original.
+The rest of this skill pulls the other way: #5 flags vague attributions and pulse asks for detail, so the tempting move is to turn "the fee increase reflects the expanded scope" into "the 12% fee increase reflects the expanded scope". That number is invented. Trade vagueness for specificity only when the specific comes from the source or the user; otherwise ask for it, or write the plain version. A fabrication is a defect even when it reads more human than the vague original. In the reference examples, a "Supplied by the author" line marks detail the user gave; without it, that detail could not be there.
 
-Opinions, stance, uncertainty and rhythm are voice, and yours to add. Claims are not. Fiction is the exception: there, invented detail is the job.
+Opinions, stance, uncertainty and rhythm are pulse, and yours to add. Claims are not. Fiction is the exception: there, invented detail is the job.
 
 ## Clusters, not single hits
 
@@ -128,4 +128,4 @@ Tells are model- and version-specific: most of one model's tells are absent from
 
 - Text already clearly human-written: humanising it adds its own artificiality.
 - Grammar or spelling requests: edit normally.
-- Legal, medical, regulatory or reference text, and code comments: plain precision outranks voice, so remove patterns but add no stance.
+- Legal, medical, regulatory or reference text, and code comments: plain precision outranks pulse, so remove patterns but add no stance.

@@ -2,7 +2,7 @@
 
 Remove AI tell-tales from text. Detects and eliminates 39 patterns of AI-generated writing including inflated language, promotional tone, AI vocabulary, vague expressions of connection, em dash overuse, filler phrases, sycophantic tone, placeholder text, formulaic structure, thematic breaks and leaked chatbot citation artifacts.
 
-Based on Wikipedia's "Signs of AI writing" guide maintained by WikiProject AI Cleanup, plus 2025-26 corpus studies of model tells. Last checked against the sources: 2026-11-11.
+Based on Wikipedia's "Signs of AI writing" guide maintained by WikiProject AI Cleanup, plus 2025-26 corpus studies of model tells.
 
 ## Installation
 
@@ -27,7 +27,7 @@ The skill:
 1. Calibrates on a sample of the author's own writing, when one is available
 2. Scans for all 39 patterns
 3. Reads detailed reference files for found patterns
-4. Rewrites flagged sections (replaces with voice, not just removes)
+4. Rewrites flagged sections (adds pulse where the text calls for it, not just removes)
 5. Audits its own draft for remaining AI tells and for invented facts
 6. Returns the final text with the audit answers and a footnote of patterns fixed
 
@@ -40,3 +40,5 @@ The skill:
 **It will not invent facts.** The rewrite carries every claim from the source and adds none of its own. Turning a vague sentence into a specific one is allowed only when the specific came from the source or the user, which matters most in the documents where fabrication does real damage.
 
 **A voice sample outranks the rules.** If the author uses em dashes, the skill keeps them. A tell is only a tell in writing that is not theirs.
+
+**A voice profile survives updates.** Ask the skill to keep a profile of how an author writes and it saves one in the plugin's data folder under `~/.claude/plugins/data/`. Uninstalling the plugin deletes that folder unless you add `--keep-data`.

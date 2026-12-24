@@ -37,7 +37,7 @@ Rewriting guidance for filler and hedging patterns. The index in SKILL.md says w
 > The future looks bright for the company. Exciting times lie ahead as they continue their journey toward excellence. This represents a major step in the right direction.
 
 **After:**
-> The company plans to open two more locations next year.
+Nothing: cut the ending, because it holds no fact. If the author can name a real plan, end on that.
 
 ---
 
@@ -45,13 +45,13 @@ Rewriting guidance for filler and hedging patterns. The index in SKILL.md says w
 
 **Words to watch:** it's important/critical/crucial to note/remember/consider, worth noting, may vary, In summary, In conclusion, Overall
 
-**Problem:** Older models lectured an imagined reader mid-paragraph, then closed every section with a recap nobody asked for. Wikipedia now files both as historical indicators - rare in current output, but still all over text drafted in 2023-24 and anything copied from an older document. Wikipedia adds (November 2026, uncited) that older models stay in use because they cost less or nothing, so section summaries still turn up in newer text, just much less often. Treat their presence as a strong tell and a licence to cut hard.
+**Problem:** Older models lectured an imagined reader mid-paragraph, then closed every section with a recap nobody asked for. Both are historical indicators - rare in current output, but still all over text drafted in 2023-24, anything copied from an older document, and some newer text from cheaper, older models. Treat their presence as a strong tell and a licence to cut hard.
 
 **Before:**
 > The emergence of these informal groups reflects a growing recognition of interconnected urban issues. However, it's important to note that these caucuses operate outside the formal structure and their influence may vary. In summary, they represent a notable development in local governance.
 
 **After:**
-> These informal caucuses sit outside the formal structure, so how much sway they hold varies by district.
+> These informal caucuses sit outside the formal structure, so how much sway they hold varies.
 
 **Related historical tells:** refusal boilerplate ("as an AI language model", "I cannot offer medical advice, but"), and text that stops mid-sentence where a generation limit hit.
 
