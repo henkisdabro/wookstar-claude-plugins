@@ -75,7 +75,7 @@
       "name": "shopify-developer",
       "source": "./plugins/shopify-developer",
       "description": "Shopify development reference for Liquid, Online Store 2.0 themes, theme performance, debugging, Hydrogen, apps and Functions. Defers live GraphQL schema lookup and validation to Shopify's official shopify-ai-toolkit plugin and Dev MCP server.",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"

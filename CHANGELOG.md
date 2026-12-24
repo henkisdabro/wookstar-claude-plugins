@@ -98,6 +98,11 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `react-best-practices` 1.2.0: the local notes are read in every React project, not only with Next.js or React Compiler, and React Compiler is recognised in current Vite projects.
 - `react-best-practices` 1.2.0: `'use cache: private'` is no longer suggested in place of a cache shared across requests.
 - `react-best-practices` 1.2.0: reviews rank a finding by the rule's own impact level, so a server action without authentication is reported as CRITICAL.
+- `shopify-developer` 3.1.1: Liquid comments in the examples no longer show up on your storefront. They used `{# ... #}`, which Liquid prints as text; they now use `{% # ... %}`. If you pasted an example into a theme, check it for these.
+- `shopify-developer` 3.1.1: the App Store checklist covers expiring offline access tokens. Public apps without them are delisted on 1 January 2027.
+- `shopify-developer` 3.1.1: examples that failed or printed nothing now work: pagination, table rows, metaobjects, the page title, the Core Web Vitals script and the hero section.
+- `shopify-developer` 3.1.1: filters, object properties and setting types that Shopify does not have are gone, such as the `limit` filter and the `boolean` setting.
+- `shopify-developer` 3.1.1: Claude knows that a Liquid loop stops at 50 items, that `paginate` and not `limit` reduces the data loaded, and which header a private Storefront token needs. Theme blocks and section groups are covered.
 
 ### Removed
 
