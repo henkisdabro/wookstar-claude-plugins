@@ -45,11 +45,14 @@ def run_ytdlp(cmd: list[str], timeout: int) -> subprocess.CompletedProcess:
         sys.exit(f"ERROR: search timed out after {timeout} seconds")
 
 
-def exit_if_failed(results: list[dict], done: subprocess.CompletedProcess):
-    """Stop when yt-dlp failed and gave no rows. With --ignore-errors it can also fail beside good rows."""
+def exit_if_failed(results: list[dict], done: subprocess.CompletedProcess, filtered_out: bool = False):
+    """Stop when yt-dlp failed and gave no rows. With --ignore-errors it can also fail beside good rows,
+    or beside videos that it read and then left out for their date."""
     if done.returncode and not results:
         reason = (done.stderr.strip().splitlines() or [f"exit code {done.returncode}"])[-1]
-        sys.exit(f"ERROR: yt-dlp failed: {reason}")
+        if not filtered_out:
+            sys.exit(f"ERROR: yt-dlp failed: {reason}")
+        print(f"NOTE: yt-dlp could not read every video: {reason}", file=sys.stderr)
 
 
 def run_search_fast(query: str, fetch_count: int) -> list[dict]:
@@ -74,6 +77,7 @@ def run_search_full(query: str, fetch_count: int, months: int | None) -> list[di
         "yt-dlp", f"ytsearch{fetch_count}:{query}",
         "--dump-json", "--no-download",
         "--no-warnings", "--ignore-errors", "--socket-timeout", "15",
+        "--print", "pre_process:read %(id)s",  # a line per video read, also when --dateafter drops it
     ]
     if months is not None:
         cmd += ["--dateafter", f"today-{months}months"]
@@ -84,7 +88,7 @@ def run_search_full(query: str, fetch_count: int, months: int | None) -> list[di
             results.append(json.loads(line))
         except json.JSONDecodeError:
             continue
-    exit_if_failed(results, done)
+    exit_if_failed(results, done, filtered_out="read " in done.stdout)
     return results
 
 
