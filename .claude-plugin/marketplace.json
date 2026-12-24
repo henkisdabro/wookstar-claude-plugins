@@ -299,7 +299,7 @@
       "name": "mcp-google-workspace",
       "source": "./plugins/mcp-google-workspace",
       "description": "Gmail, Drive and Calendar through your own Google OAuth client - 38 tools, several of which act as you (send mail, share files, manage events)",
-      "version": "3.0.0",
+      "version": "3.0.1",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
