@@ -75,13 +75,14 @@ const MAC_JXA =
 
 // AssocQueryString with ASSOCF_IS_PROTOCOL (0x1000) and ASSOCSTR_FRIENDLYAPPNAME (4)
 // asks Windows itself, so packaged (Store/MSIX) handlers count as well as
-// registry ones. 0x80070483 is "no association".
+// registry ones. 2147943555 (0x80070483) is "no association", written in decimal
+// because PowerShell reads an 8-digit hex literal from 0x8 up as a negative number.
 const winScript = (scheme: string) =>
   "Add-Type -Namespace W -Name A -MemberDefinition '[DllImport(\"shlwapi.dll\",CharSet=CharSet.Unicode)]" +
   " public static extern uint AssocQueryString(uint f,uint s,string a,string x,System.Text.StringBuilder o,ref uint n);';" +
   "$n=[uint32]1024;$o=New-Object System.Text.StringBuilder 1024;" +
   `$r=[W.A]::AssocQueryString(0x1000,4,'${scheme}',$null,$o,[ref]$n);` +
-  "if($r -eq 0 -and $o.Length -gt 0){'present'}elseif($r -eq 0x80070483){'absent'}else{'unknown'}";
+  "if($r -eq 0 -and $o.Length -gt 0){'present'}elseif($r -eq 2147943555){'absent'}else{'unknown'}";
 
 const readWord = (_code: number, out: string): HandlerState => {
   const w = out.trim();

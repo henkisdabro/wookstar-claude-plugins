@@ -14,6 +14,19 @@ describe("mailtoAddrs", () => {
     expect(mailtoAddrs("a@b.com, Jamie <jamie@x.com>")).toBe("a@b.com,jamie@x.com");
   });
 
+  test("a comma inside a display name does not make a second recipient", () => {
+    expect(mailtoAddrs('"Doe, Jane" <jane@example.com>, bob@x.com')).toBe("jane@example.com,bob@x.com");
+    expect(mailtoAddrs("Doe, Jane <jane@example.com>")).toBe("jane@example.com");
+  });
+
+  test("semicolons separate recipients too", () => {
+    expect(mailtoAddrs("a@x.com; b@x.com")).toBe("a@x.com,b@x.com");
+  });
+
+  test("characters that would end the address inside the link are encoded", () => {
+    expect(mailtoAddrs("r&d@x.com")).toBe("r%26d@x.com");
+  });
+
   test("drops empties", () => {
     expect(mailtoAddrs("a@b.com, , ")).toBe("a@b.com");
   });

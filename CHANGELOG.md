@@ -13,6 +13,11 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `mcp-mikrotik` 2.1.0: the server moves from 0.27.0.0 to 0.40.0.0 and has about 300 tools instead of 220, among them certificates, PPP, VPN clients, ping and traceroute. Many write to the router, so keep reviewing each call.
 - `mcp-n8n` 2.1.0: the server no longer sends usage data and workflow structures to its author. Upstream has this on by default; the plugin turns it off.
 - `mcp-perplexity` 2.1.0: the server moves from 1.3.0 to 1.5.0. A fifth tool, `perplexity_context`, reads the pages at URLs you give it. Like the others, it is billed to your key.
+- `message` 4.7.0: the preview hook now runs for **any `*.fragment.md` file Claude writes or edits**, with or without the skill, in resumed sessions too. Before, a resumed session could hand you the link to an older draft.
+- `message` 4.7.0: each draft has its own state file, `.claude/.message-previews/<name>.txt`. The old `.message-preview-url`, `.message-preview-note` and `.message-previews.json` are deleted on the first run; if your `.gitignore` names them, add the new folder.
+- `message` 4.7.0: a word in angle brackets that is not HTML (`<name>`, `List<String>`), an image path with a bare space, and a `cc` written as a YAML list are build errors that say how to write them. Before, the text, the image or the people in copy went missing without a word.
+- `message` 4.7.0: the preflight no longer installs Bun by itself. It prints the command, and Claude asks you first.
+- `message` 4.7.0: the preview remembers your choice between Gmail and the mail app, and between X Free and Premium, for the next draft.
 
 ### Fixed
 
@@ -68,6 +73,14 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `media-tools` 1.1.0: a YouTube search that fails says so and exits 1. A blocked request or an outdated yt-dlp was reported as "No results found".
 - `media-tools` 1.1.0: `--months 12` keeps videos from the oldest days of the period, and results say how many hits they were picked from, since "most viewed" means most viewed among those.
 - `media-tools` 1.1.0: captions are found in any language, and one made by a person is preferred to an automatic one. The transcribe skill says that both Whisper engines need ffmpeg.
+- `message` 4.7.0: when an edit breaks a draft, Claude is told and the open page shows the error. Before, the old text stayed on screen, ready to copy.
+- `message` 4.7.0: two drafts written at the same moment no longer get each other's link, and an edit made while the page loads is no longer missed.
+- `message` 4.7.0: code keeps its indentation in Gmail and the mail app, column alignment works there, and lists, tables and headings no longer lose content or show stray asterisks in chat apps.
+- `message` 4.7.0: `"Doe, Jane" <jane@example.com>` opens as one recipient, `;` separates recipients, and quotes round a subject are no longer sent.
+- `message` 4.7.0: the X counter counts links written without `https://`, and never cuts a link in two.
+- `message` 4.7.0: scripts inside a draft's raw HTML no longer run in the preview.
+- `message` 4.7.0: on a tailnet without HTTPS you get the link that enables it instead of an address that does not work. On Windows and WSL, Open uses the web version when the desktop app is missing.
+- `message` 4.7.0: the preview is easier to use on a phone, by keyboard and with a screen reader.
 
 ### Removed
 

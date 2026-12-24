@@ -5,7 +5,7 @@
 // platform really converts is recorded in references/destinations.md - an
 // element a platform cannot type falls back to plain text, never to Unicode
 // look-alikes.
-import { decodeEntities, formatTableRows, stackTableRows, linkText, lineWidth, TABLE_WIDTH_BUDGET } from "./text-common.js";
+import { attr, bareAddress, decodeEntities, formatTableRows, stackTableRows, linkText, lineWidth, TABLE_WIDTH_BUDGET } from "./text-common.js";
 
 // Spec fields:
 //   name      - how the preview describes the paste ("plain text", "Markdown")
@@ -25,6 +25,8 @@ import { decodeEntities, formatTableRows, stackTableRows, linkText, lineWidth, T
 //   table     - "dash" (cells joined " - "), "gfm" (pipe table), or a number:
 //               the grid width budget, past which rows are stacked
 //   hardBreak - what a line break inside a paragraph becomes
+//   cellBreak - what a line break inside a table cell becomes (default: a space)
+//   escape    - backslash-escape literal characters the target would read as Markdown
 //   hr        - what a horizontal rule becomes ("" drops it)
 const B2 = ["**", "**"];
 export const DIALECTS = {
@@ -67,25 +69,22 @@ export const DIALECTS = {
   reddit: {
     name: "Reddit Markdown",
     bold: B2, italic: ["*", "*"], strike: ["~~", "~~"], code: ["`", "`"], underline: null,
+    escape: true,
     heading: "hash", maxHeading: 6, link: "markdown", nest: 4, quote: true, codeBlock: "indent",
     codeFlush: false, table: "gfm", hardBreak: "  \n", hr: "---",
   },
   markdown: {
     name: "Markdown",
     bold: B2, italic: ["*", "*"], strike: ["~~", "~~"], code: ["`", "`"], underline: null,
+    escape: true,
     heading: "hash", maxHeading: 6, link: "markdown", nest: "marker", quote: true, codeBlock: "fence-lang",
-    codeFlush: false, table: "gfm", hardBreak: "  \n", hr: "---",
+    codeFlush: false, table: "gfm", hardBreak: "  \n", cellBreak: "<br>", hr: "---",
   },
 };
 
 // -- tag tree -----------------------------------------------------------------
 const VOID_TAGS = /^(br|hr|img|input|meta|link|wbr|col|source)$/;
 const BLOCK_TAGS = /^(p|h[1-6]|ul|ol|li|blockquote|pre|table|thead|tbody|tfoot|tr|hr|div|section|article|header|footer|aside|nav|figure|figcaption|details|summary|dl|dt|dd|center)$/;
-
-function attr(tag, name) {
-  const m = tag.match(new RegExp("\\s" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", "i"));
-  return m ? decodeEntities(m[1] ?? m[2] ?? m[3]) : "";
-}
 
 // Tolerant tree builder: a stray close tag is ignored, an unclosed element is
 // closed by its parent's close tag. Comments, <script> and <style> are dropped.
@@ -116,76 +115,149 @@ const BR = { name: "br", children: [] };
 const LIST = /^(ul|ol)$/;
 const WORD = /[\p{L}\p{N}]/u;
 
+// Literal text for a Markdown target: a backslash before each character that
+// could format where it stands, and none where it cannot (snake_case, 2 * 3).
+function escapeMarkdown(s, before, after) {
+  const at = (i) => (i < 0 ? before.slice(-1) : i < s.length ? s[i] : after.charAt(0));
+  const blank = (c) => !c || /\s/.test(c);
+  return s.replace(/[\\`*_~<[&]/g, (c, i) => {
+    const prev = at(i - 1), next = at(i + 1), rest = s.slice(i);
+    const formats = {
+      "\\": () => !next || /[!-/:-@[-`{-~]/.test(next),
+      "`": () => true,
+      "*": () => !(blank(prev) && blank(next)),
+      "_": () => !(blank(prev) && blank(next)) && !(WORD.test(prev) && WORD.test(next)),
+      "~": () => !blank(prev),   // an opening ~ formats nothing without its closing one
+      "<": () => /[a-z/!?]/i.test(next),
+      "[": () => /^\[[^\]]*\][([]/.test(rest),
+      "&": () => /^&(#\d+|#x[\da-f]+|[a-z][a-z\d]*);/i.test(rest),
+    };
+    return formats[c]() ? "\\" + c : c;
+  });
+}
+
+// The same for a line that would start a heading, list or quote.
+const escapeLineStarts = (s) => s
+  .replace(/^(#{1,6}(?=\s|$)|[-+*](?=\s|$)|>)/gm, "\\$1")
+  .replace(/^(\d{1,9})([.)])(?=\s|$)/gm, "$1\\$2");
+
 // -- rendering ----------------------------------------------------------------
 function makeRenderer(spec) {
   const wrap = (marks, s) => marks && s.trim() ? marks[0] + s + marks[1] : s;
 
   // Inline content: <br> is a hard break, source newlines are spaces (marked
   // emits a <br> for every kept break), unknown tags reduce to their text.
-  function inline(nodes) {
+  // bare: no markers at all, for text that goes inside a code fence.
+  function inline(nodes, bare = false) {
     // before/after: the characters either side of n in the rendered line, so a
     // wordBound dialect can tell a span inside a word from one at its edge.
     // marked: an enclosing span already wrote markers (for flatNest).
     const walk = (n, before = "", after = "", marked = false) => {
-      if (n.text !== undefined) return decodeEntities(n.text.replace(/\n/g, " "));
+      if (n.text !== undefined) {
+        const text = decodeEntities(n.text.replace(/\n/g, " "));
+        return spec.escape ? escapeMarkdown(text, before, after) : text;
+      }
       const kids = n.children;
       const inner = (m = false) => {
         const texts = kids.map(textOf);
         return kids.map((c, i) => walk(c, (i && texts[i - 1].slice(-1)) || before,
           (i < kids.length - 1 && texts[i + 1].charAt(0)) || after, marked || m)).join("");
       };
-      const markersFor = (m) => ((spec.wordBound && (WORD.test(before) || WORD.test(after))) ||
+      const markersFor = (m) => (bare || (spec.wordBound && (WORD.test(before) || WORD.test(after))) ||
         (spec.flatNest && marked) ? null : m);
       const span = (m) => { const k = markersFor(m); return wrap(k, inner(!!k)); };
       switch (n.name) {
         case "br": return "\n";
         // An image cannot ride in text: the preview offers Copy image (images.js).
         case "img": return "";
+        // A task list's checkbox.
+        case "input": return /^checkbox$/i.test(attr(n.tag, "type")) ? (/\schecked\b/i.test(n.tag) ? "[x]" : "[ ]") : "";
         case "strong": case "b": return span(spec.bold);
         case "em": case "i": return span(spec.italic);
         case "del": case "s": case "strike": return span(spec.strike);
         case "u": return span(spec.underline);
-        case "code": return wrap(markersFor(spec.code), decodeEntities(textOf(n)));
-        case "a": return linkText(inner().trim(), attr(n.tag, "href"), spec.link === "markdown");
+        case "code": return inlineCode(markersFor(spec.code), decodeEntities(textOf(n)));
+        case "a": {
+          const href = attr(n.tag, "href");
+          // Compared before escaping, or an address holding a _ would not collapse.
+          const label = decodeEntities(textOf(n)).trim();
+          const same = spec.escape && bareAddress(label) === bareAddress(href);
+          return linkText(same ? label : inner().trim(), href, !bare && spec.link === "markdown");
+        }
         default: return LIST.test(n.name) ? "" : inner();
       }
     };
     return walk({ name: "span", children: nodes }).replace(/ *\n */g, "\n").trim().replace(/\n/g, spec.hardBreak);
   }
 
+  // Code that itself holds a backtick needs a longer fence in Markdown.
+  function inlineCode(marks, code) {
+    if (!marks || !spec.escape || !code.includes("`")) return wrap(marks, code);
+    const fence = "`".repeat(Math.max(...code.match(/`+/g).map((t) => t.length)) + 1);
+    return `${fence} ${code} ${fence}`;
+  }
+
+  // Running text: a paragraph, or the text of a list item.
+  const paragraph = (nodes) => (spec.escape ? escapeLineStarts(inline(nodes)) : inline(nodes));
+
   function renderList(list, indent) {
     const ordered = list.name === "ol";
-    let n = ordered ? parseInt(attr(list.tag, "start"), 10) || 1 : 1;
-    const lines = [];
+    const start = parseInt(attr(list.tag, "start"), 10);
+    let n = Number.isNaN(start) ? 1 : start;
+    const items = [];
     for (const li of list.children) {
       if (li.name !== "li") continue;
       const marker = ordered ? `${n++}. ` : "- ";
-      // A loose item wraps its text in <p>; flatten those to inline runs.
-      const flat = li.children.flatMap((c) => c.name === "p" ? [...c.children, BR] : [c]);
-      const text = inline(flat).replace(/\n/g, "\n" + indent + " ".repeat(marker.length));
-      lines.push(indent + marker + text);
+      const hang = indent + " ".repeat(marker.length);
       const step = spec.nest === "marker" ? marker.length : spec.nest;
-      for (const c of li.children) if (LIST.test(c.name)) lines.push(renderList(c, indent + " ".repeat(step)));
+      let out = indent + marker;
+      let empty = true;
+      const put = (text, gap = "\n") => {
+        if (!text) return;
+        out += (empty ? "" : gap + hang) + text.replace(/\n(?!\n)/g, "\n" + hang);
+        empty = false;
+      };
+      let run = [];
+      const flush = () => { put(paragraph(run)); run = []; };
+      for (const c of li.children) {
+        if (LIST.test(c.name)) {
+          flush();
+          out += "\n" + renderList(c, indent + " ".repeat(step));
+          empty = false;
+        } else if (c.name === "p") run.push(...c.children, BR);   // a loose item's text
+        else if (c.name && BLOCK_TAGS.test(c.name)) {
+          flush();
+          // An indented code block is one only after a blank line.
+          put(renderBlock(c), c.name === "pre" && spec.codeBlock === "indent" ? "\n\n" : "\n");
+        } else run.push(c);
+      }
+      flush();
+      items.push(out);
     }
-    return lines.join("\n");
+    return items.join("\n");
   }
 
   function renderTable(node) {
-    const rows = [];
+    const trs = [];
     const collect = (n) => {
       if (n.name === "tr") {
-        const cells = n.children.filter((c) => c.name === "td" || c.name === "th").map((c) => inline(c.children));
-        if (cells.length) rows.push(cells);
+        const cells = n.children.filter((c) => c.name === "td" || c.name === "th");
+        if (cells.length) trs.push(cells);
       } else (n.children || []).forEach(collect);
     };
     collect(node);
-    if (!rows.length) return "";
+    if (!trs.length) return "";
+    const text = (bare) => trs.map((r) => r.map((c) => inline(c.children, bare).replace(/ *\n/g, spec.cellBreak || " ")));
+    const rows = text(false);
     if (spec.table === "dash") return rows.map((r) => r.join(" - ")).join("\n");
     if (spec.table === "gfm") {
       const line = (r) => "| " + r.map((c) => c.replace(/\|/g, "\\|")).join(" | ") + " |";
-      return [line(rows[0]), line(rows[0].map(() => "---")), ...rows.slice(1).map(line)].join("\n");
+      const marks = { left: ":--", center: ":-:", right: "--:" };
+      const rule = trs[0].map((c) => marks[attr(c.tag, "align").toLowerCase()] || "---");
+      return [line(rows[0]), line(rule), ...rows.slice(1).map(line)].join("\n");
     }
-    const grid = formatTableRows(rows);
+    // Nothing formats inside a code fence, so the grid's cells carry no markers.
+    const grid = formatTableRows(text(true));
     return grid.every((l) => lineWidth(l) <= spec.table)
       ? "```\n" + grid.join("\n") + "\n```"
       : stackTableRows(rows, spec.bold ? spec.bold[0] : "");
@@ -199,10 +271,13 @@ function makeRenderer(spec) {
     return "```" + lang + "\n" + code + "\n```";
   }
 
+  // A bold heading is one bold span: bold inside it adds no second pair of markers.
+  const unbold = (nodes) => nodes.flatMap((n) => /^(strong|b)$/.test(n.name) ? unbold(n.children)
+    : n.children ? [{ ...n, children: unbold(n.children) }] : [n]);
   function renderHeading(node) {
+    if (spec.heading === "bold") return inline([{ name: "strong", children: unbold(node.children) }]);
     const text = inline(node.children);
-    if (spec.heading === "hash") return "#".repeat(Math.min(Number(node.name[1]), spec.maxHeading)) + " " + text;
-    return spec.heading === "bold" ? wrap(spec.bold, text) : text;
+    return spec.heading === "hash" ? "#".repeat(Math.min(Number(node.name[1]), spec.maxHeading)) + " " + text : text;
   }
 
   function renderBlock(node) {
@@ -212,7 +287,7 @@ function makeRenderer(spec) {
     if (name === "hr") return spec.hr;
     if (name === "table") return renderTable(node);
     if (/^h[1-6]$/.test(name)) return renderHeading(node);
-    if (name === "p") return inline(node.children);
+    if (name === "p") return paragraph(node.children);
     if (name === "blockquote") {
       const body = renderBlocks(node.children);
       return spec.quote ? body.split("\n").map((l) => (l ? "> " + l : ">")).join("\n") : body;
@@ -225,7 +300,7 @@ function makeRenderer(spec) {
   function renderBlocks(nodes) {
     const blocks = [];
     let run = [];
-    const flush = () => { if (run.length) blocks.push({ text: inline(run), code: false }); run = []; };
+    const flush = () => { if (run.length) blocks.push({ text: paragraph(run), code: false }); run = []; };
     for (const n of nodes) {
       if (n.name && BLOCK_TAGS.test(n.name)) { flush(); blocks.push({ text: renderBlock(n), code: n.name === "pre" }); }
       else run.push(n);

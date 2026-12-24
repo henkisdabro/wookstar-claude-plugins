@@ -21,7 +21,6 @@ export const USAGE = "Usage: serve.ts <fragment.md> [--build-only] [--timeout SE
 // Flags with their own meaning; no destination id or alias may take one.
 export const RESERVED_FLAGS = ["build-only", "no-open", "remote", "timeout", "channel", "tier", "list-channels", "json", "help"];
 
-
 function validFlags(): string {
   return [
     ...RESERVED_FLAGS.map((f) => "--" + f),
@@ -52,7 +51,10 @@ export function parseServeArgs(argv: string[]): ServeArgs {
     if (flag === "build-only") out.buildOnly = true;
     else if (flag === "no-open") out.noOpen = true;
     else if (flag === "remote") out.remote = true;
-    else if (flag === "timeout") out.timeout = Number(argv[++i] ?? 7200);
+    else if (flag === "timeout") {
+      out.timeout = Number(argv[++i]);
+      if (!(out.timeout > 0)) throw new Error(`--timeout takes a number of seconds, not: ${argv[i] ?? "(missing)"}`);
+    }
     else if (flag === "channel") setChannel(argv[++i] ?? "");
     else if (flag === "tier") {
       const t = (argv[++i] ?? "").toLowerCase();

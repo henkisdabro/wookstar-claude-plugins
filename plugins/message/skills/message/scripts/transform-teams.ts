@@ -1,8 +1,8 @@
 // The Teams rich-text payload. Teams' composer keeps semantic HTML and puts
 // its own margin around lists, tables, quotes and code blocks, but strips the
-// inline styling the Outlook lane relies on: a border-left <div> loses its
+// inline styling the mail-app transform relies on: a border-left <div> loses its
 // quote bar, and a code block built from <div><code>...<br> pastes as one
-// inline-code chip per line. So this lane stays close to marked's output:
+// inline-code chip per line. So this transform stays close to marked's output:
 // real <blockquote> and <pre><code>, bold-paragraph headings, and blank-line
 // spacers only where Teams adds no gap of its own - between paragraphs and
 // before a heading.

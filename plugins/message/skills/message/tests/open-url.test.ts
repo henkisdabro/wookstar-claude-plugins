@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import { isAllowedOpenUrl, isAllowedWebFallback } from "../scripts/open-url";
 
-test("allows the four destination URL forms the Open buttons produce", () => {
+test("allows the Open URLs of the mail apps, WhatsApp and Slack", () => {
   expect(isAllowedOpenUrl("https://mail.google.com/mail/?view=cm&tf=1&to=a@b.com")).toBe(true);
   expect(isAllowedOpenUrl("mailto:a@b.com?subject=Hi")).toBe(true);
   expect(isAllowedOpenUrl("whatsapp://send?text=hello")).toBe(true);

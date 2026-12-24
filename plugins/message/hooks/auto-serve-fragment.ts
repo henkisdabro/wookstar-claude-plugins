@@ -8,14 +8,14 @@
 // most once per fragment - when a live server is found the hook returns
 // early and the existing tab hot-reloads in place (no new tab per edit).
 //
-// State files written into ${CLAUDE_PROJECT_DIR}/.claude/:
-//   .message-preview-url    - URL of the most recently served fragment
-//   .message-previews.json  - map of {absoluteFragmentPath: url} for all live servers
-//   .message-preview-note   - the latest server's remote note (scripts/remote.ts);
-//                             absent when the session is local
+// State: ${CLAUDE_PROJECT_DIR}/.claude/.message-previews/<name>.txt for
+// <name>.fragment.md: one file per fragment, so drafts served at the same moment never overwrite
+// each other's entry and the agent reads the link of its own draft. It holds the
+// preview URL, then the server's remote note (scripts/remote.ts) if there is
+// one. A `Build error:` line takes the note's place, alone when no server runs.
 
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
 const PROJECT_DIR = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
@@ -24,9 +24,8 @@ const PROJECT_DIR = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
 const PLUGIN_ROOT = process.env.CLAUDE_PLUGIN_ROOT ?? resolve(import.meta.dirname, "..");
 const SCRIPTS_DIR = join(PLUGIN_ROOT, "skills", "message", "scripts");
 const SERVE_TS = join(SCRIPTS_DIR, "serve.ts");
-const PREVIEWS_FILE = join(PROJECT_DIR, ".claude", ".message-previews.json");
-const LATEST_FILE = join(PROJECT_DIR, ".claude", ".message-preview-url");
-const NOTE_FILE = join(PROJECT_DIR, ".claude", ".message-preview-note");
+const STATE_DIR = join(PROJECT_DIR, ".claude", ".message-previews");
+const stateFile = (absPath: string) => join(STATE_DIR, basename(absPath, ".fragment.md") + ".txt");
 
 async function readStdin(): Promise<string> {
   const chunks: Uint8Array[] = [];
@@ -34,99 +33,61 @@ async function readStdin(): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-function readPreviews(): Record<string, string> {
+function recordedUrl(absPath: string): string | null {
   try {
-    return JSON.parse(readFileSync(PREVIEWS_FILE, "utf8"));
+    return readFileSync(stateFile(absPath), "utf8").match(/^http:\S+/)?.[0] ?? null;
   } catch {
-    return {};
+    return null;
   }
 }
 
-function writeState(absPath: string, url: string): void {
-  const data = readPreviews();
-  // Skip the disk write when nothing has changed - common case when reusing
-  // a still-alive server for the same fragment.
-  if (data[absPath] === url && readLatest() === url) return;
-  mkdirSync(dirname(PREVIEWS_FILE), { recursive: true });
-  data[absPath] = url;
-  writeFileSync(PREVIEWS_FILE, JSON.stringify(data, null, 2));
-  // Newline-terminated so `cat url note` (SKILL.md, step 3) keeps them apart.
-  writeFileSync(LATEST_FILE, url + "\n");
+function writeState(absPath: string, ...lines: (string | null)[]): void {
+  mkdirSync(STATE_DIR, { recursive: true });
+  writeFileSync(stateFile(absPath), lines.filter(Boolean).join("\n") + "\n");
 }
 
-function pruneState(absPath: string): void {
-  const data = readPreviews();
-  if (!(absPath in data)) return;
-  delete data[absPath];
-  try {
-    writeFileSync(PREVIEWS_FILE, JSON.stringify(data, null, 2));
-  } catch {
-    // Non-fatal - a stale entry just gets re-probed next time
-  }
-}
+interface Status { source?: number; error?: string | null; remote?: string | null }
 
-function readLatest(): string {
-  try {
-    return readFileSync(LATEST_FILE, "utf8").trim();
-  } catch {
-    return "";
-  }
-}
-
-// The server's remote note, for the agent to relay (SKILL.md, step 3).
-function writeNote(note: string | null): void {
-  try {
-    if (note) writeFileSync(NOTE_FILE, note);
-    else rmSync(NOTE_FILE, { force: true });
-  } catch {
-    // Non-fatal - the note is advice, the URL file is the contract
-  }
-}
-
-// Whenever the fragment just written cannot be served, the URL file (and its
-// note) must not be left pointing at an older draft's port: a stale URL reads
-// as a live preview and gets relayed to the user, who finds nothing listening.
-function clearLatest(reason: string): void {
-  console.error(`[auto-serve-fragment] ${reason}`);
-  try {
-    rmSync(LATEST_FILE, { force: true });
-    rmSync(NOTE_FILE, { force: true });
-  } catch {
-    // Non-fatal - worst case the stale URL survives one more turn
-  }
-}
+// How long to wait for a server that is up but busy: a rebuild around large
+// images blocks it for seconds. A refused connection ends the wait at once.
+const BUSY_MS = 8000;
 
 // Probe the /check-modified JSON endpoint (not just the root) and require the
 // expected shape, so a different app that happens to be on a reused port can't
-// be mistaken for our server. Resolves to the server's remote note (null when
-// local), or false when the URL is not our server for this fragment - an
-// expired preview's port can since have gone to another draft's server.
-async function probeServer(url: string, absPath: string): Promise<string | null | false> {
-  try {
-    const res = await fetch(new URL("check-modified", url), {
-      signal: AbortSignal.timeout(1000),
-    });
-    if (!res.ok) return false;
-    const data = (await res.json()) as { mtime?: unknown; remote?: unknown; fragment?: unknown };
-    if (typeof data?.mtime !== "number") return false;
-    if (typeof data.fragment === "string" && data.fragment !== absPath) return false;
-    return typeof data.remote === "string" ? data.remote : null;
-  } catch {
-    return false;
+// be mistaken for our server. Resolves to null when the URL is not our server
+// for this fragment - an expired preview's port can since have gone to another
+// draft's server.
+async function probeServer(url: string, absPath: string, deadline: number): Promise<Status | null> {
+  for (;;) {
+    try {
+      const res = await fetch(new URL("check-modified", url), { signal: AbortSignal.timeout(1000) });
+      if (!res.ok) return null;
+      const data = (await res.json()) as Status & { mtime?: unknown; fragment?: unknown };
+      if (typeof data?.mtime !== "number") return null;
+      if (typeof data.fragment === "string" && data.fragment !== absPath) return null;
+      return data;
+    } catch (err) {
+      if ((err as Error)?.name !== "TimeoutError" || Date.now() > deadline) return null;
+    }
   }
 }
 
-// With MESSAGE_TAILNET=1 (or a remote session's tailnet hint) the server's
-// note says "tailnet: pending" until Tailscale answers, usually within two
-// seconds. Wait that out, so the note the agent relays carries the tailnet
-// link. The browser is already open on the local URL, so nothing local waits.
-async function settledNote(url: string, absPath: string): Promise<string | null | false> {
-  let note = await probeServer(url, absPath);
-  for (let i = 0; i < 50 && typeof note === "string" && note.includes("tailnet: pending"); i++) {
+// The server's word on the draft as it is now on disk. It rebuilds a moment
+// after a save, so wait until its last build was made from this version. With
+// MESSAGE_TAILNET=1 (or a remote session's tailnet hint) the note also says
+// "tailnet: pending" until Tailscale answers, usually within two seconds; wait
+// that out too, so the agent relays the tailnet link. The browser is already
+// open on the local URL, so nothing local waits.
+async function settledStatus(url: string, absPath: string): Promise<Status | null> {
+  const deadline = Date.now() + BUSY_MS;
+  const written = existsSync(absPath) ? statSync(absPath).mtimeMs : 0;
+  let status = await probeServer(url, absPath, deadline);
+  const pending = (s: Status) => (s.source !== undefined && s.source < written) || !!s.remote?.includes("tailnet: pending");
+  while (status && pending(status) && Date.now() < deadline) {
     await Bun.sleep(100);
-    note = await probeServer(url, absPath);
+    status = await probeServer(url, absPath, deadline);
   }
-  return note;
+  return status;
 }
 
 // Resolves to the server's URL, or to the reason it gave none.
@@ -187,49 +148,53 @@ function parseFilePath(input: string): string | null {
 }
 
 async function main(): Promise<void> {
-  const input = await readStdin();
-  const filePath = parseFilePath(input);
+  // A path given as an argument is a run by hand (SKILL.md, "Preview died").
+  const filePath = process.argv[2] ?? parseFilePath(await readStdin());
   // Fires on any *.fragment.md, wherever the project keeps its drafts.
   if (!filePath || !filePath.endsWith(".fragment.md")) return;
 
   const absPath = resolve(isAbsolute(filePath) ? filePath : join(PROJECT_DIR, filePath));
+  try {
+    await serve(absPath);
+  } catch (err) {
+    fail(absPath, String(err));
+  }
+}
 
-  const existing = readPreviews()[absPath];
-  if (existing) {
-    const note = await probeServer(existing, absPath);
-    if (note !== false) {
-      // A server is already live for this fragment, so a browser tab was
-      // opened for it on the first serve (by serve.ts). That tab reloads
-      // itself in place - do NOT relaunch or re-open anything.
-      writeState(absPath, existing);
-      writeNote(note);
-      return;
-    }
-    pruneState(absPath);
+// Whenever the fragment just written cannot be served, its state file must not
+// keep an old URL: that reads as a live preview and gets relayed to the user,
+// who finds nothing listening. The reason goes there instead: a build error
+// tells the agent to fix the fragment rather than fall back blind.
+function fail(absPath: string, reason: string): void {
+  console.error(`[auto-serve-fragment] ${reason}`);
+  writeState(absPath, reason);
+}
+
+async function serve(absPath: string): Promise<void> {
+  // The state files of 4.6 and earlier. A session resumed across the update
+  // still reads them, and they would hand it an older draft's link.
+  for (const old of [".message-preview-url", ".message-preview-note", ".message-previews.json"]) {
+    rmSync(join(PROJECT_DIR, ".claude", old), { force: true });
   }
 
-  if (!existsSync(SERVE_TS)) {
-    clearLatest(`serve.ts not found at ${SERVE_TS}`);
-    return;
+  let url = recordedUrl(absPath);
+  let status = url ? await settledStatus(url, absPath) : null;
+  if (!url || !status) {
+    if (!existsSync(SERVE_TS)) return fail(absPath, `serve.ts not found at ${SERVE_TS}`);
+    const served = await spawnServer(absPath);
+    if ("error" in served) return fail(absPath, served.error);
+    url = served.url;
+    writeState(absPath, url);
+    status = await settledStatus(url, absPath);
   }
-  const served = await spawnServer(absPath);
-  if ("error" in served) {
-    clearLatest(served.error);
-    // The note is what the agent reads (SKILL.md, step 3): a build error there
-    // tells it to fix the fragment rather than fall back blind.
-    writeNote(served.error);
-    return;
-  }
-  const url = served.url;
-
-  writeState(absPath, url);
-  const note = await settledNote(url, absPath);
-  writeNote(note === false ? null : note);
+  // With a server already live, a browser tab was opened for this fragment on
+  // the first serve (by serve.ts). That tab reloads itself in place - do NOT
+  // relaunch or re-open anything.
+  writeState(absPath, url, status?.error ? `Build error: ${status.error}` : status?.remote ?? null);
 }
 
 main().catch((err) => {
   // Fail open so the hook never blocks Claude, but surface errors to stderr
-  // so they show up in Claude Code's hook diagnostics - and drop the URL file,
-  // which would otherwise still name an older draft.
-  clearLatest(String(err));
+  // so they show up in Claude Code's hook diagnostics.
+  console.error(`[auto-serve-fragment] ${err}`);
 });
