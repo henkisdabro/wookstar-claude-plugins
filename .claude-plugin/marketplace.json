@@ -670,7 +670,7 @@
       "name": "quarto-revealjs",
       "source": "./plugins/quarto-revealjs",
       "description": "Quarto Reveal.js slide decks: meeting and technical-talk templates, clean light and dark SCSS themes, speaker notes, code highlighting, Mermaid and PDF export",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"

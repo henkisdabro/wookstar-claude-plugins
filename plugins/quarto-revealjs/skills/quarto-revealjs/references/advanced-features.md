@@ -11,6 +11,7 @@ Fragments, auto-animate, absolute positioning, and other advanced techniques.
 - [Backgrounds](#backgrounds)
 - [Slide Visibility](#slide-visibility)
 - [Custom CSS Classes](#custom-css-classes)
+- [Combining Techniques](#combining-techniques)
 
 ---
 
@@ -158,23 +159,7 @@ Explicitly pair elements:
 
 ### Code Animation
 
-Animate code changes:
-
-````markdown
-## {auto-animate=true}
-
-```python
-def greet():
-    print("Hello")
-```
-
-## {auto-animate=true}
-
-```python
-def greet(name):
-    print(f"Hello, {name}!")
-```
-````
+Put the same code block on consecutive `auto-animate=true` slides: see `code-blocks.md`, "Code Animation".
 
 ### Animation Settings
 
@@ -240,14 +225,16 @@ Place elements at specific coordinates.
 ```markdown
 ## Positioned Elements
 
-![Logo](logo.png){.absolute top=10 right=10 width="100"}
+![](logo.png){.absolute top=10 right=10 width="100" fig-alt="Logo"}
 
-![Main](hero.png){.absolute top=200 left=0 width="400" height="300"}
+![](hero.png){.absolute top=200 left=0 width="400" height="300" fig-alt="Main"}
 
 ::: {.absolute bottom=50 left=50}
 Caption text here
 :::
 ```
+
+Leave the caption (`![]`) empty on an image that stands alone in a paragraph, and describe it with `fig-alt`. With a caption, Quarto wraps the image in a figure and puts the position on the wrapper, so the image lands in the wrong place at its natural size.
 
 ### Layered Images
 
@@ -483,18 +470,4 @@ B
 ::: {data-id="arrow" .absolute top=230 left=200 style="font-size: 2em;"}
 →
 :::
-```
-
-### Reveal with Background Change
-
-```markdown
-## Light Start {background-color="white"}
-
-::: {.fragment}
-Content appears
-:::
-
-## Dark Transition {background-color="#1a1a2e" .fragment}
-
-Content on dark background
 ```

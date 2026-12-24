@@ -66,6 +66,7 @@ What are we solving?
 ## Solution Architecture
 
 ```{mermaid}
+%%| echo: false
 %%| fig-width: 10
 flowchart LR
     A[Input] --> B[Process]
@@ -108,7 +109,7 @@ def process_data(data):
 
 ## Line-by-Line Walkthrough
 
-```{.python code-line-numbers="|1-2|4-5|7-8|10"}
+```{.python code-line-numbers="|1-2|4-6|8-10|12-13"}
 import pandas as pd
 from pathlib import Path
 

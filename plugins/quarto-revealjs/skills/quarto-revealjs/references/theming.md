@@ -10,6 +10,7 @@ Complete guide to customising the appearance of Reveal.js presentations using SC
 - [SCSS Variables Reference](#scss-variables-reference)
 - [CSS Rules](#css-rules)
 - [Common Customisations](#common-customisations)
+- [Complete Custom Theme Example](#complete-custom-theme-example)
 
 ---
 
@@ -190,14 +191,14 @@ For slides with different backgrounds:
 
 ## CSS Rules
 
-CSS rules in the `/*-- scss:rules --*/` section typically need the `.reveal .slide` prefix:
+CSS rules in the `/*-- scss:rules --*/` section typically need the `.reveal .slide` prefix. The exception is a background for the whole deck, which goes on `.reveal-viewport`: on `.reveal .slide` it covers any `background-color` or `background-image` set on a single slide.
 
 ```scss
 /*-- scss:rules --*/
 
-// Target all slides
-.reveal .slide {
-  background: linear-gradient(to bottom, #1a1a2e, #16213e);
+// Background behind all slides
+.reveal-viewport {
+  background: linear-gradient(to bottom, #ffffff, #e2e8f0);
 }
 
 // Target specific elements
@@ -265,7 +266,7 @@ $code-block-border-color: #45475a;
 $presentation-heading-color: #cba6f7;
 
 /*-- scss:rules --*/
-.reveal .slide {
+.reveal-viewport {
   background: linear-gradient(135deg, #1e1e2e 0%, #181825 100%);
 }
 ```
@@ -285,32 +286,36 @@ $presentation-heading-font-weight: 700;
 ### Gradient Backgrounds
 
 ```scss
-/*-- scss:rules --*/
-.reveal .slide {
-  background: linear-gradient(to bottom right, #667eea, #764ba2);
-}
-
+/*-- scss:defaults --*/
 // Ensure text is readable
-.reveal .slide,
-.reveal .slide h1,
-.reveal .slide h2,
-.reveal .slide h3 {
-  color: #ffffff;
+$body-color: #ffffff;
+$link-color: #ffffff;
+$code-color: #ffffff;
+
+/*-- scss:rules --*/
+.reveal-viewport {
+  background: linear-gradient(to bottom right, #667eea, #764ba2);
 }
 ```
 
 ### Title Slide Styling
 
+The title slide has the id `title-slide`. The class `.title-slide` is on `# Section` divider slides instead.
+
 ```scss
 /*-- scss:rules --*/
-.reveal .slide.title-slide {
-  background: url('hero-bg.jpg') center center / cover;
-}
-
-.reveal .slide.title-slide h1 {
+.reveal #title-slide h1 {
   font-size: 3em;
   text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
 }
+```
+
+Set its background in the deck's YAML, so that it fills the screen:
+
+```yaml
+title-slide-attributes:
+  data-background-image: hero-bg.jpg
+  data-background-size: cover
 ```
 
 ### Table Styling
@@ -373,8 +378,8 @@ $code-block-border-color: transparent;
 
 /*-- scss:rules --*/
 
-// Slide backgrounds
-.reveal .slide {
+// Background behind all slides
+.reveal-viewport {
   background: linear-gradient(180deg, $body-bg 0%, #e2e8f0 100%);
 }
 
@@ -406,15 +411,9 @@ $code-block-border-color: transparent;
   text-underline-offset: 3px;
 }
 
-// Title slide
-.reveal .slide.title-slide {
-  background: linear-gradient(135deg, $brand-primary 0%, darken($brand-primary, 20%) 100%);
-}
-
-.reveal .slide.title-slide h1,
-.reveal .slide.title-slide .subtitle,
-.reveal .slide.title-slide .author,
-.reveal .slide.title-slide .date {
+// Title slide text (its background is set in the YAML below)
+.reveal #title-slide,
+.reveal #title-slide h1 {
   color: white;
 }
 ```
@@ -424,4 +423,7 @@ $code-block-border-color: transparent;
 format:
   revealjs:
     theme: my-theme.scss
+    syntax-highlighting: github-dark  # dark code blocks on a light theme need this
+title-slide-attributes:
+  data-background-gradient: "linear-gradient(135deg, #2563eb 0%, #1041ac 100%)"
 ```

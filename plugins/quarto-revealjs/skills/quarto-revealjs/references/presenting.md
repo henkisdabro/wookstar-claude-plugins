@@ -12,6 +12,8 @@ Speaker tools, navigation, chalkboard, multiplex, and PDF export.
 - [Print to PDF](#print-to-pdf)
 - [Auto-Slide](#auto-slide)
 - [Accessibility Features](#accessibility-features)
+- [Navigation Controls](#navigation-controls)
+- [Link Previews](#link-previews)
 
 ---
 
@@ -36,32 +38,22 @@ Speaker tools, navigation, chalkboard, multiplex, and PDF export.
 | Key | Action |
 |-----|--------|
 | `S` | Speaker view |
-| `O` | Overview mode |
-| `F` | Fullscreen |
+| `O` `Esc` | Overview mode |
+| `F` | Fullscreen (`Esc` leaves it) |
 | `R` | Toggle scroll view |
 | `E` | Print/PDF mode |
-| `Esc` | Exit overview/fullscreen |
 | `?` | Show keyboard shortcuts |
 
 ### Presentation Control
 
 | Key | Action |
 |-----|--------|
-| `B` `.` | Blackout screen |
+| `.` | Blackout screen (`B` too, when the chalkboard is off) |
 | `V` | Black screen (video pause) |
 | `A` | Pause/resume auto-slide |
 | `Alt + Click` | Zoom element |
 
 Chalkboard keys are listed under [Chalkboard](#chalkboard).
-
------|--------|
-| `C` | Toggle notes canvas |
-| `B` | Toggle chalkboard |
-| `Backspace` | Reset all drawings |
-| `Del` | Clear current slide |
-| `X` | Cycle colours forward |
-| `Y` | Cycle colours backward |
-| `D` | Download drawings |
 
 ---
 
@@ -80,8 +72,6 @@ Access speaker view by pressing `S`. Shows:
 ```markdown
 ## My Slide
 
-Visible content for audience
-
 ::: {.notes}
 Only you see this in speaker view.
 
@@ -89,6 +79,8 @@ Only you see this in speaker view.
 - Remember to pause here
 - Transition to next topic
 :::
+
+Visible content for audience
 ```
 
 ### Configuration
@@ -413,7 +405,8 @@ format:
 ```
 
 Number formats:
-- `true` or `c` - Current slide number
+- `true` - Same as `c/t`, or `h.v` when `navigation-mode` is `vertical` or `grid`
+- `c` - Current slide number only
 - `c/t` - Current/Total (e.g., "3/10")
 - `h/v` - Horizontal/Vertical position
 - `h.v` - Horizontal.Vertical

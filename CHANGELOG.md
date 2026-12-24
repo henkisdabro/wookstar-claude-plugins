@@ -86,6 +86,10 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `model-id-upgrade` 1.2.0: live code is no longer filed as history because of its name (`historyStore.ts`, `backup_job.py`), and neither are chezmoi dotfiles.
 - `model-id-upgrade` 1.2.0: before it changes a Bedrock ID, Claude checks that the new model is offered with the same region prefix, and asks you when it is not.
 - `prune-tests` 1.0.10: the README describes what the skill does today: it breaks the code for every deletion, not only for doubtful ones, and it has no lint step.
+- `quarto-revealjs` 1.0.2: in both bundled themes, big text no longer runs off the right edge, slides sit in the centre, text stays readable on a slide with the opposite background, and the title slide gets its own size and colours.
+- `quarto-revealjs` 1.0.2: Mermaid labels are no longer cut off. They stay on one line; use `<br/>` to break a long one.
+- `quarto-revealjs` 1.0.2: the technical-talk template no longer prints the diagram's source on the slide, and its code walkthrough highlights the right lines.
+- `quarto-revealjs` 1.0.2: corrected guidance on showing and wrapping code, positioned images, backgrounds, slide number formats and the blackout key. Every block in the YAML options reference now renders when pasted.
 
 ### Removed
 
