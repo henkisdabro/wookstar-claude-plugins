@@ -205,7 +205,7 @@
       "name": "mcp-perplexity",
       "source": "./plugins/mcp-perplexity",
       "description": "Perplexity AI-powered search and information retrieval",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"

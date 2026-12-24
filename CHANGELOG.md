@@ -12,6 +12,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `humanise` 4.8.0: saved voice profiles have moved to the plugin's data folder, so they survive updates. They used to sit inside the installed version's folder, which Claude Code deletes 14 days after an update. The first start after this update copies any that are still there. Uninstalling the plugin deletes the data folder unless you add `--keep-data`.
 - `mcp-mikrotik` 2.1.0: the server moves from 0.27.0.0 to 0.40.0.0 and has about 300 tools instead of 220, among them certificates, PPP, VPN clients, ping and traceroute. Many write to the router, so keep reviewing each call.
 - `mcp-n8n` 2.1.0: the server no longer sends usage data and workflow structures to its author. Upstream has this on by default; the plugin turns it off.
+- `mcp-perplexity` 2.1.0: the server moves from 1.3.0 to 1.5.0. A fifth tool, `perplexity_context`, reads the pages at URLs you give it. Like the others, it is billed to your key.
 
 ### Fixed
 
@@ -63,6 +64,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `mcp-mikrotik` 2.1.0: Claude no longer reports a change as made when the router refused it, changing the DNS servers no longer stops the router answering DNS for your network, and passwords and comments with quotes, `\` or `$` are stored as typed. The README says to use the server only over a trusted network or VPN, and why.
 - `mcp-n8n` 2.1.0: works with an n8n on your own machine or network. Set the new `n8n_security_mode` to `moderate` for localhost, or `permissive` for private and Tailscale addresses. Nothing to do if your n8n has a public address.
 - `mcp-open-meteo` 1.0.3: README without the repeated sections.
+- `mcp-perplexity` 2.1.0: a search no longer fails when one of its results has no date.
 
 ### Removed
 
