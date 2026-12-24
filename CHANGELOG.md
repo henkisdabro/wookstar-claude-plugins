@@ -51,6 +51,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `google-analytics` 3.1.1 and `google-tagmanager` 3.1.1: the one-time notice about the removed MCP servers opens with "Upgraded from an earlier version?", so a new user knows it is not for them.
 - `humanise` 4.8.0: the worked examples no longer invent facts. Several added a survey, a date or a founder that the original never mentioned.
 - `humanise` 4.8.0: the emoji and curly quote examples show emoji and curly quotes again, and the word lists that date a text to a model match Wikipedia's.
+- `lsp-bash` 1.0.3: the README and description list only what Claude Code uses, so no completions.
 
 ### Removed
 

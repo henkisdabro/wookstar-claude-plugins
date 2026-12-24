@@ -544,8 +544,8 @@
     {
       "name": "lsp-bash",
       "source": "./plugins/lsp-bash",
-      "description": "Bash and shell script language server - provides ShellCheck-powered diagnostics, completions, hover documentation, and go-to-definition for shell scripts",
-      "version": "1.0.2",
+      "description": "Bash and shell script language server - ShellCheck diagnostics, hover documentation and go-to-definition",
+      "version": "1.0.3",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"

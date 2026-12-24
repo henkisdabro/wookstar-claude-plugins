@@ -1,7 +1,7 @@
 {
   "name": "lsp-bash",
-  "version": "1.0.2",
-  "description": "Bash/Shell Language Server",
+  "version": "1.0.3",
+  "description": "Bash and shell script language server - ShellCheck diagnostics, hover documentation and go-to-definition",
   "author": {
     "name": "henkisdabro",
     "email": "whom-wealthy.2z@icloud.com"

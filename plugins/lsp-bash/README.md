@@ -1,8 +1,8 @@
 # lsp-bash
 
-Bash and shell script language server for Claude Code, powered by [bash-language-server](https://github.com/lsp-bash/bash-language-server).
+Bash and shell script language server for Claude Code, powered by [bash-language-server](https://github.com/bash-lsp/bash-language-server).
 
-Provides diagnostics via ShellCheck, completions, hover documentation, and go-to-definition for `.sh` and `.bash` files.
+Provides diagnostics via ShellCheck, hover documentation, and go-to-definition for `.sh` and `.bash` files.
 
 ## Installation
 
@@ -51,7 +51,6 @@ On Claude Code 2.1.275 or later, in one step without adding the marketplace firs
 ## Features
 
 - ShellCheck-powered diagnostics (requires ShellCheck installed)
-- Shell variable and command completions
 - Hover documentation for built-in commands
 - Go-to-definition for functions and variables
 - Document symbols and outline
