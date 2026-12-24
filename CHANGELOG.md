@@ -31,6 +31,14 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `ffmpeg` 1.0.3: H265 files open in QuickTime and on iOS, AVI files are no longer encoded at the lowest quality, and trims from long files are much faster and just as exact.
 - `git-github` 1.1.0: the action check reports an old full pin. `v7.0.0` passed as current when `v7.1.0` was out. (#22)
 - `git-github` 1.1.0: branches and tags without a `v` are no longer called missing. `dtolnay/rust-toolchain@stable` is listed for you to confirm, and `1.2.3` style tags are compared like any other version.
+- `google-ads-scripts` 1.2.0: the campaign optimiser no longer reports budget changes it did not make. Campaigns on a shared budget are listed as `SKIPPED`, in a dry run as well, and every change shows the old and new amount.
+- `google-ads-scripts` 1.2.0: the bid manager keeps to its 25% change per run for bids outside the limits you set. A bid of 40 with a maximum of 10 dropped to 10 in one run; now it goes to 30 first.
+- `google-ads-scripts` 1.2.0: the optimiser's `LOW_ROAS_THRESHOLD` comment says what the setting does: below it the campaign is **paused**, not given a smaller budget. If you raised it to trim budgets, check your copy.
+- `google-ads-scripts` 1.2.0: the weekend budget and bid reduction examples start as a dry run, converting to micros no longer comes out one short (2.01 gave 2009999), and Claude knows that `AdsApp.mutate` can create campaigns. (#23)
+
+### Removed
+
+- `google-ads-scripts` 1.2.0: `TARGET_ROAS` is gone from the bid manager, because it never changed a bid. `HIGH_ROAS_THRESHOLD` and `LOW_ROAS_THRESHOLD` decide, and the report email prints them.
 
 ## [8.3.1] - 2026-12-23
 

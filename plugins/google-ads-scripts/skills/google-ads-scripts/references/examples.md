@@ -2,33 +2,7 @@
 
 Each example is a complete `main()` you can paste into the scripts editor. All dates are relative, so they keep working.
 
-## Example 1: Pause Low-Quality Keywords
-
-Pauses keywords with a quality score below 4 that spent more than 100 (account currency) in the last 30 days.
-
-```javascript
-const DRY_RUN = true;
-
-function main() {
-  const keywords = AdsApp.keywords()
-    .withCondition('ad_group_criterion.status = ENABLED')
-    .withCondition('ad_group_criterion.quality_info.quality_score < 4')
-    .withCondition('metrics.cost_micros > 100000000')  // 100 in account currency
-    .forDateRange('LAST_30_DAYS')
-    .get();
-
-  let count = 0;
-  while (keywords.hasNext()) {
-    const keyword = keywords.next();
-    if (!DRY_RUN) keyword.pause();
-    count++;
-  }
-
-  Logger.log(`${DRY_RUN ? '[dry run] ' : ''}Paused ${count} low-quality keywords`);
-}
-```
-
-## Example 2: Adjust Bids by ROAS
+## Example 1: Adjust Bids by ROAS
 
 `Stats` has no conversion value, so ROAS comes from GAQL; the bid change goes through the keyword entity. Only meaningful for keywords under manual CPC.
 
@@ -60,6 +34,7 @@ function main() {
   if (ids.length === 0) return;
 
   const keywords = AdsApp.keywords().withIds(ids).get();   // [adGroupId, criterionId] pairs
+  const changes = [];
   while (keywords.hasNext()) {
     const keyword = keywords.next();
     const roas = roasById[`${keyword.getAdGroup().getId()}~${keyword.getId()}`];
@@ -71,14 +46,16 @@ function main() {
 
     newBid = Math.round(newBid * 100) / 100;
     if (newBid !== bid) {
-      Logger.log(`${keyword.getText()}: ROAS ${roas.toFixed(2)}, ${bid} -> ${newBid}`);
-      if (!DRY_RUN) keyword.bidding().setCpc(newBid);
+      Logger.log(`${DRY_RUN ? '[dry run] ' : ''}${keyword.getText()}: ROAS ${roas.toFixed(2)}, ${bid} -> ${newBid}`);
+      changes.push({ keyword, newBid });
     }
   }
+
+  if (!DRY_RUN) changes.forEach(({ keyword, newBid }) => keyword.bidding().setCpc(newBid));
 }
 ```
 
-## Example 3: Export Campaign Performance to Sheets
+## Example 2: Export Campaign Performance to Sheets
 
 One GAQL report, written to a Sheet in a single `setValues` call.
 
