@@ -9,6 +9,9 @@
  * - Event-based triggers (onEdit, onOpen, onFormSubmit)
  * - Trigger management (list, delete, update)
  * - Prevents duplicate triggers
+ *
+ * If appsscript.json lists oauthScopes, include script.scriptapp, script.send_mail
+ * and userinfo.email, plus the scope of each file the triggers belong to.
  */
 
 // ============================================================================
@@ -83,6 +86,7 @@ function setupMonthlyTrigger(functionName, dayOfMonth, hour) {
 
 /**
  * Set up spreadsheet edit trigger
+ * Pass a name other than onEdit: that function already runs by itself on every edit
  */
 function setupOnEditTrigger(functionName) {
   deleteTriggersForFunction(functionName);
@@ -98,6 +102,7 @@ function setupOnEditTrigger(functionName) {
 
 /**
  * Set up spreadsheet open trigger
+ * Pass a name other than onOpen: that function already runs by itself on every open
  */
 function setupOnOpenTrigger(functionName) {
   deleteTriggersForFunction(functionName);
@@ -113,6 +118,7 @@ function setupOnOpenTrigger(functionName) {
 
 /**
  * Set up form submit trigger
+ * With formId the handler receives e.response; without it, e.values and e.namedValues
  */
 function setupOnFormSubmitTrigger(functionName, formId = null) {
   deleteTriggersForFunction(functionName);
@@ -257,8 +263,9 @@ function generateDailyReport() {
 
     Logger.log('Daily report completed');
   } catch (error) {
-    Logger.log('Error in daily report: ' + error.message);
+    console.error('Error in daily report: ' + error.message);
     sendErrorEmail('Daily Report Error', error);
+    throw error;
   }
 }
 
@@ -273,8 +280,9 @@ function generateWeeklySummary() {
 
     Logger.log('Weekly summary completed');
   } catch (error) {
-    Logger.log('Error in weekly summary: ' + error.message);
+    console.error('Error in weekly summary: ' + error.message);
     sendErrorEmail('Weekly Summary Error', error);
+    throw error;
   }
 }
 
@@ -289,8 +297,9 @@ function syncData() {
 
     Logger.log('Data sync completed');
   } catch (error) {
-    Logger.log('Error in data sync: ' + error.message);
+    console.error('Error in data sync: ' + error.message);
     sendErrorEmail('Data Sync Error', error);
+    throw error;
   }
 }
 
@@ -301,13 +310,16 @@ function processFormResponse(e) {
   try {
     Logger.log('Processing form response...');
 
-    const response = e.values;
+    const response = e.response
+      ? e.response.getItemResponses().map(item => item.getResponse())  // Trigger on the form
+      : e.values;                                                      // Trigger on the spreadsheet: timestamp first
     // Process response here
 
     Logger.log('Form response processed');
   } catch (error) {
-    Logger.log('Error processing form: ' + error.message);
+    console.error('Error processing form: ' + error.message);
     sendErrorEmail('Form Processing Error', error);
+    throw error;
   }
 }
 
@@ -326,16 +338,8 @@ function sendErrorEmail(subject, error) {
       body: `Error: ${error.message}\n\nStack: ${error.stack}`
     });
   } catch (emailError) {
-    Logger.log('Could not send error email: ' + emailError.message);
+    console.error('Could not send error email: ' + emailError.message);
   }
-}
-
-/**
- * Test if trigger exists for function
- */
-function triggerExistsForFunction(functionName) {
-  const triggers = ScriptApp.getProjectTriggers();
-  return triggers.some(trigger => trigger.getHandlerFunction() === functionName);
 }
 
 // ============================================================================

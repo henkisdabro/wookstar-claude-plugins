@@ -27,8 +27,8 @@ function getCachedData(key) {
 
   if (!data) {
     // Fetch from source
-    data = expensiveOperation();
-    cache.put(key, JSON.stringify(data), 600);  // 10 minutes
+    data = JSON.stringify(expensiveOperation());
+    cache.put(key, data, 600);  // 10 minutes
   }
 
   return JSON.parse(data);
@@ -37,27 +37,22 @@ function getCachedData(key) {
 
 ## 3. Handle Errors Gracefully
 
-Implement comprehensive error handling:
+Record the error, tell someone, then rethrow so that Google counts the run as failed. Leave `getUi()` out of a handler that a trigger can reach: it needs an open spreadsheet, and without one it throws before the error is recorded.
 
 ```javascript
-function safeOperation() {
+const ALERT_EMAIL = 'you@example.com';
+
+function dailyJob() {   // Trigger handler in a script bound to a spreadsheet
   try {
-    // Operation code
-    const range = sheet.getRange('A1');
-    range.setValue('Value');
+    run();
   } catch (error) {
-    Logger.log('Error: ' + error.message);
-    Logger.log('Stack: ' + error.stack);
+    console.error(error.stack);
 
-    // Notify user
-    const ui = SpreadsheetApp.getUi();
-    ui.alert('Error: ' + error.message);
-
-    // Log to sheet for audit trail
     const logSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Error Log');
-    if (logSheet) {
-      logSheet.appendRow([new Date(), error.message, error.stack]);
-    }
+    if (logSheet) logSheet.appendRow([new Date(), error.message, error.stack]);
+
+    MailApp.sendEmail(ALERT_EMAIL, 'Script failed: dailyJob', error.stack);
+    throw error;
   }
 }
 ```
@@ -72,16 +67,31 @@ Scripts have a 6-minute timeout. For large operations:
 
 ## 5. Minimise OAuth Scopes
 
-Request only necessary permissions in `appsscript.json`:
+Apps Script works out the scopes by itself until `appsscript.json` lists them. From then on the list must cover every call, or the script stops with a permission error. This manifest covers a bound script that reads its own spreadsheet, sends mail and asks for the user's address:
 
 ```json
 {
   "oauthScopes": [
     "https://www.googleapis.com/auth/spreadsheets.currentonly",
-    "https://www.googleapis.com/auth/script.send_mail"
+    "https://www.googleapis.com/auth/script.send_mail",
+    "https://www.googleapis.com/auth/userinfo.email"
   ]
 }
 ```
+
+| Call | Scope it needs |
+|---|---|
+| `SpreadsheetApp.getActiveSpreadsheet()` | `spreadsheets.currentonly` |
+| `SpreadsheetApp.openById()`, `openByUrl()` | `spreadsheets` |
+| `Session.getEffectiveUser().getEmail()` | `userinfo.email` |
+| `ScriptApp.newTrigger()`, `getProjectTriggers()` | `script.scriptapp` |
+| `DocumentApp.openById()` | `documents` |
+| `MailApp` | `script.send_mail` |
+| `GmailApp`, any method | `https://mail.google.com/` |
+| `DriveApp`, reading | `drive.readonly` |
+| `DriveApp`, creating or changing files | `drive` |
+
+`drive.file` and the `gmail.*` scopes do not cover `DriveApp` and `GmailApp`; they suit the advanced Drive and Gmail services. Each method's scopes are in the "Authorization" part of its entry in Google's class reference.
 
 ## 6. Use PropertiesService for Persistence
 

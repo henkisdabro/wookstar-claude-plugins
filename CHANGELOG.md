@@ -40,6 +40,10 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `google-analytics` 3.1.1: Claude asks before any change made through the Analytics MCP server too. The skill called that server read-only, but its `--allow-write` option lets it create dimensions, key events and annotations.
 - `google-analytics` 3.1.1: cost estimates work on Google's remote BigQuery MCP server without the `bq` command, and the README points to the login that works with the Analytics MCP server.
 - `google-analytics` 3.1.1: Google's changes up to 24 December 2026 are covered, two Analytics 360 limits are corrected, and questions about gtag.js or linking BigQuery reach the right skill.
+- `google-apps-script` 1.1.2: code for recurring events, document headings and tables, event guests, reminders, starred mail and HTML mail uses methods that exist. The reference listed several that Apps Script does not have.
+- `google-apps-script` 1.1.2: the permissions advice covers what a script calls, with a table of which call needs which scope.
+- `google-apps-script` 1.1.2: the sheet template reports the right row numbers after a blank row, stops above `MAX_ROWS_TO_PROCESS` instead of dropping the rest, and leaves the spreadsheet unchanged in a dry run.
+- `google-apps-script` 1.1.2: the caching, error handling, form and edit trigger examples work as described, and the description no longer lists Slides, which the skill does not cover.
 
 ### Removed
 

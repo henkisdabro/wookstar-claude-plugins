@@ -394,9 +394,8 @@ const doc = DocumentApp.getActiveDocument();
 ```javascript
 const body = doc.getBody();
 body.appendParagraph('Text content');
-body.appendHeading1('Heading 1');
-body.appendHeading2('Heading 2');
-body.appendHeading3('Heading 3');
+body.appendParagraph('Heading 1').setHeading(DocumentApp.ParagraphHeading.HEADING1);
+body.appendParagraph('Heading 2').setHeading(DocumentApp.ParagraphHeading.HEADING2);
 body.appendTable([['Cell 1', 'Cell 2'], ['Cell 3', 'Cell 4']]);
 body.appendHorizontalRule();
 body.appendPageBreak();
@@ -406,7 +405,7 @@ body.appendPageBreak();
 ```javascript
 const position = body.getChild(0);
 body.insertParagraph(0, 'New first paragraph');
-body.insertHeading1(0, 'New first heading');
+body.insertParagraph(0, 'New first heading').setHeading(DocumentApp.ParagraphHeading.HEADING1);
 ```
 
 **Text formatting:**
@@ -464,8 +463,10 @@ const table = body.appendTable([
 **Modify tables:**
 ```javascript
 const table = body.getTables()[0];
-table.appendTableRow(['New Cell 1', 'New Cell 2']);
-table.deleteRow(0);                          // Delete first row
+const row = table.appendTableRow();
+row.appendTableCell('New Cell 1');
+row.appendTableCell('New Cell 2');
+table.removeRow(0);                          // Delete first row
 const cell = table.getRow(0).getCell(0);
 cell.setText('New content');
 ```
@@ -587,7 +588,7 @@ messages.forEach(message => {
   Logger.log(message.getSubject());
   Logger.log(message.getFrom());
   Logger.log(message.getPlainBody());
-  Logger.log(message.getHtmlBody());
+  Logger.log(message.getBody());
 });
 ```
 
@@ -613,8 +614,9 @@ thread.markUnread();
 
 **Star/unstar:**
 ```javascript
-thread.star();
-thread.unstar();
+const message = thread.getMessages()[0];  // Stars belong to messages, not threads
+message.star();
+message.unstar();
 ```
 
 **Archive:**
@@ -688,8 +690,13 @@ const content = blob.getDataAsString();
 
 **Convert to different format:**
 ```javascript
-const csvBlob = file.getAs(MimeType.CSV);
-const pdfBlob = file.getAs(MimeType.PDF);
+const pdfBlob = file.getAs(MimeType.PDF);  // For most files the only conversion getAs offers
+
+// A Sheet to CSV: build the text
+const csv = sheet.getDataRange().getDisplayValues()
+  .map(row => row.map(cell => `"${cell.replace(/"/g, '""')}"`).join(','))
+  .join('\r\n');
+const csvFile = DriveApp.createFile('export.csv', csv, MimeType.CSV);
 ```
 
 ### Folder Operations
@@ -834,25 +841,27 @@ const event = calendar.createAllDayEvent('Multi-day Event', startTime, endDate);
 ```javascript
 const recurrence = CalendarApp.newRecurrence()
   .addDailyRule()
-  .addCount(10);                      // Repeat 10 times
+  .times(10);                         // Repeat 10 times
 const event = calendar.createEventSeries('Daily Meeting', startTime, endTime, recurrence);
 
 // Weekly
 const recurrence = CalendarApp.newRecurrence()
   .addWeeklyRule()
-  .addDayOfWeek(CalendarApp.Weekday.MONDAY)
-  .addDayOfWeek(CalendarApp.Weekday.WEDNESDAY)
-  .addDayOfWeek(CalendarApp.Weekday.FRIDAY);
+  .onlyOnWeekdays([
+    CalendarApp.Weekday.MONDAY,
+    CalendarApp.Weekday.WEDNESDAY,
+    CalendarApp.Weekday.FRIDAY
+  ]);
 
 // Monthly
 const recurrence = CalendarApp.newRecurrence()
   .addMonthlyRule()
-  .addDayOfMonth(15);                 // 15th of each month
+  .onlyOnMonthDay(15);                // 15th of each month
 
 // Every other week
 const recurrence = CalendarApp.newRecurrence()
   .addWeeklyRule()
-  .setInterval(2);                    // Every 2 weeks
+  .interval(2);                       // Every 2 weeks
 ```
 
 **Get events:**
@@ -891,7 +900,7 @@ event.setColor(CalendarApp.EventColor.RED);  // Enum, not a hex colour
 ```javascript
 event.addGuest('guest@example.com');
 event.removeGuest('guest@example.com');
-const guests = event.getGuests();
+const guests = event.getGuestList();
 guests.forEach(guest => {
   Logger.log(guest.getEmail());
 });
@@ -899,8 +908,8 @@ guests.forEach(guest => {
 
 **Add reminders:**
 ```javascript
-event.addPopupNotification(15);         // 15 minutes before
-event.addEmailNotification(24 * 60);    // 24 hours before
+event.addPopupReminder(15);         // 15 minutes before
+event.addEmailReminder(24 * 60);    // 24 hours before
 event.removeAllReminders();
 ```
 
@@ -908,7 +917,7 @@ event.removeAllReminders();
 ```javascript
 event.setTag('customKey', 'customValue');
 const value = event.getTag('customKey');
-const keys = event.getAllTags();
+const keys = event.getAllTagKeys();
 event.deleteTag('customKey');
 ```
 
@@ -939,9 +948,9 @@ function onOpen(e) {
 function onEdit(e) {
   const range = e.range;
   const value = e.value;
-  const sheet = e.source.getSheets()[0];
+  const sheet = range.getSheet();
   
-  Logger.log('Cell ' + range.getA1Notation() + ' changed to ' + value);
+  Logger.log(sheet.getName() + '!' + range.getA1Notation() + ' changed to ' + value);
 }
 ```
 
@@ -996,15 +1005,21 @@ function createEventTriggers() {
     .onChange()
     .create();
   
-  // On form submit
-  const form = FormApp.openById('FORM_ID');
+  // On form submit, from the spreadsheet that collects the responses: the handler gets e.values
   ScriptApp.newTrigger('onFormSubmit')
+    .forSpreadsheet(spreadsheet)
+    .onFormSubmit()
+    .create();
+  
+  // On form submit, from the form: the handler gets e.response.getItemResponses(), not e.values
+  const form = FormApp.openById('FORM_ID');
+  ScriptApp.newTrigger('handleFormResponse')
     .forForm(form)
     .onFormSubmit()
     .create();
   
-  // On edit in spreadsheet
-  ScriptApp.newTrigger('onEdit')
+  // On edit in spreadsheet. Not named onEdit: that function already runs by itself, so it would run twice
+  ScriptApp.newTrigger('handleEdit')
     .forSpreadsheet(spreadsheet)
     .onEdit()
     .create();
@@ -1204,19 +1219,20 @@ console.error('Error');
 
 ### OAuth Scopes
 
-**Common scopes:**
+**Common scopes** (which call needs which: "Minimise OAuth Scopes" in [best-practices.md](best-practices.md)):
 ```javascript
-// Spreadsheets
+// Spreadsheets (openById and openByUrl need the first one)
 https://www.googleapis.com/auth/spreadsheets
 https://www.googleapis.com/auth/spreadsheets.readonly
 https://www.googleapis.com/auth/spreadsheets.currentonly
 
-// Drive
+// Drive (DriveApp needs drive or drive.readonly; drive.file suits the advanced Drive service)
 https://www.googleapis.com/auth/drive
 https://www.googleapis.com/auth/drive.readonly
 https://www.googleapis.com/auth/drive.file
 
-// Gmail
+// Gmail (GmailApp needs the first one; the gmail.* scopes suit the advanced Gmail service)
+https://mail.google.com/
 https://www.googleapis.com/auth/gmail.readonly
 https://www.googleapis.com/auth/gmail.modify
 https://www.googleapis.com/auth/gmail.send
@@ -1238,6 +1254,12 @@ https://www.googleapis.com/auth/script.external_request
 
 // Email sending
 https://www.googleapis.com/auth/script.send_mail
+
+// Triggers (ScriptApp.newTrigger, getProjectTriggers)
+https://www.googleapis.com/auth/script.scriptapp
+
+// The user's address (Session.getEffectiveUser().getEmail())
+https://www.googleapis.com/auth/userinfo.email
 ```
 
 ### Setting Scopes Manually (appsscript.json)
@@ -1250,13 +1272,13 @@ https://www.googleapis.com/auth/script.send_mail
   "runtimeVersion": "V8",
   "oauthScopes": [
     "https://www.googleapis.com/auth/spreadsheets.currentonly",
-    "https://www.googleapis.com/auth/drive.file",
-    "https://www.googleapis.com/auth/script.send_mail"
+    "https://www.googleapis.com/auth/script.send_mail",
+    "https://www.googleapis.com/auth/userinfo.email"
   ]
 }
 ```
 
-**Best practice: Always use narrowest necessary scopes**
+**Best practice:** use the narrowest scopes that cover every call. Once `oauthScopes` is set, Apps Script no longer adds a missing one.
 
 ### Authorization Flow
 
@@ -1383,23 +1405,6 @@ for (let i = 0; i < values.length; i++) {
 }
 ```
 
-**Caching frequently accessed data:**
-```javascript
-function getFastData() {
-  const cache = CacheService.getScriptCache();
-  let data = cache.get('myData');
-  
-  if (!data) {
-    // Fetch from sheet
-    const range = sheet.getRange('A1:C100');
-    data = JSON.stringify(range.getValues());
-    cache.put('myData', data, 600);  // 10 minutes
-  }
-  
-  return JSON.parse(data);
-}
-```
-
 **Properties vs Cache:**
 - Properties: Persistent, use for config
 - Cache: Fast, temporary, use for session data
@@ -1464,18 +1469,15 @@ function processData(data) {
  * Centralized error handling
  */
 function handleError(error) {
-  const errorMessage = 'Script error: ' + error.message;
-  Logger.log(errorMessage);
-  
-  // Notify user
-  const ui = SpreadsheetApp.getUi();
-  ui.alert(errorMessage);
+  console.error(error.stack);
   
   // Log to sheet for audit trail
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Logs');
   if (sheet) {
     sheet.appendRow([new Date(), error.message, error.stack]);
   }
+  
+  throw error;  // Counts the run as failed, so Google emails the trigger's owner
 }
 ```
 

@@ -2,45 +2,7 @@
 
 Examples for common Google Apps Script automation tasks.
 
-## Example 1: Automated Spreadsheet Report
-
-```javascript
-function generateWeeklyReport() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName('Data');
-
-  // Batch read for performance
-  const data = sheet.getRange('A2:D').getValues();
-
-  // Process data
-  const report = data
-    .filter(row => row[0])  // Filter empty rows
-    .map(row => ({
-      name: row[0],
-      value: row[1],
-      status: row[2],
-      date: row[3]
-    }));
-
-  // Write summary
-  const summarySheet = ss.getSheetByName('Summary') || ss.insertSheet('Summary');
-  summarySheet.clear();
-
-  // One batch write instead of an appendRow per record
-  const rows = [['Name', 'Total Value', 'Status']]
-    .concat(report.map(item => [item.name, item.value, item.status]));
-  summarySheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
-
-  // Email notification
-  MailApp.sendEmail({
-    to: Session.getEffectiveUser().getEmail(),
-    subject: 'Weekly Report Generated',
-    body: `Report generated with ${report.length} records.`
-  });
-}
-```
-
-## Example 2: Gmail Auto-Responder
+## Example 1: Gmail Auto-Responder
 
 ```javascript
 function processUnreadEmails() {
@@ -64,7 +26,7 @@ function processUnreadEmails() {
 }
 ```
 
-## Example 3: Document Generation from Template
+## Example 2: Document Generation from Template
 
 ```javascript
 function generateDocumentFromTemplate() {
@@ -94,7 +56,7 @@ function generateDocumentFromTemplate() {
 }
 ```
 
-## Example 4: Time-Based Trigger Setup
+## Example 3: Time-Based Trigger Setup
 
 ```javascript
 function setupDailyTrigger() {
@@ -117,7 +79,7 @@ function setupDailyTrigger() {
 }
 
 function dailyReport() {
-  // This function runs daily at 9 AM
-  generateWeeklyReport();
+  // Runs daily between 9 and 10 AM
+  generateWeeklyReport();   // The quick start in SKILL.md
 }
 ```
