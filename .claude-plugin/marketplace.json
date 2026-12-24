@@ -718,6 +718,15 @@
     "mcp-gemini-bridge": null,
     "mcp-notion": null,
     "mcp-cloudflare": null,
-    "mcp-fetch": null
+    "mcp-fetch": null,
+    "productivity": null,
+    "marketing": null,
+    "utilities": null,
+    "git-worktrees": null,
+    "claudecode": null,
+    "ultimate-skill-creator": null,
+    "gemini-cli-headless": null,
+    "lsp-tailwind": null,
+    "humanizer": "humanise"
   }
 }

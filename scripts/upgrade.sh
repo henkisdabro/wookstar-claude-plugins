@@ -1,22 +1,23 @@
 #!/usr/bin/env bash
 # Bring an existing wookstar-claude-plugins install up to the current release,
-# from 6.x or 7.x. See MIGRATION.md.
+# from 6.x or later. See MIGRATION.md.
 set -uo pipefail
 
 usage() {
   cat <<'EOF'
 Bring a wookstar-claude-plugins install up to the current release, from 6.x or
-7.x. Safe to run again: it only acts on what is still outstanding.
+later. Safe to run again: it only acts on what is still outstanding.
 
-Updates the plugins you keep, uninstalls the retired ones and installs the
-official replacement where one exists, fills in the settings that credential
-plugins ask for (reusing your old shell variables where it finds them), and
-lists suggestions for plugins that lost components. See MIGRATION.md.
+Updates the plugins you keep, installs the official replacement for each
+retired one where one exists, uninstalls the retired ones, fills in the
+settings that credential plugins ask for (reusing your old shell variables
+where it finds them), and lists suggestions for plugins that lost components.
+See MIGRATION.md.
 
 Usage: upgrade.sh [--dry-run] [--no-install]
   --dry-run     print what would happen without changing anything
   --no-install  update kept plugins and uninstall retired ones; install and
-                configure nothing
+                configure nothing, and print the replacements' commands
 
 Piped from curl, pass options after `bash -s --`:
   curl -fsSL <url>/upgrade.sh | bash -s -- --dry-run
@@ -119,62 +120,89 @@ fi
 
 # Snapshot before refreshing, so nothing the refresh changes hides an install.
 installed=$(claude plugin list --json </dev/null)
-# "<name> <scope>" for every plugin installed from this marketplace.
-ours=$(jq -r --arg mp "$MP" '.[] | select(.id | endswith("@" + $mp)) | "\(.id | split("@")[0]) \(.scope)"' <<<"$installed")
+# "<name><tab><scope><tab><project folder>" for every plugin installed from this marketplace.
+ours=$(jq -r --arg mp "$MP" '.[] | select(.id | endswith("@" + $mp)) | "\(.id | split("@")[0])\t\(.scope)\t\(.projectPath // "")"' <<<"$installed")
+installs_of() { awk -F'\t' -v n="$1" '$1 == n' <<<"$ours"; }
 has_plugin() { awk -v n="$1" '$1 == n { found = 1 } END { exit !found }' <<<"$ours"; }
 has_user_plugin() { awk -v n="$1" '$1 == n && $2 == "user" { found = 1 } END { exit !found }' <<<"$ours"; }
 
 echo "== Refreshing the $MP marketplace"
 run claude plugin marketplace update "$MP" || true
 
-to_install=""
+# What the refreshed catalogue says about a name: "listed", "gone", or the name
+# it was renamed to. A catalogue that cannot be read counts as listing everything.
+manifest="$(claude plugin marketplace list --json </dev/null | jq -r --arg n "$MP" '.[] | select(.name == $n) | .installLocation // ""')/.claude-plugin/marketplace.json"
+in_catalogue() {
+  jq -r --arg n "$1" 'if (.plugins | length) == 0 or any(.plugins[]; .name == $n) then "listed" else .renames[$n] // "gone" end' "$manifest" 2>/dev/null || echo listed
+}
+
+# Commands to print for project and local installs, as "<project folder><tab><command>".
 other_scope=""
+other() { other_scope+="$1"$'\t'"$2"$'\n'; }
+
 echo
 echo "== Removing retired plugins"
 any=0
 for name in $RETIRED; do
-  scopes=$(awk -v n="$name" '$1 == n { print $2 }' <<<"$ours")
-  [ -z "$scopes" ] && continue
+  has_plugin "$name" || continue
   any=1
   rep=$(replacement "$name")
   [ -z "$rep" ] && echo "  $name: $(no_replacement_note "$name")"
-  for scope in $scopes; do
-    if [ "$scope" = user ]; then
-      run claude plugin uninstall "$name@$MP" --scope user && [ -n "$rep" ] && to_install+="$rep "
+  while IFS=$'\t' read -r _ scope project; do
+    uninstall="claude plugin uninstall $name@$MP --scope $scope"
+    # The installed copy is the only record that a replacement is owed, so it goes last.
+    if [ "$scope" != user ]; then
+      if [ -n "$rep" ]; then
+        has_marketplace "${rep#*@}" || other "$project" "claude plugin marketplace add $(marketplace_source "${rep#*@}")"
+        uninstall="claude plugin install $rep --scope $scope && $uninstall"
+      fi
+      other "$project" "$uninstall"
+    elif [ -z "$rep" ]; then
+      run $uninstall
+    elif [ "$INSTALL" = 0 ]; then
+      echo "  $name: to install its replacement:"
+      has_marketplace "${rep#*@}" || echo "    claude plugin marketplace add $(marketplace_source "${rep#*@}")"
+      echo "    claude plugin install $rep"
+      run $uninstall
+    elif jq -e --arg id "$rep" 'any(.[]; .id == $id and .scope == "user")' <<<"$installed" >/dev/null; then
+      echo "  $rep already installed"
+      run $uninstall
+    elif ensure_marketplace "${rep#*@}" && run claude plugin install "$rep" --scope user; then
+      run $uninstall
     else
-      other_scope+="  claude plugin uninstall $name@$MP --scope $scope"$'\n'
-      [ -n "$rep" ] && other_scope+="  claude plugin install $rep --scope $scope"$'\n'
+      echo "  $name: kept, because $rep did not install - run this script again to retry"
     fi
-  done
+  done <<<"$(installs_of "$name")"
 done
 [ "$any" = 0 ] && echo "  none installed"
 
 echo
 echo "== Updating the plugins you keep"
+[ "$DRY" = 1 ] && echo "  (a real run refreshes the catalogue first, and uninstalls a plugin that is no longer published)"
 any=0
-while read -r name scope; do
+while IFS=$'\t' read -r name scope project; do
   [ -z "$name" ] && continue
   is_retired "$name" && continue
   any=1
+  case $(in_catalogue "$name") in
+    listed) action=update ;;
+    gone)
+      action=uninstall
+      echo "  $name: no longer published"
+      case $name in productivity | marketing | utilities) echo "    README.md, \"Upgrading from v5.x\", says what to install in its place" ;; esac
+      ;;
+    *)
+      echo "  $name: now called $(in_catalogue "$name") - Claude Code moves it over itself"
+      continue
+      ;;
+  esac
   if [ "$scope" = user ]; then
-    run claude plugin update "$name@$MP" --scope user
+    run claude plugin "$action" "$name@$MP" --scope user
   else
-    other_scope+="  claude plugin update $name@$MP --scope $scope"$'\n'
+    other "$project" "claude plugin $action $name@$MP --scope $scope"
   fi
 done <<<"$ours"
 [ "$any" = 0 ] && echo "  none installed"
-
-if [ "$INSTALL" = 1 ] && [ -n "$to_install" ]; then
-  echo
-  echo "== Installing official replacements"
-  for rep in $to_install; do
-    if jq -e --arg id "$rep" 'any(.[]; .id == $id and .scope == "user")' <<<"$installed" >/dev/null; then
-      echo "  $rep already installed"
-      continue
-    fi
-    ensure_marketplace "${rep#*@}" && run claude plugin install "$rep" --scope user
-  done
-fi
 
 if [ "$INSTALL" = 1 ]; then
   echo
@@ -185,7 +213,9 @@ if [ "$INSTALL" = 1 ]; then
     any=1
     id="$name@$MP"
     if ! has_user_plugin "$name"; then
-      other_scope+="  claude plugin configure $id   # after updating it in that project"$'\n'
+      while IFS=$'\t' read -r _ _ project; do
+        other "$project" "claude plugin configure $id   # after updating it"
+      done <<<"$(installs_of "$name")"
       continue
     fi
     info=$(claude plugin configure "$id" --json </dev/null 2>/dev/null) || { echo "  $name: could not read its options - run: claude plugin configure $id"; continue; }
@@ -198,7 +228,8 @@ if [ "$INSTALL" = 1 ]; then
       fi
       continue
     fi
-    missing=$(jq -r '.unconfigured[]?' <<<"$info")
+    # Only an install with nothing set comes from 6.x, which always used port 2200. Any other keeps the default, 22.
+    missing=$(jq -r '(.unconfigured // []) | if contains(["mikrotik_host", "mikrotik_username", "mikrotik_password"]) then . else . - ["mikrotik_port"] end | .[]' <<<"$info")
     if [ -z "$missing" ]; then echo "  $name: already configured"; continue; fi
     values='{}'
     for key in $missing; do
@@ -239,18 +270,20 @@ if [ "$INSTALL" = 1 ]; then
       fi
     fi
   done
-  for name in mcp-alphavantage; do
-    has_plugin "$name" || continue
+  if has_plugin mcp-alphavantage; then
     any=1
-    echo "  $name: now signs in with OAuth - in Claude Code run /mcp and pick its server"
-  done
+    echo "  mcp-alphavantage: now signs in with OAuth - in Claude Code run /mcp and pick its server"
+  fi
   [ "$any" = 0 ] && echo "  none installed"
 fi
 
 if [ -n "$other_scope" ]; then
   echo
-  echo "== Project or local installs - run these from the project directory"
-  printf '%s' "$other_scope"
+  echo "== Project or local installs - run these yourself, project by project"
+  while IFS= read -r project; do
+    if [ -n "$project" ]; then printf '  cd %q\n' "$project"; else echo "  in the project folder:"; fi
+    P=$project awk -F'\t' '$1 == ENVIRON["P"] { print "    " $2 }' <<<"${other_scope%$'\n'}"
+  done <<<"$(cut -f1 <<<"${other_scope%$'\n'}" | awk '!seen[$0]++')"
 fi
 
 echo

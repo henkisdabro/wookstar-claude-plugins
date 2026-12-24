@@ -4,6 +4,16 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+Fixes in almost every plugin, after a review of the whole marketplace. Most need only the usual update. Check this list for the ones that ask something of you:
+
+| If you | Do this |
+|---|---|
+| Copied a script template from `google-ads-scripts` or `google-apps-script`, or a slide theme from `quarto-revealjs` | Copy it again. Updating a plugin does not change files you already copied. |
+| Sent out single pages made with the `split_pdf.py` script in `documents` | Split them again: the old files could carry other pages of the original, out of sight. |
+| Use `mcp-n8n` with an n8n on your own machine or network | Run `/plugin configure mcp-n8n@wookstar-claude-plugins` and set `n8n_security_mode`. |
+| Use `mcp-coingecko` | Install [Deno](https://deno.com) if you do not have it. |
+| Ran the upgrade script and lost contact with your MikroTik router | Set the port back with `/plugin configure mcp-mikrotik@wookstar-claude-plugins`: the script could change a working 22 to 2200. |
+
 ### Added
 
 - `react-best-practices` 1.2.0: corrections for 23 of Vercel's rules whose "Correct" example fails or misleads. Among them: `ssr: false` in a layout breaks the Next.js build, a `useTransition` search can show results for an old query, and `requestIdleCallback` needs a fallback in Safari. The notes also list the lowest React version that five features need.
@@ -27,6 +37,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `model-id-upgrade` 1.2.0: "0 hits" means the files were read. A folder that does not exist is an error, unreadable paths are listed with exit code 2, and files that git ignores, such as `.env.local`, are scanned.
 - `tutor` 1.1.0: a partly right answer, or one that needed a hint, marks the idea for a recheck, as a wrong answer does. Before, it could still show as retained. A right guess earns no credit, as before, and no longer counts as a miss.
 - `tutor` 1.1.0: a mock test waits until the one under way is finished, and `queue` takes a mock's questions from a file only (`--paper`), which keeps the answer key out of the command.
+- Plugins dropped before 8.0.0 (`productivity`, `marketing`, `utilities`, `git-worktrees`, `claudecode`, `ultimate-skill-creator`, `gemini-cli-headless`, `lsp-tailwind`) are removed cleanly instead of showing a "not found in marketplace" error, and `humanizer` becomes `humanise` by itself.
 
 ### Fixed
 
@@ -119,6 +130,10 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `typst` 1.0.2: reference examples that failed to compile now work on Typst 0.15.1, among them counters and `target()`, outline leader dots, amounts and numbers in tables, and the B and C paper sizes.
 - `typst` 1.0.2: examples that compiled but gave the wrong result are right: equations restart in each section, a running header names the chapter its page belongs to, and a restyled heading stays apart from the next paragraph.
 - `typst` 1.0.2: alt text goes on the image instead of the figure, so it is no longer lost in HTML export. The skill also says what a PDF/UA export does not check, such as whether a language is set.
+- Upgrade script: a retired plugin is uninstalled only after its official replacement is installed. If the install fails, run the script again and it retries.
+- Upgrade script: it no longer changes a working `mcp-mikrotik` from port 22 to 2200.
+- Upgrade script: plugins that are no longer published are uninstalled instead of failing on every run, and commands for project and local installs are listed per project, with the folder to run them in.
+- README and `MIGRATION.md`: the prerequisites name everything a plugin needs, committed team settings are described as adding the marketplace but not installing the plugins, and steps that 8.1.0 made unnecessary are gone.
 
 ### Removed
 
