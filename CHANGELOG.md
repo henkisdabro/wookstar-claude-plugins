@@ -85,6 +85,7 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `model-id-upgrade` 1.2.0: the scan finds old names it missed, such as an ID at the end of a sentence or "Claude 3.5 Sonnet" in text, and flags made-up forms of the current model.
 - `model-id-upgrade` 1.2.0: live code is no longer filed as history because of its name (`historyStore.ts`, `backup_job.py`), and neither are chezmoi dotfiles.
 - `model-id-upgrade` 1.2.0: before it changes a Bedrock ID, Claude checks that the new model is offered with the same region prefix, and asks you when it is not.
+- `prune-tests` 1.0.10: the README describes what the skill does today: it breaks the code for every deletion, not only for doubtful ones, and it has no lint step.
 
 ### Removed
 
