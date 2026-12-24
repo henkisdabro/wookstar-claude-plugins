@@ -467,8 +467,8 @@
     {
       "name": "lsp-css",
       "source": "./plugins/lsp-css",
-      "description": "CSS, SCSS, and Less language server via vscode-langservers-extracted - provides diagnostics, completions, hover documentation, and formatting for stylesheets",
-      "version": "1.0.2",
+      "description": "CSS, SCSS and Less language server via vscode-langservers-extracted - diagnostics, hover documentation and symbol lookup",
+      "version": "1.0.3",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
