@@ -20,15 +20,18 @@ Vercel's React and Next.js performance rules, one file per rule in `rules/`, ran
 Check `package.json` and `next.config.*` for:
 
 - the `react` and `next` versions in use
-- React Compiler: `reactCompiler` in `next.config.*`, or `babel-plugin-react-compiler` in a build config
+- React Compiler, which is opt-in: `reactCompiler` in `next.config.*`, or `babel-plugin-react-compiler`
+  or `reactCompilerPreset` in a Babel, Vite or other build config. With
+  `compilationMode: 'annotation'` it compiles only components and hooks marked `'use memo'`; in every
+  mode `'use no memo'` opts one out
 - Next.js Cache Components: `cacheComponents: true` in `next.config.*`
 
-When React Compiler is on, or the project uses Next.js, read [local-notes.md](local-notes.md) before
-step 2 - it says which memoisation rules the compiler makes redundant and how Next.js 16 caching
-changes the `server-` and `async-` rules.
+Then read [local-notes.md](local-notes.md), whatever the stack. It corrects rules whose "Correct"
+example fails or misleads, gives the lowest React version some rules need, and says how React Compiler
+and Next.js 16 caching change the rules.
 
-Done when you can state the React version, whether Next.js is present, and whether React Compiler and
-Cache Components are each on or off.
+Done when you have read the notes and can state the React version, whether Next.js is present, and
+whether React Compiler and Cache Components are each on or off.
 
 ### 2. Read the rules for the categories in play
 
@@ -41,8 +44,9 @@ Done when every rule file in the chosen categories has been read.
 ### 3. Apply or report
 
 When writing code, apply the rules as you go. When reviewing, report each finding as: rule id, file and
-line, impact level, and the fix. Work from CRITICAL down, so waterfalls and bundle size come before
-re-render and micro-optimisations.
+line, impact level, and the fix. The impact level is the `impact` in the rule file's front matter; the
+category impact in the index only sets the reading order. Work from CRITICAL down, so waterfalls and
+bundle size come before re-render and micro-optimisations.
 
 Done when every finding names a rule id, and every chosen category has been checked against the code.
 
@@ -70,7 +74,7 @@ Done when every finding names a rule id, and every chosen category has been chec
 
 ### 2. Bundle size (CRITICAL)
 
-- `bundle-barrel-imports` - Import directly, avoid barrel files
+- `bundle-barrel-imports` - Avoid loading whole barrel files (Next.js: `optimizePackageImports`)
 - `bundle-analyzable-paths` - Prefer statically analysable import and file-system paths
 - `bundle-dynamic-imports` - Use next/dynamic for heavy components
 - `bundle-defer-third-party` - Load analytics and logging after hydration
@@ -124,14 +128,14 @@ Done when every finding names a rule id, and every chosen category has been chec
 - `rendering-hydration-no-flicker` - Use an inline script for client-only data
 - `rendering-hydration-suppress-warning` - Suppress expected mismatches
 - `rendering-activity` - Use the Activity component for show/hide
-- `rendering-conditional-render` - Use a ternary, not &&, for conditionals
+- `rendering-conditional-render` - Use a ternary, not &&, when the condition can be 0 or NaN
 - `rendering-usetransition-loading` - Prefer useTransition for loading state
 - `rendering-resource-hints` - Use React DOM resource hints for preloading
 - `rendering-script-defer-async` - Use defer or async on script tags
 
 ### 7. JavaScript performance (LOW-MEDIUM)
 
-- `js-batch-dom-css` - Group CSS changes via classes or cssText
+- `js-batch-dom-css` - Keep style writes and layout reads apart
 - `js-index-maps` - Build a Map for repeated lookups
 - `js-cache-property-access` - Cache object properties in loops
 - `js-cache-function-results` - Cache function results in a module-level Map
@@ -151,4 +155,4 @@ Done when every finding names a rule id, and every chosen category has been chec
 - `advanced-effect-event-deps` - Keep `useEffectEvent` results out of effect deps
 - `advanced-event-handler-refs` - Store event handlers in refs
 - `advanced-init-once` - Initialise the app once per app load
-- `advanced-use-latest` - useLatest for stable callback refs
+- `advanced-use-latest` - Use `useEffectEvent` to read the latest callback without re-running the effect

@@ -4,6 +4,11 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+
+- `react-best-practices` 1.2.0: corrections for 23 of Vercel's rules whose "Correct" example fails or misleads. Among them: `ssr: false` in a layout breaks the Next.js build, a `useTransition` search can show results for an old query, and `requestIdleCallback` needs a fallback in Safari. The notes also list the lowest React version that five features need.
+- `react-best-practices` 1.2.0: a trigger eval, as every other model-invoked skill has. (#24)
+
 ### Changed
 
 - `documents` 2.1.0: `fill_form.py --validate` makes the same checks as `validate_form.py`, so it also stops on a value that is not among a dropdown's options and on a read-only field. A dropdown that accepts free text takes any value.
@@ -90,6 +95,9 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 - `quarto-revealjs` 1.0.2: Mermaid labels are no longer cut off. They stay on one line; use `<br/>` to break a long one.
 - `quarto-revealjs` 1.0.2: the technical-talk template no longer prints the diagram's source on the slide, and its code walkthrough highlights the right lines.
 - `quarto-revealjs` 1.0.2: corrected guidance on showing and wrapping code, positioned images, backgrounds, slide number formats and the blackout key. Every block in the YAML options reference now renders when pasted.
+- `react-best-practices` 1.2.0: the local notes are read in every React project, not only with Next.js or React Compiler, and React Compiler is recognised in current Vite projects.
+- `react-best-practices` 1.2.0: `'use cache: private'` is no longer suggested in place of a cache shared across requests.
+- `react-best-practices` 1.2.0: reviews rank a finding by the rule's own impact level, so a server action without authentication is reported as CRITICAL.
 
 ### Removed
 
