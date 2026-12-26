@@ -1,7 +1,7 @@
 ---
 name: ffmpeg-cli
 description: FFmpeg CLI reference for video and audio processing, format conversion, filtering and media automation. Use when converting or remuxing between formats, resizing, cropping or padding video, trimming by time or changing playback speed, replacing, extracting or mixing audio, overlaying text or images or burning subtitles, concatenating clips, creating GIFs, thumbnails, storyboards or slideshows, choosing encoding settings (H264/H265/VP9, CRF, bitrate, GPU acceleration), writing a filter_complex graph, or inspecting a file with ffprobe. Do NOT use for image-only processing (use ImageMagick), live-streaming server setup (use OBS/nginx-rtmp), or NLE-style timeline editing (use a video editor).
-allowed-tools: Bash, Read, Glob, Grep, Write, Edit
+allowed-tools: Read, Glob, Grep, Write, Edit
 ---
 
 # FFmpeg CLI Reference

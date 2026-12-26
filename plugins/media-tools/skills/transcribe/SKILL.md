@@ -3,7 +3,7 @@ name: transcribe
 description: Transcribe audio or video files to text locally with Whisper - mlx-whisper on macOS with Apple Silicon, openai-whisper elsewhere. Use when the user wants a transcript of an audio or video file (a meeting, podcast or interview recording), a voice note turned into text, a recording in a stated language transcribed, subtitles (SRT/VTT) produced from audio, or audio just downloaded with youtube-search transcribed. Do NOT use for finding or downloading YouTube videos - use youtube-search; for converting, trimming or extracting audio - use ffmpeg-cli; for live dictation or real-time speech recognition.
 argument-hint: <audio-file> [language]
 compatibility: macOS with Apple Silicon (openai-whisper fallback on other platforms)
-allowed-tools: Bash, Read, Write
+allowed-tools: Read, Write
 ---
 
 # Transcribe

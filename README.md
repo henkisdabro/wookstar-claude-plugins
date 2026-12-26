@@ -426,7 +426,7 @@ To try a plugin, start Claude Code in that folder and add it as a local marketpl
 /reload-plugins
 ```
 
-Every pull request runs the validator, a personal-info scan and the `message` and `tutor` tests in CI. Each model-invoked skill has a trigger eval under its plugin's `evals/`.
+Every pull request runs the validator, a personal-info scan and all the tests in CI. Each model-invoked skill has a trigger eval under its plugin's `evals/`.
 
 For contributor guidelines (manifest rules, where servers are declared, version bumps, skill style), see **[AGENTS.md](./AGENTS.md)**.
 

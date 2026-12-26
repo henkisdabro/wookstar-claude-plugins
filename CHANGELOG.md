@@ -37,6 +37,7 @@ Fixes in almost every plugin, after a review of the whole marketplace. Most need
 - `model-id-upgrade` 1.2.0: "0 hits" means the files were read. A folder that does not exist is an error, unreadable paths are listed with exit code 2, and files that git ignores, such as `.env.local`, are scanned.
 - `tutor` 1.1.0: a partly right answer, or one that needed a hint, marks the idea for a recheck, as a wrong answer does. Before, it could still show as retained. A right guess earns no credit, as before, and no longer counts as a miss.
 - `tutor` 1.1.0: a mock test waits until the one under way is finished, and `queue` takes a mock's questions from a file only (`--paper`), which keeps the answer key out of the command.
+- `documents` 2.1.1, `ffmpeg` 1.0.4, `media-tools` 1.1.1 and `message` 4.7.1: the skills use Claude Code's normal permission prompt for shell commands. In the default permission mode you see more prompts; choose "don't ask again" for a command you trust.
 - Plugins dropped before 8.0.0 (`productivity`, `marketing`, `utilities`, `git-worktrees`, `claudecode`, `ultimate-skill-creator`, `gemini-cli-headless`, `lsp-tailwind`) are removed cleanly instead of showing a "not found in marketplace" error, and `humanizer` becomes `humanise` by itself.
 
 ### Fixed
@@ -73,6 +74,7 @@ Fixes in almost every plugin, after a review of the whole marketplace. Most need
 - `google-apps-script` 1.1.2: the permissions advice covers what a script calls, with a table of which call needs which scope.
 - `google-apps-script` 1.1.2: the sheet template reports the right row numbers after a blank row, stops above `MAX_ROWS_TO_PROCESS` instead of dropping the rest, and leaves the spreadsheet unchanged in a dry run.
 - `google-apps-script` 1.1.2: the caching, error handling, form and edit trigger examples work as described, and the description no longer lists Slides, which the skill does not cover.
+- `google-tagmanager` 3.1.2: the gtm guard recognises more command forms, and asks before a gtm command when `python3` is missing.
 - `google-tagmanager` 3.1.1: the glossary says that one Google tag can serve several destinations, and that changing its settings affects all of them.
 - `google-tagmanager` 3.1.1: covers Google's November and December 2026 changes: each Google tag becomes a Tag Manager container, unsupported installations are upgraded in January 2027, and web containers have built-in country and region variables.
 - `google-tagmanager` 3.1.1: scripts that call the API wait on HTTP 403 with a quota message, as Google documents, not HTTP 429. Consent advice for Custom HTML tags no longer names functions they cannot call.

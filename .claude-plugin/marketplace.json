@@ -34,7 +34,7 @@
       "name": "documents",
       "source": "./plugins/documents",
       "description": "Document toolkit: fast PDF text extraction, OCR for scanned PDFs, structured parsing of PDFs and office files, plus uv-runnable scripts for forms, tables, merging, splitting and validation",
-      "version": "2.1.0",
+      "version": "2.1.1",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -144,7 +144,7 @@
       "name": "google-tagmanager",
       "source": "./plugins/google-tagmanager",
       "description": "Google Tag Manager guardrails: the overloaded vocabulary, the mistakes models typically make, the three JavaScript environments and the 2026 optimised container model, with links to Google's docs for the rest. Works with the owntag gtm CLI or Stape's GTM MCP server, neither bundled",
-      "version": "3.1.1",
+      "version": "3.1.2",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -374,7 +374,7 @@
       "name": "ffmpeg",
       "source": "./plugins/ffmpeg",
       "description": "FFmpeg CLI reference for video and audio processing, format conversion, encoding, filtering, and media automation",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -398,7 +398,7 @@
       "name": "message",
       "source": "./plugins/message",
       "description": "Message drafts for Gmail, mail apps, WhatsApp, Slack, X and 17 more destinations, with a live Copy/Open preview",
-      "version": "4.7.0",
+      "version": "4.7.1",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -627,7 +627,7 @@
       "name": "media-tools",
       "source": "./plugins/media-tools",
       "description": "Search YouTube and download captions or audio with yt-dlp, then transcribe audio locally with Whisper (mlx-whisper on Apple Silicon, openai-whisper elsewhere)",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"

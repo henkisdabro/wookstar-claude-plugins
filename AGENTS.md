@@ -5,9 +5,10 @@ it does not exist until it also has an entry in `.claude-plugin/marketplace.json
 
 Unit tests sit in `plugins/<name>/tests/` and `scripts/tests/`, and each file names its run command
 at the top. message is the exception: `bun run test` in `plugins/message/skills/message/scripts/`.
-On every pull request, CI (`.github/workflows/ci.yml`) runs the message and tutor tests, the
-validator and the personal-info scan below. Run the others yourself after changing the code they
-cover - above all `scripts/upgrade.sh`, which users pipe from `main` into bash.
+On every pull request, CI (`.github/workflows/ci.yml`) runs all of them, the validator, a check that
+each model-invoked skill has its trigger case, and the personal-info scan below. Run a plugin's
+tests yourself after changing the code they cover - above all `scripts/upgrade.sh`, which users pipe
+from `main` into bash.
 
 Verify a change with `claude plugin validate .` (no errors or warnings at HEAD), then exercise
 it: `/plugin marketplace add .`, `/plugin install <plugin>@wookstar-claude-plugins`, and
