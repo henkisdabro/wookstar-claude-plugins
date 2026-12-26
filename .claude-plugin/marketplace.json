@@ -34,7 +34,7 @@
       "name": "documents",
       "source": "./plugins/documents",
       "description": "Document toolkit: fast PDF text extraction, OCR for scanned PDFs, structured parsing of PDFs and office files, plus uv-runnable scripts for forms, tables, merging, splitting and validation",
-      "version": "2.1.0",
+      "version": "2.1.1",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -51,25 +51,6 @@
         "forms"
       ],
       "category": "documents"
-    },
-    {
-      "name": "timezone-tools",
-      "source": "./plugins/timezone-tools",
-      "description": "[RETIRED] Current Claude models convert timezones reliably on their own. This final version only shows a notice - uninstall it.",
-      "version": "2.0.0",
-      "author": {
-        "name": "henkisdabro",
-        "email": "whom-wealthy.2z@icloud.com"
-      },
-      "homepage": "https://github.com/henkisdabro/wookstar-claude-plugins",
-      "keywords": [
-        "timezone",
-        "time",
-        "conversion",
-        "iana",
-        "tools"
-      ],
-      "category": "utilities"
     },
     {
       "name": "shopify-developer",
@@ -144,7 +125,7 @@
       "name": "google-tagmanager",
       "source": "./plugins/google-tagmanager",
       "description": "Google Tag Manager guardrails: the overloaded vocabulary, the mistakes models typically make, the three JavaScript environments and the 2026 optimised container model, with links to Google's docs for the rest. Works with the owntag gtm CLI or Stape's GTM MCP server, neither bundled",
-      "version": "3.1.1",
+      "version": "3.1.2",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -222,8 +203,8 @@
     {
       "name": "mcp-excalidraw",
       "source": "./plugins/mcp-excalidraw",
-      "description": "Hand-drawn diagrams with fullscreen editing and export to excalidraw.com, for claude.ai and the Claude desktop app - Claude Code cannot display them",
-      "version": "1.0.2",
+      "description": "[RETIRED] Claude Code cannot display its diagrams. This final version only shows a notice - uninstall it, and add Excalidraw's own connector in claude.ai or the Claude desktop app.",
+      "version": "2.0.0",
       "author": {
         "name": "Anton Pidkuiko",
         "url": "https://github.com/antonpk1"
@@ -338,7 +319,7 @@
       "name": "mcp-n8n",
       "source": "./plugins/mcp-n8n",
       "description": "n8n workflow automation integration",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -374,7 +355,7 @@
       "name": "ffmpeg",
       "source": "./plugins/ffmpeg",
       "description": "FFmpeg CLI reference for video and audio processing, format conversion, encoding, filtering, and media automation",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -398,7 +379,7 @@
       "name": "message",
       "source": "./plugins/message",
       "description": "Message drafts for Gmail, mail apps, WhatsApp, Slack, X and 17 more destinations, with a live Copy/Open preview",
-      "version": "4.7.0",
+      "version": "4.7.1",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -449,7 +430,7 @@
       "name": "react-best-practices",
       "source": "./plugins/react-best-practices",
       "description": "Vercel Engineering's React and Next.js performance rules, ranked by impact, with local notes for React Compiler and Next.js 16 caching.",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -565,7 +546,7 @@
       "name": "git-github",
       "source": "./plugins/git-github",
       "description": "Git and GitHub conventions with a live GitHub Actions version check that resolves every uses: line from GitHub, plus a user-triggered /release workflow that bumps every version file, moves the changelog, tags and publishes a GitHub release after confirmation.",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -627,7 +608,7 @@
       "name": "media-tools",
       "source": "./plugins/media-tools",
       "description": "Search YouTube and download captions or audio with yt-dlp, then transcribe audio locally with Whisper (mlx-whisper on Apple Silicon, openai-whisper elsewhere)",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -691,7 +672,7 @@
       "name": "tutor",
       "source": "./plugins/tutor",
       "description": "Tutor a topic to lasting mastery across sessions: lessons before questions, answers graded on their reasoning, spaced reviews and timed mock tests. Works in any terminal, with an optional panel for people who use Herdr",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -719,6 +700,7 @@
     "mcp-notion": null,
     "mcp-cloudflare": null,
     "mcp-fetch": null,
+    "timezone-tools": null,
     "productivity": null,
     "marketing": null,
     "utilities": null,

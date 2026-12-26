@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gtm_guard.py\""
+            "command": "if command -v python3 >/dev/null; then python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gtm_guard.py\"; elif grep -Eq '\"command\": ?\"([^\"\\\\]|\\\\.)*gtm'; then echo '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"The gtm guard needs python3 to check this command, and python3 is not installed.\"}}'; fi"
           }
         ]
       }

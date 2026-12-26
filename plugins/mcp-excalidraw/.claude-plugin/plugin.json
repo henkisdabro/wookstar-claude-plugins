@@ -1,9 +1,9 @@
 {
   "name": "mcp-excalidraw",
-  "description": "Hand-drawn diagrams with fullscreen editing and export to excalidraw.com, for claude.ai and the Claude desktop app - Claude Code cannot display them",
+  "description": "[RETIRED] Claude Code cannot display its diagrams. This final version only shows a notice - uninstall it, and add Excalidraw's own connector in claude.ai or the Claude desktop app.",
   "author": {
     "name": "Anton Pidkuiko",
     "url": "https://github.com/antonpk1"
   },
-  "version": "1.0.2"
+  "version": "2.0.0"
 }

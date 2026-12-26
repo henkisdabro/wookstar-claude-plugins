@@ -19,6 +19,15 @@ jobs:
           node-version: lts/*
       - run: npm install --global @anthropic-ai/claude-code
       - run: claude plugin validate .
+      - name: Expect a trigger case for every model-invoked skill
+        run: |
+          missing=0
+          for skill in plugins/*/skills/*/SKILL.md; do
+            grep -q '^disable-model-invocation: true' "$skill" && continue
+            case="${skill%/skills/*}/evals/trigger-$(basename "$(dirname "$skill")")/prompt.md"
+            [ -f "$case" ] || { echo "missing: $case"; missing=1; }
+          done
+          exit $missing
 
   personal-info:
     name: Personal-info scan
@@ -27,14 +36,18 @@ jobs:
       - uses: actions/checkout@v7
       - name: Expect zero hits
         run: |
-          hits=$(git ls-files -z | xargs -0 grep -EIin \
-            'henrik ?so[ei]derlund|[a-z0-9._%+-]+@(henriksoderlund|gmail|icloud|outlook)\.[a-z]{2,}' \
-            | grep -v 'whom-wealthy.2z@icloud.com' || true)
+          pattern='henrik ?s(o|oe|oi|ö)derlund|[a-z0-9._%+-]+@(henriks[o]derlund|gmail|icloud|outlook)\.[a-z]{2,}'
+          hits=$(git ls-files -z | xargs -0 grep -EIin "$pattern" \
+            | sed 's/whom-wealthy\.2z@icloud\.com//g' | grep -Ei "$pattern" || true)
           if [ -n "$hits" ]; then echo "$hits"; exit 1; fi
 
   message-tests:
     name: message tests
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: plugins/message/skills/message/scripts
@@ -57,3 +70,41 @@ jobs:
         with:
           enable-cache: false
       - run: uv run --no-project --python ${{ matrix.python }} --with pytest --with pytest-xdist pytest plugins/tutor/tests -q -n auto
+
+  plugin-tests:
+    name: plugin tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      - run: sudo apt-get update && sudo apt-get install --yes ripgrep
+      # One process per plugin: two of them have a module of the same name.
+      - name: Python suites
+        run: |
+          failed=0
+          for tests in plugins/*/tests; do
+            [ "$tests" = plugins/tutor/tests ] && continue
+            uv run --no-project --with pytest --with 'pypdf[crypto]' --with pdfplumber \
+              --with pandas --with openpyxl pytest "$tests" -q || failed=1
+          done
+          exit $failed
+      - run: node --test plugins/*/tests/*.test.mjs
+
+  upgrade-script-tests:
+    name: upgrade script tests
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      - run: uv run --no-project --with pytest pytest scripts/tests -q

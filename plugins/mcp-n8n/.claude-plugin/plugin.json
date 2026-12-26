@@ -5,7 +5,7 @@
     "name": "henkisdabro",
     "email": "whom-wealthy.2z@icloud.com"
   },
-  "version": "2.1.0",
+  "version": "2.2.0",
   "userConfig": {
     "n8n_api_url": {
       "type": "string",

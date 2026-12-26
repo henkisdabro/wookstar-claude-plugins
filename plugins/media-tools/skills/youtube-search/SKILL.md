@@ -2,7 +2,7 @@
 name: youtube-search
 description: Search YouTube with yt-dlp and return structured results (title, channel, views, duration, date, URL), then fetch captions or download audio for a chosen video. Use when the user asks to "search youtube" or what is on YouTube about a topic, wants recent or most-viewed videos on a topic, wants videos from a specific channel, needs metadata for a YouTube URL, wants a YouTube video's captions or subtitles, or wants a video's audio downloaded to transcribe. Do NOT use for transcribing a local audio file - use transcribe; for converting or editing media files - use ffmpeg-cli; for playing videos or for non-YouTube platforms.
 argument-hint: <topic> [max_results]
-allowed-tools: Bash, Read
+allowed-tools: Read
 ---
 
 # YouTube Search

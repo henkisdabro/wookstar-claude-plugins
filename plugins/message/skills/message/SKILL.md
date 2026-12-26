@@ -2,7 +2,7 @@
 name: message
 description: Draft and preview emails, replies and messages (Gmail, Outlook, WhatsApp, Slack, Teams, X, LinkedIn and other social posts) with a live browser preview that opens automatically. Use whenever the end product is text the user will send - "draft an email", "reply to", "respond to", "help me answer this email", "draft a response", "write a message I can send", "write a tweet or X thread", "write a LinkedIn post" - including when the request starts with reading or analysing a thread first, and for revising an existing .fragment.md draft or "restart the preview"; write the draft through this skill, never inline in chat. Do NOT use for only reading emails, managing contacts or calendar invitations - use the user's mail, contacts or calendar tooling.
 argument-hint: "[--<destination> e.g. --x --linkedin --whatsapp --plain] [--tier premium] [path to existing .fragment.md]"
-allowed-tools: Bash, Write, Read, Edit
+allowed-tools: Write, Read, Edit
 ---
 
 # Message Drafts

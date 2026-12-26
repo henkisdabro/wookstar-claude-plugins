@@ -5,15 +5,16 @@ it does not exist until it also has an entry in `.claude-plugin/marketplace.json
 
 Unit tests sit in `plugins/<name>/tests/` and `scripts/tests/`, and each file names its run command
 at the top. message is the exception: `bun run test` in `plugins/message/skills/message/scripts/`.
-On every pull request, CI (`.github/workflows/ci.yml`) runs the message and tutor tests, the
-validator and the personal-info scan below. Run the others yourself after changing the code they
-cover - above all `scripts/upgrade.sh`, which users pipe from `main` into bash.
+On every pull request, CI (`.github/workflows/ci.yml`) runs all of them, the validator, a check that
+each model-invoked skill has its trigger case, and the personal-info scan below. Run a plugin's
+tests yourself after changing the code they cover - above all `scripts/upgrade.sh`, which users pipe
+from `main` into bash.
 
 Verify a change with `claude plugin validate .` (no errors or warnings at HEAD), then exercise
 it: `/plugin marketplace add .`, `/plugin install <plugin>@wookstar-claude-plugins`, and
-`/reload-plugins` to pick up later edits. The validator's Advice block lists the retired plugins
-(see below) as lacking an install line; that is expected, since their READMEs carry only the
-uninstall line, and it does not change the verdict.
+`/reload-plugins` to pick up later edits. The validator's Advice block lists any plugin
+at the notice stage (see below) as lacking an install line; that is expected, since its README
+carries only the uninstall line, and it does not change the verdict.
 
 Bump the plugin's `version` whenever its content changes - that is what busts the install cache for
 people who already have it. Bump it in **`plugins/<name>/.claude-plugin/plugin.json`**, which is the
@@ -39,14 +40,15 @@ once per version via a marker file in `${CLAUDE_PLUGIN_DATA}`, or for missing se
 Henrik's real name, email, phone and client paths must never land here. The handle `henkisdabro` and
 the throwaway address `whom-wealthy.2z@icloud.com` are the correct stand-ins and already fill every
 author block. His global instructions hand you his real name every session, so this is easy to get
-wrong by being helpful.
+wrong by being helpful. The rule covers files, commit messages, issues and pull requests; the author
+field of a commit is exempt.
 
 Before committing, expect zero hits from:
 
 ```bash
-git ls-files -z | xargs -0 grep -EIin \
-  'henrik ?so[ei]derlund|[a-z0-9._%+-]+@(henriksoderlund|gmail|icloud|outlook)\.[a-z]{2,}' \
-  | grep -v 'whom-wealthy.2z@icloud.com'
+pattern='henrik ?s(o|oe|oi|ö)derlund|[a-z0-9._%+-]+@(henriks[o]derlund|gmail|icloud|outlook)\.[a-z]{2,}'
+git ls-files -z | xargs -0 grep -EIin "$pattern" \
+  | sed 's/whom-wealthy\.2z@icloud\.com//g' | grep -Ei "$pattern"
 ```
 
 ## MCP credentials

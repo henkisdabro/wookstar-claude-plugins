@@ -3,7 +3,7 @@ name: release
 description: Cut a release - bump the version in every version file, move the CHANGELOG, commit, tag, push and create the GitHub release, confirming before anything leaves the machine.
 argument-hint: "[patch|minor|major|X.Y.Z]"
 disable-model-invocation: true
-allowed-tools: Read, Edit, Glob, Grep, Bash(git *), Bash(gh *), AskUserQuestion
+allowed-tools: Read, Edit, Glob, Grep, Bash(git status *), Bash(git branch --show-current), Bash(git fetch *), Bash(git diff *), Bash(git show *), Bash(git add *), Bash(git commit *), Bash(git tag *), Bash(gh auth status *), Bash(gh run list *), AskUserQuestion
 ---
 
 # Release
