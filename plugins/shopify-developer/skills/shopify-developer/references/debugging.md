@@ -21,7 +21,7 @@ Dump a value while debugging with `<script>console.log({{ product | json }})</sc
 | Symptom | Cause and fix |
 |---------|---------------|
 | Output is blank, no error | The object is nil in this context (`product` on a collection template, a deleted metafield, a setting never saved). Guard with `{% if %}` or `default:`. Liquid fails silently on nil property access |
-| A filter has no effect, or Theme Check reports `Unknown filter` | Typo or a filter from another Liquid dialect (`format_money` is `money`). The value can print unchanged with no error, so run `shopify theme check`. Filters: [liquid-filters.md](liquid-filters.md) |
+| A filter has no effect, or Theme Check reports `Unknown filter` | Typo or a filter from another Liquid dialect (`format_money` is `money`). The value can print unchanged with no error, so run `shopify theme check`. Filters that do not exist: [liquid.md](liquid.md) |
 | `{% section %}` errors inside a section file | Sections cannot render other sections. Use `{% render %}` for a snippet, or add the section through the JSON template |
 | Variable missing inside a snippet | `{% render %}` has an isolated scope - pass every value as a parameter (`{% render 'card', product: product %}`). Old `{% include %}` code leaked parent scope; converting to `render` exposes it |
 | `Liquid error: Memory limits exceeded` / slow render | Nested loops over large collections or `all_products`. Paginate, limit, or move to a section rendered on demand |

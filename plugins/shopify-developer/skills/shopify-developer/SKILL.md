@@ -18,14 +18,15 @@ Exact API schemas change every quarter, so this skill carries orientation and go
 
 | Task | Read |
 |------|------|
-| Writing or fixing `.liquid` | [liquid-syntax.md](references/liquid-syntax.md), then [liquid-filters.md](references/liquid-filters.md) or [liquid-objects.md](references/liquid-objects.md) as needed |
-| Sections, blocks, JSON templates, settings schema, theme structure | [theme-development.md](references/theme-development.md) |
+| Writing, fixing or reviewing `.liquid` | [liquid.md](references/liquid.md) |
+| Sections, blocks, JSON templates, settings schema, `theme.liquid`, theme structure | [theme-development.md](references/theme-development.md) and [liquid.md](references/liquid.md) |
 | Theme cart (`/cart/*.js`), calling any Shopify API, rate limits, webhooks | [api.md](references/api.md) |
-| Slow storefront, Core Web Vitals, image sizing | [performance.md](references/performance.md) |
+| Slow storefront, Core Web Vitals, images, fonts, theme scripts | [performance.md](references/performance.md) |
 | Something broken: Liquid errors, theme editor, cart, API or webhook failures | [debugging.md](references/debugging.md) |
 | Headless storefront, Hydrogen upgrade, Oxygen | [hydrogen.md](references/hydrogen.md) |
 | New or existing Shopify app, extensions, admin UI | [app-development.md](references/app-development.md) |
 | Discounts, delivery/payment customisation, cart validation, anything that used to be a Script | [functions.md](references/functions.md) |
+| Exact syntax, attributes or a full example that the theme files above leave to Shopify | [vendor-docs.md](references/vendor-docs.md) |
 
 ## Live schema and docs: Shopify's tooling
 

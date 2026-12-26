@@ -22,7 +22,7 @@ Current setup instructions: <https://shopify.dev/docs/apps/build/devmcp>.
 
 ## How it works
 
-One skill, `shopify-developer`, with a short SKILL.md that routes each task to the reference files it needs.
+One skill, `shopify-developer`, with a short SKILL.md that routes each task to the reference files it needs. For Liquid and themes those files hold the mistakes models make and what changed recently; syntax and full examples are left to Shopify's own pages.
 
 The skill never names an API version as current. Shopify releases one every quarter (`YYYY-01/04/07/10`), each supported for at least 12 months, and the skill looks up the latest stable at <https://shopify.dev/docs/api/usage/versioning> whenever code needs one.
 
@@ -30,11 +30,10 @@ The skill never names an API version as current. Shopify releases one every quar
 skills/shopify-developer/
 ├── SKILL.md
 └── references/
-    ├── liquid-syntax.md       # Tags, control flow, iteration, LiquidDoc
-    ├── liquid-filters.md      # Filter catalogue, including image_url / image_tag
-    ├── liquid-objects.md      # Shopify objects and properties
-    ├── theme-development.md   # OS 2.0, sections, blocks, JSON templates, settings schema
-    ├── performance.md         # Images, JS, CSS, fonts, Core Web Vitals
+    ├── liquid.md              # Liquid pitfalls: parsing, conditions, loops, filters, objects, metafields
+    ├── theme-development.md   # Theme pitfalls: layout, sections, blocks, templates, settings schema
+    ├── performance.md         # Performance pitfalls: images, preloads, CSS, JavaScript, Liquid
+    ├── vendor-docs.md         # Links to Shopify's pages for everything else
     ├── debugging.md           # Symptom tables: Liquid, theme editor, cart, GraphQL, webhooks, Hydrogen
     ├── api.md                 # API orientation: versioning, cost limits, webhooks, Ajax cart API
     ├── app-development.md     # React Router app template, Polaris web components, extensions
