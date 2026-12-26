@@ -11,6 +11,7 @@ Fixes in almost every plugin, after a review of the whole marketplace. Most need
 | Copied a script template from `google-ads-scripts` or `google-apps-script`, or a slide theme from `quarto-revealjs` | Copy it again. Updating a plugin does not change files you already copied. |
 | Sent out single pages made with the `split_pdf.py` script in `documents` | Split them again: the old files could carry other pages of the original, out of sight. |
 | Use `mcp-n8n` with an n8n on your own machine or network | Run `/plugin configure mcp-n8n@wookstar-claude-plugins` and set `n8n_security_mode`. |
+| Use `mcp-n8n` with n8n 2 | Switch to the last server release for n8n 2. The [plugin's README](plugins/mcp-n8n/README.md#n8n-2) says how. |
 | Use `mcp-coingecko` | Install [Deno](https://deno.com) if you do not have it. |
 | Ran the upgrade script and lost contact with your MikroTik router | Set the port back with `/plugin configure mcp-mikrotik@wookstar-claude-plugins`: the script could change a working 22 to 2200. |
 
@@ -27,6 +28,8 @@ Fixes in almost every plugin, after a review of the whole marketplace. Most need
 - `documents` 2.1.0: when `docparse` is missing, Claude shows you the install command and lets you choose, instead of running it.
 - `humanise` 4.8.0: saved voice profiles have moved to the plugin's data folder, so they survive updates. They used to sit inside the installed version's folder, which Claude Code deletes 14 days after an update. The first start after this update copies any that are still there. Uninstalling the plugin deletes the data folder unless you add `--keep-data`.
 - `mcp-mikrotik` 2.1.0: the server moves from 0.27.0.0 to 0.40.0.0 and has about 300 tools instead of 220, among them certificates, PPP, VPN clients, ping and traceroute. Many write to the router, so keep reviewing each call.
+- `git-github` 1.1.1: `/release` approves only the local steps in advance. Pushing, publishing and undoing now also get Claude Code's own permission prompt.
+- `mcp-n8n` 2.2.0: the server moves from 2.102.0 to 2.108.0 and checks workflows against n8n 3.6. On n8n 3 it no longer refuses valid workflows. A new tool, `n8n_manage_variables`, reads and changes the variables on your instance.
 - `mcp-n8n` 2.1.0: the server no longer sends usage data and workflow structures to its author. Upstream has this on by default; the plugin turns it off.
 - `mcp-perplexity` 2.1.0: the server moves from 1.3.0 to 1.5.0. A fifth tool, `perplexity_context`, reads the pages at URLs you give it. Like the others, it is billed to your key.
 - `message` 4.7.0: the preview hook now runs for **any `*.fragment.md` file Claude writes or edits**, with or without the skill, in resumed sessions too. Before, a resumed session could hand you the link to an older draft.
