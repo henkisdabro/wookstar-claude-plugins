@@ -40,7 +40,8 @@ once per version via a marker file in `${CLAUDE_PLUGIN_DATA}`, or for missing se
 Henrik's real name, email, phone and client paths must never land here. The handle `henkisdabro` and
 the throwaway address `whom-wealthy.2z@icloud.com` are the correct stand-ins and already fill every
 author block. His global instructions hand you his real name every session, so this is easy to get
-wrong by being helpful.
+wrong by being helpful. The rule covers files, commit messages, issues and pull requests; the author
+field of a commit is exempt.
 
 Before committing, expect zero hits from:
 
