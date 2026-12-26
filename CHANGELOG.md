@@ -4,7 +4,9 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-Fixes in almost every plugin, after a review of the whole marketplace. Most need only the usual update. Check this list for the ones that ask something of you:
+## [9.0.0] - 2026-12-27
+
+Fixes in almost every plugin, after a review of the whole marketplace. This is a major release because it deletes `timezone-tools`, retires `mcp-excalidraw` and moves `mcp-n8n` to n8n 3. Most plugins need only the usual update. Check this list for the ones that ask something of you:
 
 | If you | Do this |
 |---|---|
@@ -46,10 +48,6 @@ Fixes in almost every plugin, after a review of the whole marketplace. Most need
 - `tutor` 1.1.0: a mock test waits until the one under way is finished, and `queue` takes a mock's questions from a file only (`--paper`), which keeps the answer key out of the command.
 - `documents` 2.1.1, `ffmpeg` 1.0.4, `media-tools` 1.1.1 and `message` 4.7.1: the skills use Claude Code's normal permission prompt for shell commands. In the default permission mode you see more prompts; choose "don't ask again" for a command you trust.
 - Plugins dropped before 8.0.0 (`productivity`, `marketing`, `utilities`, `git-worktrees`, `claudecode`, `ultimate-skill-creator`, `gemini-cli-headless`, `lsp-tailwind`) are removed cleanly instead of showing a "not found in marketplace" error, and `humanizer` becomes `humanise` by itself.
-
-### Removed
-
-- `timezone-tools`, retired in 8.0.0. Current Claude models convert timezones on their own.
 
 ### Fixed
 
@@ -150,6 +148,7 @@ Fixes in almost every plugin, after a review of the whole marketplace. Most need
 
 ### Removed
 
+- `timezone-tools`, retired in 8.0.0. Current Claude models convert timezones on their own.
 - `google-ads-scripts` 1.2.0: `TARGET_ROAS` is gone from the bid manager, because it never changed a bid. `HIGH_ROAS_THRESHOLD` and `LOW_ROAS_THRESHOLD` decide, and the report email prints them.
 
 ## [8.3.1] - 2026-12-23

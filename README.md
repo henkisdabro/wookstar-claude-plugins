@@ -4,8 +4,10 @@
 [![Licence: MIT](https://img.shields.io/github/license/henkisdabro/wookstar-claude-plugins?color=green)](./LICENSE)
 [![Claude Code](https://img.shields.io/badge/built%20for-Claude%20Code-d97757)](https://code.claude.com/docs)
 
-A curated collection of [Claude Code](https://code.claude.com/docs) plugins, published as a plugin marketplace - **33 active plugins** across development, analytics, content, data and ops. 🎯 Pick what you need; every plugin installs on its own.
+A curated collection of [Claude Code](https://code.claude.com/docs) plugins, published as a plugin marketplace - **32 active plugins** across development, analytics, content, data and ops. 🎯 Pick what you need; every plugin installs on its own.
 
+> 🛠️ **New in 9.0.0:** fixes in almost every plugin, after a review of the whole marketplace. `timezone-tools` is deleted, `mcp-excalidraw` is retired, and `mcp-n8n` is built for n8n 3. A few plugins need a small step from you - see [MIGRATION.md](./MIGRATION.md#to-900-from-8x).
+>
 > 🎓 **New in 8.3.0:** `tutor` teaches you a topic over days and weeks - a lesson before every question, answers graded on their reasoning, and reviews spaced until it sticks. Say *"Teach me how tides work"*.
 >
 > 🔎 **8.3.1:** `tutor` keeps answers off your screen while a topic is set up, and says how to carry on if you decline a web search.
