@@ -36,9 +36,9 @@ jobs:
       - uses: actions/checkout@v7
       - name: Expect zero hits
         run: |
-          hits=$(git ls-files -z | xargs -0 grep -EIin \
-            'henrik ?so[ei]derlund|[a-z0-9._%+-]+@(henriksoderlund|gmail|icloud|outlook)\.[a-z]{2,}' \
-            | grep -v 'whom-wealthy.2z@icloud.com' || true)
+          pattern='henrik ?s(o|oe|oi|ö)derlund|[a-z0-9._%+-]+@(henriks[o]derlund|gmail|icloud|outlook)\.[a-z]{2,}'
+          hits=$(git ls-files -z | xargs -0 grep -EIin "$pattern" \
+            | sed 's/whom-wealthy\.2z@icloud\.com//g' | grep -Ei "$pattern" || true)
           if [ -n "$hits" ]; then echo "$hits"; exit 1; fi
 
   message-tests:

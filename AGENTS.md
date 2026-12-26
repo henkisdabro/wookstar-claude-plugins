@@ -45,9 +45,9 @@ wrong by being helpful.
 Before committing, expect zero hits from:
 
 ```bash
-git ls-files -z | xargs -0 grep -EIin \
-  'henrik ?so[ei]derlund|[a-z0-9._%+-]+@(henriksoderlund|gmail|icloud|outlook)\.[a-z]{2,}' \
-  | grep -v 'whom-wealthy.2z@icloud.com'
+pattern='henrik ?s(o|oe|oi|ö)derlund|[a-z0-9._%+-]+@(henriks[o]derlund|gmail|icloud|outlook)\.[a-z]{2,}'
+git ls-files -z | xargs -0 grep -EIin "$pattern" \
+  | sed 's/whom-wealthy\.2z@icloud\.com//g' | grep -Ei "$pattern"
 ```
 
 ## MCP credentials
