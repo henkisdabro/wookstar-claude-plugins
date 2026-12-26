@@ -1,6 +1,6 @@
 # Gmail Email Formatting Rules - Complete Reference
 
-> **Note:** Fragments are now Markdown. This file documents Gmail's native HTML elements for reference - the build script uses these transforms automatically. For the fragment format, see SKILL.md. For Outlook element styles, see outlook-formatting.md.
+> **Note:** What Gmail's own HTML looks like, for auditing `scripts/transform-gmail.ts`, which decides what the build emits. For the fragment format, see SKILL.md. For the mail-app payload, see outlook-formatting.md.
 
 ## CSS Styling (Gmail Exact Match)
 
@@ -10,63 +10,44 @@ body {
   font-size: 13px;
   line-height: 19.5px;
   color: rgb(34, 34, 34);
-  max-width: 568px;
 }
 ```
 
-These values are extracted directly from Gmail's compose window and ensure the email looks identical when pasted.
+The preview uses these values for Gmail's body text (`templates/shell.html`). They were read from Gmail's compose window.
 
 ## Spacing Rules
 
-### Between Paragraphs
+Gmail wraps each line in a `<div>` and writes a blank line as `<div><br></div>`. The
+transform emits the same (it is what separates two paragraphs), with no CSS margins.
 
-- Use `<br><br>` between paragraphs (one blank line)
-- No CSS margins on paragraphs
-
-### Before Bold Headings/Sections
-
-- Use `<br><br>` before `<b>` headings (one blank line)
-
-### After Bold Headings
-
-- NO blank line after `<b>Heading</b>`
-- Text follows immediately on next line with single `<br>`
-- The Gmail transform enforces this: headings never emit a spacer after
-  themselves (the spacer decision is made on marked's semantic output, before
-  headings and paragraphs are both flattened to `<div>`)
-
-**Correct:**
+- One blank line between paragraphs, and before a heading
+- NO blank line after a heading: the text under it sits flush. The spacer decision is
+  made on marked's semantic output, before headings and paragraphs are both
+  flattened to `<div>`
 
 ```html
-[Previous paragraph text]
-<br><br>
-<b>Project Title - $2,500</b>
-<br>Description starts here on the next line...
-```
-
-**Wrong:**
-
-```html
-<b>Project Title - $2,500</b>
-<br><br>Description with extra blank line after heading...
+<div>Previous paragraph text</div>
+<div><br></div>
+<div><font size="4"><b>Project Title - $2,500</b></font></div>
+<div>Description starts here on the next line...</div>
 ```
 
 ### Around Lists
 
-- Gmail lane: NO spacer before or after `<ul>`/`<ol>`. Gmail's compose applies
+- Gmail: NO spacer before or after `<ul>`/`<ol>`. Gmail's compose applies
   its own ~1em list margins on paste, so a `<div><br></div>` spacer would
   double the gap (confirmed by real-paste testing 2026-07-12).
-- Rich Text lane: one `&nbsp;` spacer paragraph before and after the list -
+- Mail app: one `&nbsp;` spacer paragraph before and after the list -
   its lists carry inline `margin: 0`, so the spacer IS the gap there.
 
 ### Line Breaks Within a Paragraph
 
 - A single newline in the Markdown source is a real line break (`<br>`) in
-  every lane (`marked` runs with `breaks: true`). Sign-offs like
+  every destination (`marked` runs with `breaks: true`). Sign-offs like
   `Best,` / `Alex` stay on two lines.
-- Multi-line code blocks keep their line breaks as `<br>` inside the
-  monospace `<div>` - a literal `\n` would render as a space and flatten the
-  block onto one line.
+- Multi-line code blocks keep their line breaks as `<br>` and their indentation
+  as `&nbsp;` inside the monospace `<div>` - a literal `\n` would render as a
+  space, and leading or repeated spaces would collapse.
 
 ## Tables: numeric columns
 
@@ -89,7 +70,8 @@ figures; the header cell is right-aligned but keeps the normal font.
   and a lone `-` are skipped. One text cell in the column keeps it a text column.
 - **Alignment marks win:** an explicit Markdown alignment (`:--`, `:-:`, `--:`) on a
   numeric column is used instead of right alignment, and the mono font still applies.
-- **Left alone:** text columns and tables you styled by hand are not touched.
+- **Left alone:** a text column takes only its own alignment mark, and a table you styled
+  by hand is not touched.
 
 Each Gmail body cell gets
 `font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'Courier New', monospace;
@@ -102,7 +84,8 @@ Gmail's 13px Arial body optically.
 
 - NO horizontal rules (`<hr>`)
 - NO numbered headings (1. 2. 3.)
-- NO `<h1>`, `<h2>`, etc. tags - use `<b>` for emphasis
+- NO `<h1>`, `<h2>`, etc. tags - a heading is `<b>`, inside `<font size="6">` (h1) or
+  `<font size="4">` (h2), which is what Gmail's own size menu writes
 - NO excessive structure - let prose flow naturally
 
 ### When to Use Bullet Lists
@@ -123,31 +106,23 @@ Do NOT use bullets for:
 
 Gmail's paste handler requires proper HTML elements. Using `&bull;` entities or manual `1. 2. 3.` numbering with `<br>` tags will paste as **plain text**, not formatted lists.
 
-**Important:** Inline styles on list elements (`<ul>`, `<ol>`, `<li>`) are for **preview rendering only**. Gmail strips them on paste and applies its own defaults. The `<style>` block is also stripped. Always use proper HTML tags - that's what matters for paste.
+**Important:** the transform leaves `<ul>`, `<ol>` and `<li>` bare. Gmail strips inline styles on them, and any `<style>` block, and applies its own defaults. The proper HTML tags are what matters for paste.
 
 ### Bullet Lists
 
-Use `<ul><li>` (inline styles for preview only):
-
 ```html
-<ul style="margin: 8px 0; padding-left: 28px;">
-<li style="margin-bottom: 2px;">First item</li>
-<li style="margin-bottom: 2px;">Second item</li>
-<li>Last item (no margin-bottom on last)</li>
+<ul>
+<li>First item</li>
+<li>Second item</li>
 </ul>
 ```
 
-Gmail internally renders this as bare `<ul><li>item</li></ul>` with no styles.
-
 ### Numbered Lists
 
-Use `<ol><li>` (inline styles for preview only):
-
 ```html
-<ol style="margin: 8px 0; padding-left: 28px;">
-<li style="margin-bottom: 2px;">First step</li>
-<li style="margin-bottom: 2px;">Second step</li>
-<li>Final step</li>
+<ol>
+<li>First step</li>
+<li>Second step</li>
 </ol>
 ```
 
@@ -217,10 +192,6 @@ Default body text has no size attribute (renders at 13px with our CSS).
 | Plain URL text | `<a href="..." style="color: rgb(17, 85, 204);">text</a>` |
 | `<del>text</del>` | `<strike>text</strike>` |
 
-## Gmail Native Paragraph Structure
-
-Gmail internally wraps each line in `<div>` tags and uses `<div><br></div>` for blank lines. Our templates use `<br><br>` between paragraphs which works fine for pasting - Gmail converts them automatically. Both approaches produce identical results in the compose window.
-
 ## Tone Guidelines
 
 ### Natural Writing
@@ -237,54 +208,6 @@ When replying to an email thread:
 - Read the previous emails
 - Do NOT reuse the same phrases
 - Find fresh ways to express similar sentiments
-
-## HTML Template Structure
-
-```html
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <style>
-    body {
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 13px;
-      line-height: 19.5px;
-      color: rgb(34, 34, 34);
-      max-width: 568px;
-    }
-    ul, ol { margin: 8px 0; padding-left: 28px; }
-    li { margin-bottom: 2px; }
-    blockquote.gmail_quote { margin: 0px 0px 0px 0.8ex; border-left: 1px solid rgb(204, 204, 204); padding-left: 1ex; }
-    a { color: rgb(17, 85, 204); }
-  </style>
-</head>
-<body>
-
-[EMAIL CONTENT HERE]
-
-</body>
-</html>
-```
-
-**Important:** Always use inline styles on `<ul>`, `<ol>`, `<li>`, `<blockquote>`, and `<a>` tags in the email body. The `<style>` block is for the preview only - Gmail strips `<style>` tags during paste.
-
-## Local Preview
-
-The preview server is Bun-based (`scripts/serve.ts`); the retired Python `assemble.py` no longer exists. Normally the `auto_serve_fragment.sh` hook builds and serves automatically on write. On a fresh clone, run `bash .claude/skills/message/scripts/preflight.sh` once (installs bun if missing, self-tests, fails loudly with the fix). To launch it manually:
-
-```bash
-bun run .claude/skills/message/scripts/serve.ts /path/to/name.fragment.md
-```
-
-Run with `run_in_background: true` in Claude Code. It idle-shuts-down after 2 hours with no connected tab (an open preview tab keeps it alive).
-
-User workflow:
-
-1. Click the URL printed by the server
-2. Select the Gmail, Rich Text, or Markdown tab
-3. Review the email preview (To, CC, BCC, Subject, Body)
-4. Use the action buttons (Open in Email App / Compose in Gmail / Open in WhatsApp / Copy) to send
 
 ## File Organisation
 

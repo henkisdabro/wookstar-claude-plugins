@@ -28,20 +28,4 @@ On Claude Code 2.1.275 or later, in one step without adding the marketplace firs
 | `audio-processing.md` | Replace/extract/mix audio, combine tracks, crossfade, format conversion, normalisation |
 | `advanced-editing.md` | Speed, FPS, jump cuts, social media cropping, drawtext, subtitles, media combining |
 | `asset-generation.md` | Image to video, slideshows, Ken Burns, GIFs, compilations, thumbnails, storyboards |
-| `encoding-and-settings.md` | H264/H265/VP9 codec flags, CRF/bitrate, 1-pass vs 2-pass, GPU encoders |
-
-## Structure
-
-```
-plugins/ffmpeg/
-  .claude-plugin/plugin.json
-  README.md
-  skills/ffmpeg-cli/
-    SKILL.md
-    references/
-      core-concepts.md
-      audio-processing.md
-      advanced-editing.md
-      asset-generation.md
-      encoding-and-settings.md
-```
+| `encoding-and-settings.md` | H264/H265/VP9, CRF/bitrate, 1-pass vs 2-pass, GPU encoders |

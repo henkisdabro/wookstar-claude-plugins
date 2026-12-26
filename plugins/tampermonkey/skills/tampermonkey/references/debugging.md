@@ -9,13 +9,16 @@ How to troubleshoot and fix broken userscripts.
 When a script doesn't work, check these first:
 
 ```
-[ ] 1. Is the script enabled in Tampermonkey dashboard?
-[ ] 2. Does the @match pattern match the current URL?
-[ ] 3. Are there errors in the browser console? (F12)
-[ ] 4. Are all required @grant statements present?
-[ ] 5. Does @connect include all external domains?
-[ ] 6. Is the element present when the script runs?
+[ ] 1. Chrome or Edge: is "Allow User Scripts" (or Developer Mode) on?
+[ ] 2. Is the script enabled in Tampermonkey dashboard?
+[ ] 3. Does the @match pattern match the current URL?
+[ ] 4. Are there errors in the browser console? (F12)
+[ ] 5. Are all required @grant statements present?
+[ ] 6. Does @connect include all external domains?
+[ ] 7. Is the element present when the script runs?
 ```
+
+Steps for check 1: Pitfall 15 in [common-pitfalls.md](common-pitfalls.md).
 
 ---
 
@@ -138,6 +141,20 @@ GM_xmlhttpRequest({
 
 **Cause:** the site's CSP blocks inline scripts. Inject with `GM_addElement` instead of `document.createElement` - see the CSP section of [sandbox-modes.md](sandbox-modes.md).
 
+### "This document requires 'TrustedHTML' assignment"
+
+**Cause:** the site enforces Trusted Types (YouTube and Google Docs do), which refuses strings passed to `innerHTML`, `outerHTML` or `insertAdjacentHTML`. `GM_addElement` for scripts does not help here.
+
+```javascript
+// Error
+panel.innerHTML = '<span>My Script</span>';
+
+// Fix - build the nodes
+const title = document.createElement('span');
+title.textContent = 'My Script';
+panel.append(title);
+```
+
 ---
 
 ## Debugging Techniques
@@ -180,12 +197,14 @@ debugger;
 
 ### 4. Network Tab
 
-For GM_xmlhttpRequest issues:
+`GM_xmlhttpRequest` is sent by Tampermonkey's background context, so the page's own Network tab (F12) does not list it. A missing entry there does not mean the request was not sent. In Chrome:
 
-1. F12 → **Network** tab
-2. Look for your request
-3. Check **Headers**, **Response**, **Timing**
-4. Red = failed request
+1. Open `chrome://extensions` (Edge: `edge://extensions`) → Tampermonkey → **Details**
+2. Under **Inspect views**, click **service worker**
+3. In the window that opens, go to the **Network** tab and repeat the request
+4. Check **Headers**, **Response**, **Timing**; red = failed request
+
+Source, with the steps for other browsers: [Tampermonkey FAQ Q600](https://www.tampermonkey.net/faq.php?q=Q600). Requests the page itself makes with `fetch` or `XMLHttpRequest` do show in its Network tab.
 
 ### 5. Test @match Pattern
 

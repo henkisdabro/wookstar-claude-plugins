@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "pypdf>=5",
+#     "pypdf[crypto]>=7.4",
 # ]
 # ///
 """
@@ -29,9 +29,13 @@ from pathlib import Path
 
 try:
     from pypdf import PdfReader, PdfWriter
+    from pypdf.errors import PdfReadError
+    from pypdf.generic import DictionaryObject
 except ImportError:
     print(f"Error: pypdf not installed. Run this script with: uv run {__file__}", file=sys.stderr)
     sys.exit(3)
+
+from form_fields import clean_form
 
 logging.basicConfig(
     level=logging.INFO,
@@ -40,17 +44,37 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+def drop_other_pages(writer: PdfWriter) -> None:
+    """Remove pages that came along because a button or action on the kept page points to them."""
+    kept = writer.pages[0].indirect_reference
+    others = [obj for obj in writer._objects
+              if isinstance(obj, DictionaryObject) and obj.get('/Type') == '/Page'
+              and obj.indirect_reference != kept]
+    for page in others:
+        page.clear()
+    if others:
+        writer.compress_identical_objects(remove_duplicates=False)  # drops their content
+
+
 def split_pdf(pdf_path: Path, output_dir: Path) -> int:
     """Write one PDF per page. Returns the number of pages written."""
     reader = PdfReader(str(pdf_path))
     if not reader.pages:
         raise ValueError(f"PDF has no pages: {pdf_path}")
 
+    # Both parts of the form belong to the whole document: the XFA copy holds every page's
+    # answers, and the calculation order points to fields on other pages.
+    acro_form = clean_form(reader)
+    for key in ('/XFA', '/CO'):
+        acro_form.pop(key, None)
+
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    for i, page in enumerate(reader.pages, 1):
+    for i in range(1, len(reader.pages) + 1):
         writer = PdfWriter()
-        writer.add_page(page)
+        # append() drops plain links to other pages; add_page() would copy the linked pages.
+        writer.append(reader, pages=(i - 1, i))
+        drop_other_pages(writer)
         out_path = output_dir / f"{pdf_path.stem}_page_{i:03d}.pdf"
         with open(out_path, 'wb') as f:
             writer.write(f)
@@ -100,7 +124,7 @@ Exit codes:
         }, indent=2))
         return 0
 
-    except ValueError as e:
+    except (ValueError, PdfReadError) as e:
         logger.error(f"Invalid input: {e}")
         return 2
 

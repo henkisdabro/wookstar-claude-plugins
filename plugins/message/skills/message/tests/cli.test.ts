@@ -46,6 +46,11 @@ describe("parseServeArgs", () => {
     expect(parseServeArgs(["--plain", "--plaintext", "d.fragment.md"]).channel).toBe("plain");
   });
 
+  test("--timeout takes a positive number of seconds", () => {
+    expect(parseServeArgs(["d.fragment.md", "--timeout", "5"]).timeout).toBe(5);
+    for (const bad of ["abc", "0", "-1"]) expect(() => parseServeArgs(["d.fragment.md", "--timeout", bad])).toThrow("--timeout takes a number of seconds");
+  });
+
   test("--help needs no fragment", () => {
     expect(parseServeArgs(["--help"]).help).toBe(true);
   });
@@ -131,6 +136,13 @@ describe("build carries CLI overrides and resolves aliases", () => {
       expect(html).toContain('data-channel="linkedin"');
       expect(html).toContain('data-cli-channel="x"');
       expect(html).toContain('data-cli-tier="premium"');
+    });
+  });
+
+  test("a channel flag decides whether to and subject are required", async () => {
+    await withFragment("note: no recipient", async (p) => {
+      expect((await build(p, { channel: "x" })).html).toContain('data-cli-channel="x"');
+      await expect(build(p)).rejects.toThrow("Missing required field: to");
     });
   });
 

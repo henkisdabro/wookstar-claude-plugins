@@ -125,6 +125,16 @@ describe("htmlToWhatsApp fixed-width tables", () => {
     ].join("\n"));
   });
 
+  test("negative amounts, currency codes and a bold total row right-align", () => {
+    const table = (cost: string[]) => htmlToWhatsApp(tableHtml([["Item", "Cost"], ["Ads", cost[0]], ["<strong>Total</strong>", cost[1]]]));
+    expect(table(["-$1,200", "<strong>$90</strong>"])).toBe("```\nItem      Cost\n-----  -------\nAds    -$1,200\nTotal      $90\n```");
+    expect(table(["AUD 1,200", "-AUD 20"])).toBe("```\nItem        Cost\n-----  ---------\nAds    AUD 1,200\nTotal    -AUD 20\n```");
+  });
+
+  test("a line break in a cell becomes a space", () => {
+    expect(htmlToWhatsApp(tableHtml([["A", "B"], ["Ads", "one<br>two"]]))).toBe("```\nA    B\n---  -------\nAds  one two\n```");
+  });
+
   test("emoji cells: every content row has identical display composition", () => {
     const lines = fenceLines(htmlToWhatsApp(tableHtml([
       ["Ch", "Health", "Spend"],
@@ -159,9 +169,9 @@ describe("htmlToWhatsApp fixed-width tables", () => {
     expect(out).toContain("T&Cs  x");
   });
 
-  test("single-row table gets no divider; inline markup survives as markers", () => {
+  test("single-row table gets no divider; a code block formats nothing, so markers are left out", () => {
     const out = htmlToWhatsApp("<table><tr><td><strong>x</strong></td><td>y</td></tr></table>");
-    expect(out).toBe("```\n*x*  y\n```");
+    expect(out).toBe("```\nx  y\n```");
   });
 
   test("table output introduces no em/en dash", () => {

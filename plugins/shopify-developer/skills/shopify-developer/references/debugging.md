@@ -8,7 +8,7 @@ Find the symptom, apply the check. Every fix ends with the original symptom gone
 |------|-----|
 | `shopify theme dev` | Local preview with hot reload; Liquid errors render inline in the page as `Liquid error (sections/x.liquid line 12): ...` |
 | `shopify theme check` | Static lint: unknown filters, missing assets, deprecated tags, performance anti-patterns. Run before anything else |
-| `shopify theme console` | Liquid REPL against a real store - evaluate `{{ product | json }}` without editing files |
+| `shopify theme console` | Liquid REPL against a real store - run it with `--url /products/<handle>` and type `product`, without `{{ }}`, to see the object |
 | Shopify Theme Inspector for Chrome | Liquid render profiling (flame graph per section/snippet) |
 | `shopify-ai-toolkit` / `@shopify/dev-mcp` | Validate a GraphQL query or Liquid snippet against the live schema |
 | `shopify app function run` / `replay` | Re-run a Function with real input |
@@ -21,7 +21,7 @@ Dump a value while debugging with `<script>console.log({{ product | json }})</sc
 | Symptom | Cause and fix |
 |---------|---------------|
 | Output is blank, no error | The object is nil in this context (`product` on a collection template, a deleted metafield, a setting never saved). Guard with `{% if %}` or `default:`. Liquid fails silently on nil property access |
-| `Liquid error: ... Unknown filter` | Typo or a filter from another Liquid dialect (`format_money` is `money`). Check [liquid-filters.md](liquid-filters.md) |
+| A filter has no effect, or Theme Check reports `Unknown filter` | Typo or a filter from another Liquid dialect (`format_money` is `money`). The value can print unchanged with no error, so run `shopify theme check`. Filters: [liquid-filters.md](liquid-filters.md) |
 | `{% section %}` errors inside a section file | Sections cannot render other sections. Use `{% render %}` for a snippet, or add the section through the JSON template |
 | Variable missing inside a snippet | `{% render %}` has an isolated scope - pass every value as a parameter (`{% render 'card', product: product %}`). Old `{% include %}` code leaked parent scope; converting to `render` exposes it |
 | `Liquid error: Memory limits exceeded` / slow render | Nested loops over large collections or `all_products`. Paginate, limit, or move to a section rendered on demand |
@@ -55,7 +55,7 @@ Dump a value while debugging with `<script>console.log({{ product | json }})</sc
 | 200 response, but nothing changed | Read the mutation's `userErrors` - input was rejected |
 | `errors[].extensions.code: THROTTLED` | Over the cost budget. Read `extensions.cost.throttleStatus`, wait for restore, reduce `first:` on nested connections |
 | `ACCESS_DENIED` or 403 | Missing scope. Add it in `shopify.app.toml`, deploy, and have the merchant re-approve |
-| 401 / `UNAUTHENTICATED` | Wrong header (`X-Shopify-Access-Token` for Admin, `X-Shopify-Storefront-Access-Token` for Storefront) or a revoked/expired token |
+| 401 / `UNAUTHENTICATED` | Wrong header (`X-Shopify-Access-Token` for Admin, `X-Shopify-Storefront-Access-Token` for a public Storefront token, `Shopify-Storefront-Private-Token` for a private one), or a revoked or expired token. Expiring offline tokens last 1 hour: refresh them |
 | `Field 'x' doesn't exist on type 'Y'` | Field renamed or removed in this version, or never existed. Validate with the Dev MCP against the version you request |
 | Behaviour changed with no code change | Your pinned version was retired and Shopify fell forward. Compare `X-Shopify-API-Version` with what you sent |
 

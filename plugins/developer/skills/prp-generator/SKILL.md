@@ -9,9 +9,9 @@ The implementing agent receives only the PRP, its training data, the codebase an
 
 ## 1. Understand the feature
 
-Read the feature request in full (the file, if a path was given). Ask the user about anything unclear with AskUserQuestion: tech stack, integration points, persistence, acceptance criteria.
+Read the feature request in full (the file, if a path was given). Ask the user about anything unclear with AskUserQuestion: tech stack, integration points, persistence, success criteria.
 
-Done when you can state the problem and its acceptance criteria in two sentences the user has not contradicted.
+Done when you can state the problem and its success criteria in two sentences the user has not contradicted.
 
 ## 2. Analyse the codebase
 
@@ -54,8 +54,8 @@ Fill [assets/prp_template.md](assets/prp_template.md). Every section is populate
 
 - **Research Findings** - `path:line` references and URLs with versions from steps 2-3.
 - **Implementation Blueprint** - ordered steps with pseudocode, files to create or modify, error handling, edge cases.
-- **Validation Gates** - commands that run as written, using the project's real scripts (e.g. `pnpm test && pnpm build`).
-- **Success Criteria** - measurable checklist items.
+- **Validation Gates** - commands that run as written and exit, using the project's real scripts (e.g. `pnpm test && pnpm build`). Watch modes never exit, and manual checks go in the Manual Testing Checklist.
+- **Success Criteria** - measurable checklist items, including every criterion from step 1.
 
 Hold every line to the Strong column:
 

@@ -59,7 +59,7 @@ export default function Products() {
 
 - The `#graphql` tag lets codegen and the Dev MCP validator find the query.
 - Return `userErrors` from mutations to the UI; a 200 response does not mean the mutation succeeded.
-- Toasts, modals, save bar and navigation come from App Bridge (`useAppBridge()` from `@shopify/app-bridge-react`), not from the component library.
+- Toasts, the save bar and navigation come from App Bridge (`useAppBridge()` from `@shopify/app-bridge-react`). For a modal, use the Polaris web component `<s-modal>`.
 
 ## Admin UI: Polaris web components
 
@@ -77,7 +77,7 @@ Generate with `shopify app generate extension` and pick the type. The main famil
 | Admin UI extensions (actions, blocks, print actions) | Admin resource pages | |
 | Shopify Functions | Backend logic in checkout | See [functions.md](functions.md) |
 
-Theme app extension blocks use `"target": "section"` (app block) or `"body"`/`"head"` (app embed) in their `{% schema %}`. Reach the app from a storefront through an app proxy (`[app_proxy]` in `shopify.app.toml`) and verify the proxy `signature` query parameter server-side before trusting it.
+Theme app extension blocks use `"target": "content"` (app block) or `"body"`, `"head"` or `"compliance_head"` (app embed) in their `{% schema %}`. `"section"` is the older spelling of `"content"` and still works. Reach the app from a storefront through an app proxy (`[app_proxy]` in `shopify.app.toml`) and verify the proxy `signature` query parameter server-side before trusting it.
 
 ## Webhooks
 
@@ -97,6 +97,7 @@ api_version = "<latest stable>"
 ## Before submitting to the App Store
 
 - Scopes are the minimum the features need; optional scopes are requested at runtime.
+- The app uses expiring offline access tokens. Public apps still on non-expiring ones are delisted and blocked from new installs on 1 January 2027, and every app created since 1 December 2026 must use them. In the template, keep `future.expiringOfflineAccessTokens: true` in `app/shopify.server.ts`; without the template, refresh the 1-hour token yourself: <https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens/offline-access-tokens>.
 - Mandatory privacy webhooks (`customers/data_request`, `customers/redact`, `shop/redact`) are handled.
 - Session storage is persistent in production (the template's Prisma adapter, or another `@shopify/shopify-app-session-storage-*` package).
 - Billing goes through the Billing API, not an external processor.

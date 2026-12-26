@@ -116,7 +116,7 @@ The `GTM-XXXXXXX` ID of a Tag Manager container.
 ## Tagging
 
 **Google tag**:
-The single tag Google products share to collect from a website and route events to one or more destinations. Its settings (automatic event detection, domains, internal traffic, unwanted referrals, session timeout, cookie overrides) belong to the tag, not to the GA4 property. Formerly the global site tag.
+The single tag Google products share to collect from a website and route events to one or more destinations. Its settings (automatic event detection, domains, internal traffic, unwanted referrals, session timeout, cookie overrides) belong to the tag, not to the GA4 property. Formerly the global site tag. Since 17 November 2026 Google is turning each Google tag into a Tag Manager container; what it does on the page does not change.
 
 **gtag.js**:
 The JavaScript library and `gtag()` command API through which a page loads and commands a Google tag directly.

@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BuildResult, FragmentMeta } from "./types";
@@ -54,6 +55,7 @@ function assemble(
   clientJs: string,
   overrides: BuildOverrides,
   imageNames: string[],
+  source: number,
 ): string {
   // Function replacements, not string replacements: a plain replacement string
   // makes replaceAll interpret `$'`, `` $` ``, `$&`, `$1` as substitution
@@ -64,6 +66,9 @@ function assemble(
   let out = shell;
   // The page-shell markers go in before any fragment text, so text that merely
   // looks like a marker inside the body can never be replaced.
+  // Fresh per build, so only the page's own scripts can carry it.
+  out = inject(out, "<!-- INJECT:NONCE -->", crypto.randomUUID());
+  out = inject(out, "<!-- INJECT:SOURCE -->", String(source));
   out = inject(out, "<!-- INJECT:CLI_CHANNEL -->", escapeHtml(overrides.channel || ""));
   out = inject(out, "<!-- INJECT:CLI_TIER -->", escapeHtml(overrides.tier || ""));
   out = inject(out, "<!-- INJECT:PAGE_TITLE -->", escapeHtml(meta.title || "Paste Ready"));
@@ -99,18 +104,10 @@ export interface BuildOverrides {
 }
 
 export async function build(fragmentPath: string, overrides: BuildOverrides = {}): Promise<BuildResult> {
-  const isMarkdown = fragmentPath.endsWith(".fragment.md");
-  const isHtml = fragmentPath.endsWith(".fragment.html");
-  if (!isMarkdown && !isHtml) {
-    throw new Error("Fragment must be .fragment.md or .fragment.html");
-  }
-
-  const outputPath = isMarkdown
-    ? fragmentPath.replace(/\.fragment\.md$/, ".html")
-    : fragmentPath.replace(/\.fragment\.html$/, ".html");
-
+  const source = statSync(fragmentPath).mtimeMs;
   const { meta, bodyHtml: parsedHtml } = await parseFragment(fragmentPath);
-  const errors = validateFragment(meta, parsedHtml);
+  const outputPath = fragmentPath.replace(/\.fragment\.md$/, ".html");
+  const errors = validateFragment({ ...meta, channel: overrides.channel ?? meta.channel }, parsedHtml);
   if (errors.length) {
     throw new Error(errors.join("; "));
   }
@@ -118,15 +115,15 @@ export async function build(fragmentPath: string, overrides: BuildOverrides = {}
   for (const w of images.warnings) console.error(`Warning: ${w}`);
   const bodyHtml = images.html;
 
-  const gmailBody = isMarkdown ? transformGmail(bodyHtml) : bodyHtml;
-  const outlookBody = isMarkdown ? transformOutlook(bodyHtml) : bodyHtml;
-  const teamsBody = isMarkdown ? transformTeams(bodyHtml) : bodyHtml;
+  const gmailBody = transformGmail(bodyHtml);
+  const outlookBody = transformOutlook(bodyHtml);
+  const teamsBody = transformTeams(bodyHtml);
   const rawBody = bodyHtml;
 
   const shell = await loadShell();
   const clientJs = await loadClientJs();
-  const html = assemble(shell, meta, gmailBody, outlookBody, teamsBody, rawBody, clientJs, overrides, images.names);
+  const html = assemble(shell, meta, gmailBody, outlookBody, teamsBody, rawBody, clientJs, overrides, images.names, source);
   await atomicWrite(outputPath, html);
 
-  return { outputPath, meta, gmailBody, outlookBody, teamsBody, rawBody, html };
+  return { outputPath, meta, gmailBody, outlookBody, teamsBody, rawBody, html, source };
 }

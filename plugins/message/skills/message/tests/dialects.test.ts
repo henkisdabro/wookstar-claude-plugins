@@ -249,6 +249,86 @@ describe("dialect details", () => {
   });
 });
 
+describe("blocks inside a list item", () => {
+  const STEPS = "1. Run this:\n\n   ```bash\n   if true; then\n     echo hi\n   fi\n   ```\n\n   Then wait.\n2. Done\n\n   > quoted";
+
+  test("a code block keeps its fence, language and indentation, and a quote its >", async () => {
+    expect(await render("markdown", STEPS)).toBe(
+      "1. Run this:\n   ```bash\n   if true; then\n     echo hi\n   fi\n   ```\n   Then wait.\n2. Done\n   > quoted");
+    expect(await render("slack", STEPS)).toBe(
+      "1. Run this:\n   ```\n   if true; then\n     echo hi\n   fi\n   ```\n   Then wait.\n2. Done\n   > quoted");
+  });
+
+  // Read back by the parser, the payload must give the blocks the draft has.
+  const BLOCKS = { table: "| A | B |\n|---|---|\n| 1 | 2 |", quote: "> said", list: "- in\n- in2", numbers: "3. in" };
+  for (const id of ["markdown", "reddit"]) {
+    test(`${id} keeps a block and what follows it apart`, async () => {
+      const blocks = (h: string) => h.replace(/<\/?p>|\n/g, "");
+      for (const [name, block] of Object.entries(BLOCKS)) for (const next of ["tail", BLOCKS.table, BLOCKS.quote, "***"]) {
+        const body = "- lead\n\n" + `${block}\n\n${next}`.replace(/^(?=.)/gm, "  ") + "\n- last";
+        expect([name, next, blocks(await html(await render(id, body)))]).toEqual([name, next, blocks(await html(body))]);
+      }
+    });
+  }
+
+  test("the chat dialects keep their items compact", async () => {
+    const body = "- lead\n\n  > said\n\n  tail\n  - in\n\n  after";
+    expect(await render("whatsapp", body)).toBe("- lead\n  > said\n  tail\n  - in\n  after");
+    expect(await render("slack", body)).toBe("- lead\n  > said\n  tail\n  - in\n  after");
+    expect(await render("plain", body)).toBe("- lead\n  said\n  tail\n  - in\n  after");
+  });
+
+  test("Reddit's indented code gets the blank line it needs", async () => {
+    expect(await render("reddit", "- Run:\n\n  ```\n  ls\n  ```")).toBe("- Run:\n\n      ls");
+  });
+});
+
+describe("headings written as one bold line", () => {
+  test("bold inside the heading adds no second pair of markers", async () => {
+    expect(await render("whatsapp", "## **Launch plan**")).toBe("*Launch plan*");
+    expect(await render("slack", "## **Launch plan**")).toBe("**Launch plan**");
+  });
+
+  test("Telegram keeps only the outer format", async () => {
+    expect(await render("telegram", "## Launch *plan* now")).toBe("**Launch plan now**");
+    expect(await render("slack", "## Launch *plan* now")).toBe("**Launch *plan* now**");
+  });
+});
+
+describe("GFM tables", () => {
+  test("alignment marks are kept", async () => {
+    expect(await render("markdown", "| A | B | C | D |\n|:--|:-:|--:|---|\n| 1 | 2 | 3 | 4 |"))
+      .toBe("| A | B | C | D |\n| :-- | :-: | --: | --- |\n| 1 | 2 | 3 | 4 |");
+  });
+
+  test("a line break in a cell stays inside its row", async () => {
+    const table = "| A | B |\n|---|---|\n| Ads | one<br>two |";
+    expect(await render("markdown", table)).toBe("| A | B |\n| --- | --- |\n| Ads | one<br>two |");
+    expect(await render("reddit", table)).toBe("| A | B |\n| --- | --- |\n| Ads | one two |");
+  });
+});
+
+describe("literal characters in the Markdown destinations", () => {
+  // Read back by the parser, the payload must give the text the draft shows.
+  const LITERAL = ["\\_\\_init\\_\\_.py and \\*args\\*", "\\# of seats: 40", "\\- 5 degrees", "1\\. not a list", "Press &lt;kbd&gt; now",
+    "``a`b`` and \\`c\\`", "\\~\\~kept\\~\\~ ~5 and ~6", "\\[a\\](b)", "C:\\Users\\\\\\_x", "- \\# in a list", "&amp;lt; as typed"];
+  for (const id of ["markdown", "reddit"]) {
+    test(`${id} escapes what would format, so it reads back as written`, async () => {
+      for (const body of LITERAL) expect([body, await html(await render(id, body))]).toEqual([body, await html(body)]);
+    });
+  }
+
+  test("text that formats nothing is left clean", async () => {
+    for (const clean of ["snake_case and 2 * 3 = 6", "a < b & c", "C:\\Users", "~5 minutes", "#launch #writing", "https://example.com/_a_b"]) {
+      expect(await render("markdown", clean)).toBe(clean);
+    }
+  });
+
+  test("the other dialects are not escaped", async () => {
+    expect(await render("whatsapp", "\\# of seats")).toBe("# of seats");
+  });
+});
+
 describe("word-boundary dialects", () => {
   const MID = "un**bold**ed, it*al*ic, ~~strike~~through and a **bold** word, (**edge**)";
 

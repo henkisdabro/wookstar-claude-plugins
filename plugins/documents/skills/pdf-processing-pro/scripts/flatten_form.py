@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "pypdf>=5",
+#     "pypdf[crypto]>=7.4",
 # ]
 # ///
 """
@@ -29,10 +29,12 @@ from pathlib import Path
 
 try:
     from pypdf import PdfReader, PdfWriter
-    from pypdf.generic import NameObject, NumberObject
+    from pypdf.errors import PdfReadError
 except ImportError:
     print(f"Error: pypdf not installed. Run this script with: uv run {__file__}", file=sys.stderr)
     sys.exit(3)
+
+from form_fields import form_fields, remove_xfa, set_fields_readonly
 
 logging.basicConfig(
     level=logging.INFO,
@@ -42,22 +44,18 @@ logger = logging.getLogger(__name__)
 
 
 def flatten(input_path: Path, output_path: Path) -> int:
-    """Set the read-only flag (bit 1 of /Ff) on every field. Returns field count."""
+    """Make every field read-only. Returns the field count."""
     reader = PdfReader(str(input_path))
 
-    if not (reader.get_fields() or {}):
+    if not form_fields(reader):
         raise ValueError(f"PDF has no form fields: {input_path}")
 
     writer = PdfWriter()
     writer.append(reader)
 
-    acro_form = writer._root_object.get('/AcroForm')
-    count = 0
-    for field_ref in (acro_form.get('/Fields', []) if acro_form else []):
-        field = field_ref.get_object()
-        flags = int(field.get('/Ff', 0) or 0)
-        field[NameObject('/Ff')] = NumberObject(flags | 1)
-        count += 1
+    if remove_xfa(writer):
+        logger.warning("XFA data removed: viewers that use it would show fields that can be edited")
+    count = set_fields_readonly(writer)
 
     with open(output_path, 'wb') as f:
         writer.write(f)
@@ -104,7 +102,7 @@ Exit codes:
         }, indent=2))
         return 0
 
-    except ValueError as e:
+    except (ValueError, PdfReadError) as e:
         logger.error(f"Invalid input: {e}")
         return 2
 

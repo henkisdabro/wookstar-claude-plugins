@@ -33,7 +33,7 @@ If `quarto` is missing, point the user to https://quarto.org/docs/get-started/.
 
 ### Speaker notes - place them first
 
-Put the notes block straight after the slide title, before any visible content, so the notes show as soon as the slide opens rather than after every fragment has played. The templates use this structure:
+Put the notes block straight after the slide title, before any visible content, so the notes show as soon as the slide opens rather than after every fragment has played. The meeting-deck template uses this structure:
 
 ```markdown
 ## Slide Title
@@ -139,7 +139,7 @@ format:
   :::
   ```
 
-- **Mermaid** - enlarged labels (nodes 18px, clusters 20px bold, edges 16px, titles 22px bold). Pair with `mermaid: theme: neutral` under `revealjs:`, as the meeting-deck template does:
+- **Mermaid** - enlarged labels (nodes 18px, clusters 20px bold, edges 16px, titles 22px bold). Labels stay on one line in both bundled themes; break a long one with `<br/>`. Pair with `mermaid: theme: neutral` under `revealjs:`, as the meeting-deck template does:
 
   ````markdown
   ```{mermaid}
@@ -196,7 +196,7 @@ format:
 | `S` | Speaker view |
 | `O` / `Esc` | Overview |
 | `F` | Fullscreen |
-| `B` / `.` | Blackout |
+| `.` | Blackout (`B` too, unless `chalkboard: true` is set: then `B` opens the board) |
 | `E` | Print (PDF) view |
 | `G` | Jump to slide |
 | `M` | Slide menu |

@@ -22,27 +22,30 @@ Use the current release of each unless the project pins one.
 
 ### Spring Boot Starter Dependencies
 
+For Spring Boot 4. On Boot 3 the web and resource-server starters are `spring-boot-starter-web` and `spring-boot-starter-oauth2-resource-server`, and tracing takes `io.micrometer:micrometer-tracing-bridge-otel` with `io.opentelemetry:opentelemetry-exporter-otlp`.
+
 ```groovy
 dependencies {
     // Web
-    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 
     // Data
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 
     // Security
     implementation 'org.springframework.boot:spring-boot-starter-security'
-    implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+    implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
 
     // Observability
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'io.micrometer:micrometer-registry-prometheus'
 
     // Tracing
-    implementation 'io.micrometer:micrometer-tracing-bridge-otel'
-    implementation 'io.opentelemetry:opentelemetry-exporter-otlp'
+    implementation 'org.springframework.boot:spring-boot-starter-opentelemetry'
 }
 ```
+
+Spring Boot traces 10% of requests by default. To see every request while testing, set `management.tracing.sampling.probability=1.0`.
 
 ---
 
@@ -61,6 +64,7 @@ dependencies {
 
 ```bash
 pnpm add express dotenv winston prom-client
+pnpm add @opentelemetry/sdk-node @opentelemetry/exporter-trace-otlp-http
 pnpm add -D typescript @types/node @types/express
 ```
 
@@ -88,27 +92,7 @@ uv add fastapi uvicorn python-dotenv structlog prometheus-client
 
 ### Docker Basics
 
-**Dockerfile Example:**
-
-```dockerfile
-FROM node:lts-slim AS builder
-WORKDIR /app
-RUN npm install -g pnpm
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
-COPY . .
-RUN pnpm build && pnpm prune --prod
-
-FROM node:lts-slim
-WORKDIR /app
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
-USER node
-EXPOSE 3000
-CMD ["node", "dist/index.js"]
-```
-
-Pin the base image by digest for production; the developer plugin's `/containerize` skill covers cache mounts, distroless images and healthchecks.
+**Dockerfile:** take the runtime's pattern (Node.js with pnpm or Bun, Python, Go) from [the containerize skill's patterns](../../containerize/references/patterns.md), or have the user run `/containerize` to write one for the project.
 
 **Docker Compose** (`compose.yaml`; the top-level `version:` key is obsolete):
 
@@ -119,11 +103,13 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - DATABASE_URL=${DATABASE_URL}
-      - REDIS_URL=${REDIS_URL}
+      - DATABASE_URL=postgresql://user:${DB_PASSWORD}@db:5432/app
+      - REDIS_URL=redis://redis:6379
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   db:
     image: postgres:18-alpine
@@ -133,9 +119,15 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql  # 18+ mounts here, not .../data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d app"]
+      interval: 5s
 
   redis:
     image: redis:8-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
 
 volumes:
   postgres_data:
@@ -162,7 +154,7 @@ spec:
     spec:
       containers:
       - name: app
-        image: myapp:latest
+        image: ghcr.io/<owner>/myapp:<commit-sha>  # the tag CI pushed, so each release has its own ID
         ports:
         - containerPort: 3000
         envFrom:
@@ -208,6 +200,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Reads the pnpm version from packageManager in package.json; without that field, set `version`
       - uses: pnpm/action-setup@v6
 
       - name: Set up Node.js
@@ -225,12 +218,29 @@ jobs:
       - name: Build
         run: pnpm build
 
+  image:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Build and push Docker image
-        if: github.ref == 'refs/heads/main'
         run: |
-          docker build -t myapp:${{ github.sha }} .
-          docker push myapp:${{ github.sha }}
+          docker build -t ghcr.io/<owner>/myapp:${{ github.sha }} .
+          docker push ghcr.io/<owner>/myapp:${{ github.sha }}
 ```
+
+`<owner>` is the GitHub account or organisation, in lower case.
 
 ---
 
@@ -245,9 +255,8 @@ const { NodeSDK } = require('@opentelemetry/sdk-node');
 const { OTLPTraceExporter } = require('@opentelemetry/exporter-trace-otlp-http');
 
 const sdk = new NodeSDK({
-  traceExporter: new OTLPTraceExporter({
-    url: 'http://jaeger:4318/v1/traces',
-  }),
+  // Sends to OTEL_EXPORTER_OTLP_ENDPOINT; a `url` set here would override it
+  traceExporter: new OTLPTraceExporter(),
 });
 
 sdk.start();
@@ -277,8 +286,10 @@ NODE_ENV=development
 PORT=3000
 LOG_LEVEL=debug
 
-# Database
-DATABASE_URL=postgresql://user:password@localhost:5432/app
+# Database. compose.yaml sets its own DATABASE_URL and REDIS_URL, and reads only DB_PASSWORD from here;
+# the two URLs below are for running the app outside Compose. Use a password that needs no URL escaping
+DB_PASSWORD=change-me
+DATABASE_URL=postgresql://user:change-me@localhost:5432/app
 
 # Cache
 REDIS_URL=redis://localhost:6379

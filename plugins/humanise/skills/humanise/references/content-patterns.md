@@ -2,7 +2,7 @@
 
 Rewriting guidance for content-level patterns. The index in SKILL.md says which apply.
 
-**Evidence note (Wikipedia, December 2026):** the "outdated examples" banners Wikipedia put on #1 and #2 on 10 November 2026 came off within a week, once editors added examples from October and November 2026 revisions. #2 is now described as most common in text from tools released mid-2025 to mid-2026. #5 still carries the banner, so treat it as weaker evidence than the 2026 patterns. #2 and #35 are also strongest in encyclopedic and biographical writing: Graphite's 2026 web-article corpus found no skew at all for the notability phrasing, so outside bios and profiles expect to see them rarely.
+**Evidence note (Wikipedia, December 2026):** #2 is most common in text from tools released mid-2025 to mid-2026. Wikipedia has no recent example of #5, so treat it as weaker evidence than the 2026 patterns. #2 and #35 are also strongest in encyclopedic and biographical writing: Graphite's 2026 web-article corpus found no skew at all for the notability phrasing, so outside bios and profiles expect to see them rarely.
 
 ---
 
@@ -20,7 +20,7 @@ Rewriting guidance for content-level patterns. The index in SKILL.md says which 
 > The Statistical Institute of Catalonia was officially established in 1989, marking a pivotal moment in the evolution of regional statistics in Spain. This initiative was part of a broader movement across Spain to decentralize administrative functions and enhance regional governance.
 
 **After:**
-> The Statistical Institute of Catalonia was established in 1989 to collect and publish regional statistics independently from Spain's national statistics office.
+> The Statistical Institute of Catalonia was established in 1989, as administration across Spain was being decentralized.
 
 ---
 
@@ -34,13 +34,15 @@ Rewriting guidance for content-level patterns. The index in SKILL.md says which 
 
 **Structural sign:** a section headed "Awards and recognition" (or just "Recognition"). People write legacy and impact sections too, but that exact heading is close to ubiquitous in AI-drafted biographies and company profiles - Wikipedia's datasets show it far more common than in human writing, even against articles already tagged as promotional. A heading is not enough on its own; pair it with the source-characteristic tell above.
 
-**Sub-pattern - online presence:** "maintains an active social media presence", "maintains a strong digital presence", "maintains an active digital presence". Wikipedia split this into its own subsection in November 2026 and briefly flagged it for a move to historical. On 18 November editors added two November 2026 examples, lifted the flag and gave it its own words-to-watch box. It is still current, so cut it where you find it.
+**Sub-pattern - online presence:** "maintains an active social media presence", "maintains a strong digital presence", "maintains an active digital presence". Still current, so cut the phrase where you find it. A follower count is a fact and can stay.
 
 **Before:**
 > Her views have been cited in The New York Times, BBC, Financial Times, and The Hindu. She maintains an active social media presence with over 500,000 followers.
 
 **After:**
-> In a 2024 New York Times interview, she argued that AI regulation should focus on outcomes rather than methods.
+> The New York Times, BBC, Financial Times and The Hindu have cited her views. She has over 500,000 followers on social media.
+
+What she said in one of them would be worth more than the list. Ask the author for it.
 
 ---
 
@@ -56,7 +58,7 @@ Rewriting guidance for content-level patterns. The index in SKILL.md says which 
 > The temple's color palette of blue, green, and gold resonates with the region's natural beauty, symbolizing Texas bluebonnets, the Gulf of Mexico, and the diverse Texan landscapes, reflecting the community's deep connection to the land.
 
 **After:**
-> The temple uses blue, green, and gold colors. The architect said these were chosen to reference local bluebonnets and the Gulf coast.
+> The temple is blue, green, and gold, for Texas bluebonnets, the Gulf of Mexico, and the Texan landscape.
 
 ---
 
@@ -72,7 +74,7 @@ Rewriting guidance for content-level patterns. The index in SKILL.md says which 
 > Nestled within the breathtaking region of Gonder in Ethiopia, Alamata Raya Kobo stands as a vibrant town with a rich cultural heritage and stunning natural beauty.
 
 **After:**
-> Alamata Raya Kobo is a town in the Gonder region of Ethiopia, known for its weekly market and 18th-century church.
+> Alamata Raya Kobo is a town in the Gonder region of Ethiopia.
 
 ---
 
@@ -86,7 +88,9 @@ Rewriting guidance for content-level patterns. The index in SKILL.md says which 
 > Due to its unique characteristics, the Haolai River is of interest to researchers and conservationists. Experts believe it plays a crucial role in the regional ecosystem.
 
 **After:**
-> The Haolai River supports several endemic fish species, according to a 2019 survey by the Chinese Academy of Sciences.
+> The Haolai River interests researchers and conservationists.
+
+The second sentence goes unless the author can name the experts and what they found.
 
 ---
 
@@ -100,7 +104,7 @@ Rewriting guidance for content-level patterns. The index in SKILL.md says which 
 > Despite its industrial prosperity, Korattur faces challenges typical of urban areas, including traffic congestion and water scarcity. Despite these challenges, with its strategic location and ongoing initiatives, Korattur continues to thrive as an integral part of Chennai's growth.
 
 **After:**
-> Traffic congestion increased after 2015 when three new IT parks opened. The municipal corporation began a stormwater drainage project in 2022 to address recurring floods.
+> Korattur, a prosperous industrial part of Chennai, has traffic congestion and water shortages.
 
 ---
 

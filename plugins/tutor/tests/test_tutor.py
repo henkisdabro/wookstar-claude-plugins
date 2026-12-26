@@ -6,6 +6,7 @@ Run from the repo root:
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -46,7 +47,7 @@ def review(tutor, day):
 
 
 def test_an_idea_is_retained_only_after_two_credited_reviews(tutor, tmp_path):
-    review(tutor, "20270102")
+    assert "i01: recalled unaided -> box 1, next review 20270105" in review(tutor, "20270102")
     once = flat(tutor("20270102", "map", "exam"))
     assert "Pawns ◐ 0/1" in once  # one mark per tracked idea: recalled once
     assert "0 of 1 tracked ideas retained" in once and "0 of 1 skill fully retained" in once
@@ -138,7 +139,7 @@ def test_an_interrupted_sitting_resumes_and_the_clock_decides_the_timed_result(t
 
     # The panel closed and the session ended: a new session in another terminal finds the sitting as it was.
     opened = tutor("20270102", "open", "exam", terminal="t10", at=t0 + 900)
-    assert "Mock 1 is under way (2 of 3 answered, 1 flagged, 30:00 left)" in opened
+    assert "Mock 1 is under way (2 of 3 answered, 1 marked unsure, 30:00 left)" in opened
     shown = json.loads((tmp_path / "panel" / "t10.json").read_text())
     assert (shown["phase"], shown["mock"]["picks"], shown["mock"]["flags"], shown["mock"]["pos"]) == \
         ("mock", ["a", "c", ""], [2], 2)
@@ -156,7 +157,7 @@ def test_a_prompt_takes_the_first_answer_only(tutor, tmp_path):
     review(tutor, "20270102")  # the verdict stays on show above the menu that follows it
     asked = tutor("20270102", "prompt", "--slug", "exam", "--question", "Quick or full session?",
                   "--option", "Quick", "--option", "Full")
-    rid = asked.split("(request ")[1].split(")")[0]
+    rid = asked.split("(prompt ")[1].split(")")[0]
     assert f"[panel answer {rid}]" in asked
     shown = json.loads((tmp_path / "panel" / "t9.json").read_text())
     assert (shown["phase"], shown["prompt"]["question"], shown["prompt"]["options"], shown["prompt"]["answer"]) == \
@@ -169,10 +170,12 @@ def test_a_prompt_takes_the_first_answer_only(tutor, tmp_path):
     assert 'Already answered in the panel: "Quick"' in late
     shown = json.loads((tmp_path / "panel" / "t9.json").read_text())
     assert (shown["prompt"]["answer"], shown["prompt"]["via"]) == ("Quick", "panel")
-    # An open question has no buttons, only the box; one with neither is refused.
-    tutor("20270102", "prompt", "--slug", "exam", "--question", "Why do you want this?")
+    # An open question has no buttons, only the box; one with neither is refused. The verdict stays without --slug too.
+    review(tutor, "20270105")
+    tutor("20270105", "prompt", "--question", "Why do you want this?")
     shown = json.loads((tmp_path / "panel" / "t9.json").read_text())
     assert (shown["prompt"]["options"], shown["prompt"]["free"]) == ([], True)
+    assert shown["last"]["feedback"]["result"] == "pass"
     tutor("20270102", "prompt", "--question", "Q?", "--no-free", refused=True)
     before = sorted((tmp_path / "panel" / "requests").iterdir())
     assert "Ask it in the chat" in tutor("20270102", "prompt", "--question", "Q?", "--option", "a", "--option", "b",
@@ -199,6 +202,14 @@ def test_every_card_is_70_columns_wide(tutor, tmp_path):
               "Its foot holds a date, a skill and a bar."),  # the longest foot a card has
         sit_and_submit(tutor, tmp_path, "20270102", "1", "ab", "a,a"),
     ]
+    tutor("20270102", "deadline", "exam", "20270501", "--label", "the citizenship test at the council office in town")
+    cards[:0] = [
+        tutor("20270102", "map", "exam"),
+        tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s2", "--pos", "2 of 4", "--tag", "Spot the flaw",
+              "--prompt", "a" + "兵は前に進み、斜めに取る。" * 9, "--rubric", "x"),
+    ]
+    assert "A skill with" in cards[1] and "… · Spot the flaw ─" in cards[1]
+    assert "".join(cards[1].replace("│", " ").split()).count("兵は前に進み、斜めに取る。") == 9  # wrapped, and whole
     assert "─ next review 5 Jan 2027 · A skill" in cards[-2] and "─ 2 Jan 2027 ─" in cards[-1]
     for card in cards:
         fenced = card.split("```")[1].strip("\n").splitlines()
@@ -370,6 +381,12 @@ def test_a_guess_never_earns_credit(tutor, tmp_path):
     assert "~ PARTLY THERE" in placed and "ALREADY YOURS" not in placed
     assert json.loads((tmp_path / "panel" / "t9.json").read_text())["today"] == []  # a starting question is not counted
 
+    for day in ("20270102", "20270103"):  # no credit, but no miss either: nothing to repair
+        tutor(day, "ask", "exam", "--purpose", "review", "--items", "i01", "--prompt", "Pawns?", "--rubric", "8")
+        tutor(day, "grade", "exam", "--result", "pass", "--confidence", "guess", "--evidence", "8?")
+    opened = tutor("20270104", "open", "exam")
+    assert "- i01" in opened and "STUCK" not in opened and "missed on" not in opened and "Pawns ○ 0/1" in flat(opened)
+
     tutor("20270102", "ask", "exam", "--purpose", "final", "--skill", "s1", "--prompt", "Final?", "--rubric", "x")
     tutor("20270102", "grade", "exam", "--result", "pass", "--confidence", "guess", "--evidence", "lucky")
     assert "finished" not in tutor("20270102", "list")
@@ -396,6 +413,14 @@ def test_topics_lists_each_topic_with_its_numbers_and_nothing_else_in_the_folder
     assert [(x["slug"], x["due"], x["skills"], x["at_target"]) for x in topics] == [("exam", 1, 1, 0)]
     listed = tutor("20270102", "list")
     assert "`exam`" in listed and "README" not in listed and "other" not in listed
+    # A topic whose file cannot be read (a git conflict, say) is named, and stops no other topic.
+    shutil.copytree(tmp_path / "exam", tmp_path / "torn")
+    (tmp_path / "torn" / "state.json").write_text("<<<<<<< HEAD\n{}\n")
+    assert [x["slug"] for x in json.loads(tutor("20270102", "topics"))] == ["exam"]
+    assert "`exam`" in tutor("20270102", "list") and "Exam" in tutor("20270102", "open", "exam")
+    tutor("20270102", "close", "exam", "--summary", "s")
+    refusal = tutor("20270102", "open", "torn", refused=True)
+    assert str(tmp_path / "torn" / "state.json") in refusal and "Traceback" not in refusal
 
 
 def at_once(*calls):
@@ -483,6 +508,11 @@ def test_a_pending_question_is_never_silently_replaced(tutor, tmp_path):
     tutor("20270102", "panel", "exam")
     assert json.loads(panel.read_text())["question"]["prompt"] == "First?"
     assert json.loads(panel.read_text())["phase"] == "question"
+    # So too when what it shows is an older question, graded since from another terminal.
+    tutor("20270102", "grade", "exam", "--result", "void", "--evidence", "x", terminal="t10")
+    tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "Newer?", "--rubric", "x", terminal="t10")
+    tutor("20270102", "panel", "exam")
+    assert json.loads(panel.read_text())["question"]["prompt"] == "Newer?"
     # A question asked while a mock is under way is the newer of the two: it is shown first, then the mock again.
     tutor("20270102", "grade", "exam", "--result", "void", "--evidence", "x")
     tutor("20270102", "sit", "exam", "1")
@@ -504,7 +534,16 @@ def test_a_miss_stays_a_recheck_until_a_credited_review(tutor):
                                                    "sure", "--evidence", "8")
     assert "Pawns ! 0/1" in flat(tutor("20270113", "map", "exam"))
     review(tutor, "20270114")
-    assert "Pawns ! 0/1" not in flat(tutor("20270114", "map", "exam"))
+    assert "Pawns ● 1/1" in flat(tutor("20270114", "map", "exam"))
+    # A partly right answer, or one that needed a hint, is a miss as well.
+    for day, next_day, graded in [("20270121", "20270122", ["--result", "partial"]),
+                                  ("20270129", "20270130", ["--result", "pass", "--assist", "hint"])]:
+        tutor(day, "ask", "exam", "--purpose", "review", "--items", "i01", "--prompt", "Pawns?", "--rubric", "8")
+        tutor(day, "grade", "exam", *graded, "--miss", "model", "--evidence", "e")
+        missed = flat(tutor(day, "map", "exam"))
+        assert "Pawns ! 0/1" in missed and "0 of 1 skill fully retained" in missed
+        review(tutor, next_day)
+        assert "Pawns ● 1/1" in flat(tutor(next_day, "map", "exam"))
 
 
 def test_the_closing_screen_reports_only_this_session(tutor, tmp_path):
@@ -590,6 +629,94 @@ else:
     print(json.dumps({"ok": True}))
 """)
     return {"TUTOR_NO_PANEL": "", "PATH": path}
+
+
+def in_panel(tmp_path, scenario, **given):
+    """Run the panel's own code in Node, with stand-ins for Herdr's modules, and return what `scenario` returns.
+    `texts(element)` is every text an element holds, `sent` what reached Claude, `file` what the panel file says."""
+    code = (PLUGIN / "herdr/tutor/main.js").read_text(encoding="utf-8")
+    module = tmp_path / "panel.mjs"
+    module.write_text("""
+const given = %s;
+let file = null;
+const sent = [];
+const element = () => {
+  const held = [];
+  const el = new Proxy(() => {}, { get: (_t, name) => name === "held" ? held : (...args) => {
+    if (name === "child") held.push(args[0]);
+    if (name === "children") held.push(...args[0]);
+    if (name === "when" && args[0]) args[1](el);
+    return el;
+  } });
+  return el;
+};
+const texts = (x) => typeof x === "string" ? [x] : (x?.held ?? []).flatMap(texts);
+class View {}
+const [div, svg, v_flex, h_flex] = Array(4).fill(element);
+const Textarea = { new: element }, TextView = { markdown: (_id, source) => element().child(source) };
+const TextareaState = { new: () => { let text = ""; return { value: () => text, set_value: (t) => { text = t; },
+  set_auto_grow() {}, on() {}, focus() {}, blur() {}, release() {} }; } };
+const localStorage = { getItem: () => null, setItem() {} };
+const [theme, shared, focused, nextCommand, watchFolder, run, setShared] = Array(7).fill(() => null);
+const props = () => ({ home: true }), checking = () => true, settings = () => ({}), spaces = () => [];
+const home = () => "/nowhere", appHome = home, fs = {};
+const terminals = () => [{ address: "t9", status: "idle" }], panes = () => [{ pane: "p1", terminal: "t9" }];
+const readTextFile = async () => JSON.stringify(file);
+const exec = async () => ({ code: 0, stdout: JSON.stringify(given.topics ?? []), stderr: "" });
+const hc = async (args) => { sent.push(args.at(-1)); return { code: 0 }; };
+const cx = { focus_handle: () => ({ focus() {} }), notify() {}, stop_propagation() {}, spawn: (f) => f(cx) };
+""" % json.dumps(given) + re.sub(r"(?ms)^import .*?;$", "", code) + """
+const panel = new Tutor();
+panel.init(null, cx);
+panel.setSession({ terminal: "t9", pane: "p1", slug: "exam" });
+console.log(JSON.stringify(await (async () => {%s})()));
+""" % scenario, encoding="utf-8")
+    done = subprocess.run(["node", str(module)], capture_output=True, encoding="utf-8")
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+needs_node = pytest.mark.skipif(not shutil.which("node"), reason="the panel's code runs in Node here")
+
+
+@needs_node
+def test_the_tutor_tab_says_what_is_due_and_when_a_topic_was_last_practised(tutor, tmp_path):
+    tutor("20270102", "ask", "exam", "--purpose", "final", "--skill", "s1", "--prompt", "Final?", "--rubric", "x")
+    tutor("20270102", "grade", "exam", "--result", "pass", "--confidence", "sure", "--evidence", "e")
+    tutor("20270102", "open", "exam")
+    shown = in_panel(tmp_path, "await panel.loadTopics(); return texts(panel.homeView(element()));",
+                     topics=json.loads(tutor("20270103", "topics")))
+    assert "1 due" in shown and "finished" not in shown  # finished, with a maintenance review waiting
+    assert "last practised yesterday" in shown  # by the tutor's day, not this computer's
+
+
+@needs_node
+def test_a_mock_reopened_in_the_tutor_tab_shows_the_saved_picks(tutor, tmp_path):
+    screen = tmp_path / "panel" / "t9.json"
+    tutor("20270102", "queue", "exam", "1", "--paper", paper(tmp_path, "abc"))
+    tutor("20270102", "sit", "exam", "1")
+    tutor("20270102", "progress", "exam", "1", "--start", "--picks", "a,,")
+    before = json.loads(screen.read_text())
+    tutor("20270102", "progress", "exam", "1", "--picks", "b,c,a")  # from another window, once this one has left
+    picks = in_panel(tmp_path, """
+        file = given.before; await panel.load(); panel.finish(cx);
+        panel.setSession({ terminal: "t9", pane: "p1", slug: "exam" });
+        file = given.after; await panel.load(); return panel.mock.picks;
+    """, before=before, after=json.loads(screen.read_text()))
+    assert picks == ["b", "c", "a"]
+
+
+@needs_node
+def test_a_hint_and_the_last_verdict_have_keys(tutor, tmp_path):
+    review(tutor, "20270102")
+    tutor("20270102", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "Next?", "--rubric", "x")
+    seen = in_panel(tmp_path, """
+        file = given.screen; await panel.load();
+        const open = panel.showLast; panel.key({ key: "v" }, cx);
+        const folded = panel.showLast; panel.key({ key: "?" }, cx);
+        return [open, folded, sent];
+    """, screen=json.loads((tmp_path / "panel" / "t9.json").read_text()))
+    assert seen == [True, False, ["hint"]]
 
 
 def panel_files(plugin):
@@ -891,7 +1018,7 @@ def test_text_survives_the_shell_and_the_locale(tutor, tmp_path):
 
     # One backslash comes out, so \\\\# still gives a line that starts with \\#. The --name=text form is the same.
     def recorded(text, *via):
-        rid = tutor("20270102", "prompt", "--question", "Q?").split("(request ")[1].split(")")[0]
+        rid = tutor("20270102", "prompt", "--question", "Q?").split("(prompt ")[1].split(")")[0]
         return tutor("20270102", "answer", rid, f"--text={text}", *via).split(": ", 1)[1].rstrip("\n")
     assert recorded("\\# five") == "# five" and recorded("\\\\# five") == "\\# five"
     assert recorded("\\# five", "--via", "panel") == "\\# five"  # the learner's own typing, not the skill's
@@ -924,6 +1051,10 @@ def test_a_new_topic_reads_as_new(tutor, tmp_path):
                                   "--rubric", "x", refused=True)
     (tmp_path / "exam" / "topic.md").write_text("## Mission\n\n- **Why**: pass it\n")
     assert "Mission: pass it" in tutor("20270101", "open", "exam")
+    tutor("20270101", "deadline", "exam", "20270111", "--label", "the exam")
+    refusal = tutor("20270101", "deadline", "exam", "2027-05-01", "--label", "the exam", refused=True)
+    assert "YYYYMMDD" in refusal and "Traceback" not in refusal
+    assert "10 days to the exam" in flat(tutor("20270101", "map", "exam"))
 
 
 def test_the_learner_hears_how_to_go_on_after_a_declined_search(tutor):
@@ -1097,17 +1228,63 @@ def test_a_mock_is_exam_evidence_not_a_lapse_or_pacing(tutor, tmp_path):
     review(tutor, "20270102")  # i01: box 1, next review 20270105
     tutor("20270102", "item", "exam", "--gist", "g", "--skill", "s1", "--kind", "concept", "--objective", "Bishops per side",
           "--criterion", "2", "--source", "rule book p.3")
-    assert "no item i09" in tutor("20270103", "queue", "exam", "x", "--skill", "s1", "--prompt", "Q?", "--option",
-                                  "a", "--option", "b", "--answer", "a", "--rubric", "r", "--items", "i09", refused=True)
+    row = {"skill": "s1", "prompt": "Q?", "options": ["one", "two", "three"], "rubric": "r"}
+    for wrong, problem in [({"answer": "a", "items": ["i09"]}, "no item i09"),
+                           *[({"answer": key}, "the key's letter") for key in ("ab", "", "d", None)], ({}, "the key's letter")]:
+        (tmp_path / "paper.json").write_text(json.dumps([row | wrong]))
+        assert problem in tutor("20270103", "queue", "exam", "x", "--paper", str(tmp_path / "paper.json"), refused=True)
     result = sit_and_submit(tutor, tmp_path, "20270103", "1", "ab", "b,b", items=[["i01"], ["i02"]])
     assert "Debrief each miss" in result
     items = {i["id"]: i for i in json.loads(state.read_text())["items"]}
     # The miss on i01 is not a lapse: the box holds, and recall is tested tomorrow, after the debrief and repair.
     assert (items["i01"]["box"], items["i01"]["lapsed"], items["i01"]["due"]) == (1, False, "20270104")
     assert (items["i02"]["box"], items["i02"]["due"]) == (0, "20270103")  # a right pick moves nothing
+    # Nor is its debrief, asked with the correction on show: a miss there is practice.
+    tutor("20270103", "ask", "exam", "--purpose", "new", "--items", "i01", "--prompt", "Why a?", "--rubric", "x")
+    assert "i01: practice logged" in tutor("20270103", "grade", "exam", "--result", "fail", "--miss", "blank", "--evidence", "e")
+    i01 = json.loads(state.read_text())["items"][0]
+    assert (i01["box"], i01["lapsed"], i01["due"]) == (1, False, "20270104")
     tutor("20270103", "ask", "exam", "--purpose", "new", "--skill", "s1", "--prompt", "Q?", "--rubric", "x")
-    assert "Today: 1 of 1 right without help." in tutor("20270103", "grade", "exam", "--result", "pass",
+    assert "Today: 1 of 2 right without help." in tutor("20270103", "grade", "exam", "--result", "pass",
                                                         "--confidence", "sure", "--evidence", "e")
+
+
+def test_a_recall_the_day_after_a_miss_is_not_a_longer_gap_survived(tutor, tmp_path):
+    def i01():
+        item = json.loads((tmp_path / "exam" / "state.json").read_text())["items"][0]
+        return item["box"], item["due"]
+    # Mocks on nearby days: each pass after a mock miss is a one-day recall, so the seven-day gap stays untested.
+    review(tutor, "20270102")
+    sit_and_submit(tutor, tmp_path, "20270102", "1", "a", "b", items=[["i01"]])
+    review(tutor, "20270103")
+    sit_and_submit(tutor, tmp_path, "20270103", "2", "a", "b", items=[["i01"]])
+    assert "Ready for the final check" not in review(tutor, "20270104")
+    assert i01() == (2, "20270111")
+
+    # The same after a partial at the seven-day review, and after a guess; then the gap itself is recalled.
+    for day, next_day, graded, due in [
+            ("20270111", "20270112", ["--result", "partial", "--miss", "slip"], "20270119"),
+            ("20270119", "20270120", ["--result", "pass", "--confidence", "guess"], "20270127")]:
+        tutor(day, "ask", "exam", "--purpose", "review", "--items", "i01", "--prompt", "Pawns?", "--rubric", "8")
+        tutor(day, "grade", "exam", *graded, "--evidence", "e")
+        assert "Ready for the final check" not in review(tutor, next_day)
+        assert i01() == (2, due)
+    assert "Ready for the final check" in review(tutor, "20270127")
+    assert i01() == (3, "20270212")
+    # A miss from there leaves the box at two, and the card's bar short of full: the idea is no longer retained.
+    tutor("20270212", "ask", "exam", "--purpose", "review", "--items", "i01", "--prompt", "Pawns?", "--rubric", "8")
+    card = tutor("20270212", "grade", "exam", "--result", "fail", "--miss", "blank", "--evidence", "e", "--feedback", "No.")
+    assert "Pawns █████░░░░░" in card and i01() == (2, "20270213")
+
+
+def test_a_second_mock_waits_for_the_one_under_way(tutor, tmp_path):
+    for mid in ("1", "2"):
+        tutor("20270102", "queue", "exam", mid, "--paper", paper(tmp_path, "ab"))
+    tutor("20270102", "sit", "exam", "1")
+    refusal = tutor("20270102", "sit", "exam", "2", refused=True)
+    assert "Mock 1 is still under way" in refusal and "`sit exam 1`" in refusal
+    tutor("20270102", "submit", "exam", "1", "--picks", "a,x")
+    assert "Mock 2 frozen" in tutor("20270102", "sit", "exam", "2")  # its paper was still queued
 
 
 def test_readiness_needs_papers_at_target_on_separate_days_and_scores_the_mock_skill(tutor, tmp_path):

@@ -42,7 +42,7 @@ Used for making clips shorter, silence removal, removing transitions.
 
 ## Video cropping for social media
 
-Crop 1080x720 video to 720x1080 vertical by cropping chunks at specific timeframes, upscaling 1.5x:
+Crop 1280x720 video to 720x1080 vertical by cropping chunks at specific timeframes, upscaling 1.5x:
 
 ```sh
 ffmpeg -i input.mp4 \
@@ -59,7 +59,7 @@ ffmpeg -i input.mp4 \
 - `setpts=PTS-STARTPTS` - required after trim before concat to reset timestamps
 - [`crop=width:height:x:y`](https://ffmpeg.org/ffmpeg-filters.html#crop) - the `min()` prevents cropping outside frame boundaries
 
-With black padding for out-of-bounds crops:
+With black padding for crops that run past the right edge (`x` must still be smaller than the input width):
 
 ```sh
 ffmpeg -i input.mp4 \
@@ -72,6 +72,8 @@ ffmpeg -i input.mp4 \
 ```
 
 ## Overlay text on video (drawtext)
+
+Homebrew's `ffmpeg` lacks this filter (`No such filter: 'drawtext'`); use `ffmpeg-full`, as SKILL.md describes.
 
 Three text messages with timed fade-in and semi-transparent background:
 
@@ -108,6 +110,8 @@ ffmpeg does not download `textfile=` or `fontfile=` files - they must be local. 
 
 ### Burn subtitles with custom font and style
 
+Homebrew's `ffmpeg` lacks this filter too, and its error, `Error parsing a filter description`, looks like a quoting mistake. Use `ffmpeg-full`.
+
 ```sh
 ffmpeg -i input.mp4 -ss 00:00 -to 00:40 \
   -vf "subtitles=subs.srt:fontsdir=.:force_style='FontName=Poppins,FontSize=24,PrimaryColour=&HFFFFFF,OutlineColour=&H4066B66B,Outline=1,BorderStyle=3'" \
@@ -122,17 +126,18 @@ ffmpeg -i input.mp4 -ss 00:00 -to 00:40 \
 - [Burn subtitles reference](https://trac.ffmpeg.org/wiki/HowToBurnSubtitlesIntoVideo)
 - [Subtitles filter reference](https://ffmpeg.org/ffmpeg-filters.html#subtitles-1)
 
-For heavily customised subtitles use ASS format. [ASS reference](https://hhsprings.bitbucket.io/docs/programming/examples/ffmpeg/subtitle/ass.html). For pixel-perfect effects, create opaque images and overlay them.
+For heavily customised subtitles use ASS format. For pixel-perfect effects, create opaque images and overlay them.
 
 ### Embed subtitles in MKV (no re-encoding)
 
 ```sh
 ffmpeg -i input.mp4 -i subs.srt \
-  -c copy -c:s srt -disposition:s:0 default output.mkv
+  -map 0 -map 1 -dn -c copy -c:s srt -disposition:s:0 default output.mkv
 ```
 
+- `-map 0 -map 1` - keep every track of the video, then add the subtitles
 - `-c:s srt` - subtitle format
-- [`-disposition:s:0 default`](https://ffmpeg.org/ffmpeg.html#Stream-specifiers-1) - set as default subtitle track
+- [`-disposition:s:0 default`](https://ffmpeg.org/ffmpeg.html#Stream-specifiers-1) - set as default subtitle track. If the video already has subtitles, the new track comes after them: use `s:1` when it has one
 
 ### Extract subtitles from MKV
 
@@ -170,11 +175,12 @@ ffmpeg -i video.mp4 -i logo.png \
 ### Video on background image
 
 ```sh
-ffmpeg -i video.mp4 -i background.png \
+ffmpeg -i video.mp4 -framerate 30 -i background.png \
   -filter_complex "[1:v][0:v]overlay=(W-w)/2:(H-h)/2" \
   -c:v libx264 -c:a copy output.mp4
 ```
 
+- `-framerate 30` - set this to the video's own frame rate. The background decides the output rate, and an image counts as 25 fps by default, so a faster video would lose frames. Get the rate with `ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 video.mp4`
 - `[1:v][0:v]` - background first, then video on top
 - `W`/`H` = first stream (background) dimensions; `w`/`h` = second stream (video)
 
@@ -183,21 +189,23 @@ ffmpeg -i video.mp4 -i background.png \
 ```sh
 ffmpeg -i intro.mp4 -i main.mp4 -i outro.mp4 -i bgm.mp3 \
   -filter_complex " \
-    [0:v]fps=30,format=yuv420p,setsar=1[intro_v]; \
-    [1:v]scale=-2:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:black,fps=30,format=yuv420p,setsar=1[main_v]; \
-    [2:v]fps=30,format=yuv420p,setsar=1[outro_v]; \
+    [0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:black,fps=30,format=yuv420p,setsar=1[intro_v]; \
+    [1:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:black,fps=30,format=yuv420p,setsar=1[main_v]; \
+    [2:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:black,fps=30,format=yuv420p,setsar=1[outro_v]; \
     [0:a]aformat=sample_fmts=fltp:channel_layouts=stereo[intro_a]; \
     [1:a]aformat=sample_fmts=fltp:channel_layouts=stereo[main_a]; \
     [2:a]aformat=sample_fmts=fltp:channel_layouts=stereo[outro_a]; \
     [intro_v][intro_a][main_v][main_a][outro_v][outro_a]concat=n=3:v=1:a=1[combined_video][combined_audio]; \
     [3:a]volume=0.1,aformat=sample_fmts=fltp,afade=t=in:ss=0:d=1.5,afade=t=out:st=20:d=2[bgm_faded]; \
-    [combined_audio][bgm_faded]amix=inputs=2:duration=first:dropout_transition=2[final_audio]" \
+    [combined_audio][bgm_faded]amix=inputs=2:duration=first:normalize=0[final_audio]" \
   -map "[combined_video]" -map "[final_audio]" \
   -c:v libx264 -c:a aac -shortest output.mp4
 ```
 
+- `scale` and `pad` - `concat` needs every clip at the same size
+- `afade=t=out:st=20:d=2` - set `st` to the total length of the three clips minus 2; the music is silent after the fade
+- `normalize=0` - keeps the clips' own sound at full level; by default `amix` lowers every input
 - `duration=first` - output audio duration matches combined audio
-- `dropout_transition=2` - fade out shorter audio to avoid abrupt cutoff
 - [`aformat=sample_fmts=fltp`](https://ffmpeg.org/ffmpeg.html#Audio-Options) - 32-bit float planar format (common in ffmpeg)
 
 ### Stack two videos vertically
@@ -205,8 +213,8 @@ ffmpeg -i intro.mp4 -i main.mp4 -i outro.mp4 -i bgm.mp3 \
 ```sh
 ffmpeg -i top.mp4 -i bottom.mp4 \
   -filter_complex " \
-    [0:v]scale=720:-2:force_original_aspect_ratio=decrease,pad=720:640:(ow-iw)/2:(oh-ih)/2:black[top]; \
-    [1:v]scale=720:-2:force_original_aspect_ratio=decrease,pad=720:640:(ow-iw)/2:(oh-ih)/2:black[bottom]; \
+    [0:v]scale=720:640:force_original_aspect_ratio=decrease,pad=720:640:(ow-iw)/2:(oh-ih)/2:black,fps=30[top]; \
+    [1:v]scale=720:640:force_original_aspect_ratio=decrease,pad=720:640:(ow-iw)/2:(oh-ih)/2:black,fps=30[bottom]; \
     [top][bottom]vstack=inputs=2:shortest=1[v]" \
   -map "[v]" -map 1:a -c:v libx264 -c:a aac -shortest output.mp4
 ```

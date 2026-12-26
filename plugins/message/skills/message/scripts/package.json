@@ -5,7 +5,6 @@
   "type": "module",
   "description": "Bun-based email/message preview server for the /message skill",
   "scripts": {
-    "serve": "bun run serve.ts",
-    "test": "bun test ../tests"
+    "test": "bun test --preload ../tests/setup.ts ../tests"
   }
 }

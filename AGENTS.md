@@ -1,24 +1,29 @@
 # wookstar-claude-plugins
 
 A Claude Code plugin marketplace. No build step: every plugin is a directory under `plugins/`, and
-it does not exist until it also has an entry in `.claude-plugin/marketplace.json`. Two plugins have
-unit tests: message (`bun run test` in `plugins/message/skills/message/scripts/`) and tutor
-(`uv run --no-project --with pytest --with pytest-xdist pytest plugins/tutor/tests -n 8`). CI
-(`.github/workflows/ci.yml`) runs those, the validator and the personal-info scan below on every
-pull request.
+it does not exist until it also has an entry in `.claude-plugin/marketplace.json`.
+
+Unit tests sit in `plugins/<name>/tests/` and `scripts/tests/`, and each file names its run command
+at the top. message is the exception: `bun run test` in `plugins/message/skills/message/scripts/`.
+On every pull request, CI (`.github/workflows/ci.yml`) runs the message and tutor tests, the
+validator and the personal-info scan below. Run the others yourself after changing the code they
+cover - above all `scripts/upgrade.sh`, which users pipe from `main` into bash.
 
 Verify a change with `claude plugin validate .` (no errors or warnings at HEAD), then exercise
 it: `/plugin marketplace add .`, `/plugin install <plugin>@wookstar-claude-plugins`, and
-`/plugin marketplace update wookstar-claude-plugins` to pick up later edits. Its Advice block lists
-the retired plugins (see below) as lacking an install line; that is expected, since their READMEs
-carry only the uninstall line, and it does not change the verdict.
+`/reload-plugins` to pick up later edits. The validator's Advice block lists the retired plugins
+(see below) as lacking an install line; that is expected, since their READMEs carry only the
+uninstall line, and it does not change the verdict.
 
 Bump the plugin's `version` whenever its content changes - that is what busts the install cache for
 people who already have it. Bump it in **`plugins/<name>/.claude-plugin/plugin.json`**, which is the
 field that decides the installed version, and update the marketplace entry to match. Bumping only
 the marketplace entry does nothing: at install time plugin.json wins and the entry version is
-silently ignored, so the cache never busts and the change never reaches anyone. Every plugin
-currently agrees across both files; `claude plugin validate .` warns on any pair that drifts.
+silently ignored, so the cache never busts and the change never reaches anyone.
+`claude plugin validate .` warns on any pair that drifts. For `description` and `author` it is the
+other way round: users see the marketplace entry's, so edit both files there too.
+
+Add a line under `[Unreleased]` in `CHANGELOG.md` in the same commit as the bump.
 
 Retire a plugin in two releases, because updates arrive without release notes and a bare removal
 only flips installed copies to `disabled`. First ship a final major version holding nothing but a
@@ -44,29 +49,18 @@ git ls-files -z | xargs -0 grep -EIin \
   | grep -v 'whom-wealthy.2z@icloud.com'
 ```
 
-It scans every tracked file rather than a hand-listed set of paths, so it cannot go stale as the
-repo grows - and it covers this file, which a path list left out and which is the likeliest place
-for a real name to land.
-
 ## MCP credentials
 
 Credentials come from `userConfig` in the plugin's `plugin.json`, referenced in `.mcp.json` as
 `${user_config.<key>}` with `"sensitive": true` on secrets. Claude Code prompts at enable time and
-keeps secrets in the keychain. Pass keys through `env` or `headers` - an `args` entry shows in `ps`
+keeps secrets in its credential store. Pass keys through `env` or `headers` - an `args` entry shows in `ps`
 and a URL query string lands in proxy logs - and use a remote server's own OAuth where it offers one.
 
-## One place for servers, two for versions
+## Servers live in the plugin
 
 **MCP servers** live in the plugin's own `.mcp.json` and **LSP servers** in the `lspServers` block of
 its `.claude-plugin/plugin.json`. Claude Code loads both from there by default, so the marketplace
-entry carries neither `mcpServers`, `lspServers` nor `strict`. Tested on Claude Code 2.1.323 with a
-scratch marketplace: a plugin with only `.mcp.json`, and one with `lspServers` only in plugin.json,
-each loaded its server; the copies this repo used to keep in the entries changed nothing.
-
-**Plugin versions** are the one thing in both files, and the duplication is not symmetrical:
-plugin.json is authoritative at install time and the marketplace entry is cosmetic. Bump both, lead
-with plugin.json, and let the validator confirm they match. See the note above on why bumping the
-entry alone is a no-op.
+entry carries neither `mcpServers`, `lspServers` nor `strict`.
 
 ## Skill descriptions are the only trigger surface
 

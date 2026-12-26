@@ -12,6 +12,8 @@ Syntax highlighting, line numbers, executable code, and code animations.
 - [Code Output Location](#code-output-location)
 - [Code Animation](#code-animation)
 - [Code Annotations](#code-annotations)
+- [Code Folding](#code-folding)
+- [Complete Example](#complete-example)
 
 ---
 
@@ -158,18 +160,14 @@ Steps:
 
 ### Overflow Handling
 
-```yaml
-format:
-  revealjs:
-    code-overflow: scroll  # scroll (default) or wrap
-```
+Long lines scroll. `code-overflow: wrap` has no effect on slides, because Quarto's Reveal.js styles override it. To wrap long lines, add a rule to the theme:
 
-Per block:
-````markdown
-```{.python code-overflow="wrap"}
-very_long_line_that_would_normally_scroll_but_now_wraps_to_the_next_line
+```scss
+/*-- scss:rules --*/
+.reveal pre.sourceCode code {
+  white-space: pre-wrap;
+}
 ```
-````
 
 ### Maximum Height
 
@@ -181,12 +179,12 @@ format:
 
 ### Background and Border
 
-```yaml
-format:
-  revealjs:
-    code-block-bg: true              # Grey background
-    code-block-border-left: true     # Left border
-    code-block-border-left: "#3498db"  # Custom colour
+Set these in the theme. The YAML options `code-block-bg` and `code-block-border-left` are for HTML documents and PDF, and do nothing on slides.
+
+```scss
+/*-- scss:defaults --*/
+$code-block-bg: #f5f5f5;
+$code-block-border-color: #3498db;
 ```
 
 ### Copy Button
@@ -209,6 +207,8 @@ $code-block-font-size: 0.6em;  // Default is 0.55em
 ## Executable Code
 
 Run code and display output in slides.
+
+Reveal.js decks hide the source of executable cells by default. To show it, set `execute: echo: true` for the deck or `#| echo: true` in a cell. The deck setting also prints the source of Mermaid diagrams: add `%%| echo: false` to those cells.
 
 ### Python with Jupyter
 
@@ -260,6 +260,7 @@ print("Only output shows")
 **Show code, hide output:**
 ````markdown
 ```{python}
+#| echo: true
 #| output: false
 x = 1 + 1
 ```
@@ -277,7 +278,7 @@ print("Both code and output")
 
 ```yaml
 execute:
-  echo: true       # Show source code
+  echo: true       # Show source code (default for slides: false)
   eval: true       # Run code
   output: true     # Show output
   warning: false   # Hide warnings
@@ -304,6 +305,7 @@ Control where output appears relative to code.
 
 ````markdown
 ```{python}
+#| echo: true
 #| output-location: column
 import matplotlib.pyplot as plt
 plt.plot([1, 2, 3], [1, 4, 9])
@@ -315,6 +317,7 @@ plt.show()
 
 ````markdown
 ```{python}
+#| echo: true
 #| output-location: column
 #| code-line-numbers: true
 
@@ -331,6 +334,7 @@ Shows code on left, output on right.
 
 ````markdown
 ```{python}
+#| echo: true
 #| output-location: fragment
 
 # Click to reveal output
@@ -431,8 +435,10 @@ format:
 
 ### Annotation Example
 
+The style is a document option: it cannot be set on a single block.
+
 ````markdown
-```{.python code-annotations="hover"}
+```python
 def calculate_total(items):  # <1>
     total = 0  # <2>
     for item in items:  # <3>
@@ -463,6 +469,7 @@ format:
 Per block:
 ````markdown
 ```{python}
+#| echo: true
 #| code-fold: true
 #| code-summary: "Expand to see implementation"
 

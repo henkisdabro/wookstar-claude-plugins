@@ -7,6 +7,9 @@ Practices with code, for writing and reviewing scripts.
 Read everything you need first, decide, then apply changes. Interleaving reads and writes forces the script to flush pending mutations before each read, which is slow on large accounts.
 
 ```javascript
+const DRY_RUN = true;
+const MIN_BID = 0.05;   // Account currency
+
 const toLower = [];
 const keywords = AdsApp.keywords()
   .withCondition('ad_group_criterion.status = ENABLED')
@@ -16,7 +19,10 @@ while (keywords.hasNext()) toLower.push(keywords.next());
 
 toLower.forEach(keyword => {
   const bid = keyword.bidding().getCpc();
-  keyword.bidding().setCpc(Math.round(bid * 0.9 * 100) / 100);   // Currency
+  const newBid = Math.max(Math.round(bid * 0.9 * 100) / 100, MIN_BID);
+  if (newBid >= bid) return;
+  Logger.log(`${DRY_RUN ? '[dry run] ' : ''}${keyword.getText()}: ${bid} -> ${newBid}`);
+  if (!DRY_RUN) keyword.bidding().setCpc(newBid);
 });
 ```
 

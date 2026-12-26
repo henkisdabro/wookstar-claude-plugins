@@ -2,19 +2,18 @@
 // shell.html at build time) and its unit tests. No DOM access - the browser
 // side extracts the field strings and passes them in.
 
-// Reduce a free-text "To"/"Cc" value to a comma-separated addr list: pull the
-// address out of any "Name <addr>" form. Addresses are left BARE - RFC 6068
-// allows a literal "@", and percent-encoding it to "%40" makes macOS / Thunderbird
-// / Apple Mail treat the recipient as malformed and refuse to open. Real email
-// addresses are already URL-safe, so no encoding is needed here.
+// Reduce a free-text "To"/"Cc" value to a comma-separated addr list: split on
+// "," or ";" outside quotes and angle brackets, pull the address out of any
+// "Name <addr>" form, and drop a piece with no address in it (half of an
+// unquoted "Last, First <addr>"). The "@" is left BARE - RFC 6068 allows it, and
+// percent-encoding it to "%40" makes macOS / Thunderbird / Apple Mail treat the
+// recipient as malformed and refuse to open. Only what would end the address
+// inside the link is encoded.
 export function mailtoAddrs(raw) {
-  return (raw || "")
-    .split(",")
-    .map((part) => {
-      const m = part.match(/<([^>]+)>/);
-      return (m ? m[1] : part).trim();
-    })
-    .filter(Boolean)
+  return ((raw || "").match(/(?:"[^"]*"|<[^>]*>|[^,;"<])+/g) || [])
+    .map((part) => (part.match(/<([^>]+)>/)?.[1] ?? part).trim())
+    .filter((addr) => addr.includes("@"))
+    .map((addr) => addr.replace(/[%&?#]/g, encodeURIComponent))
     .join(",");
 }
 

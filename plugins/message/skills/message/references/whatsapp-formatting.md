@@ -1,9 +1,9 @@
-# WhatsApp / Markdown Lane Formatting Reference
+# WhatsApp Formatting Reference
 
 How the **WhatsApp** destination converts the message. Conversion is
 `renderDialect()` with the `whatsapp` spec of `DIALECTS` in
 `scripts/client/dialects.js`, run client-side at copy time.
-Gmail and Rich Text are unaffected by anything on this page.
+Gmail and the mail app are unaffected by anything on this page.
 
 ## Inline conversion summary
 
@@ -30,8 +30,10 @@ line on each side, the same separation paragraphs get.
 
 Tables that fit a phone (see "Tables wider than a phone" below) are emitted as
 a fenced ``` code block with columns padded to equal
-display width - WhatsApp renders fenced blocks in monospace on iOS, Android and
-Web, so the grid aligns. Numeric/currency columns are right-aligned (header
+display width, without bold or other markers, which a code block would show as
+characters - WhatsApp renders fenced blocks in monospace on iOS, Android and
+Web, so the grid aligns. Columns of numbers and amounts, by the same test as the
+email tables, are right-aligned (header
 included, so the label sits flush over the figures) and a dashed divider row is
 inserted under the header.
 

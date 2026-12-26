@@ -25,7 +25,7 @@ Done when both print a version. If Tesseract is missing, install it for the OS:
 | Fedora | `sudo dnf install ocrmypdf tesseract-osd`; languages: `tesseract-langpack-<lang>` |
 | Windows (native) | `winget install -e --id tesseract-ocr.tesseract`; Ghostscript 64-bit from ghostscript.com is recommended |
 
-The distro package can lag behind PyPI; `uvx ocrmypdf` always runs the current release against the system Tesseract. Full matrix: <https://ocrmypdf.readthedocs.io/en/latest/installation.html>.
+The distro package can lag behind PyPI; `uvx ocrmypdf` fetches the latest release on its first run and keeps using that copy (`uvx ocrmypdf@latest` updates it), against the system Tesseract. Full matrix: <https://ocrmypdf.readthedocs.io/en/latest/installation.html>.
 
 ## 2. Pick the flags
 
@@ -39,8 +39,8 @@ The distro package can lag behind PyPI; `uvx ocrmypdf` always runs the current r
 | Many pages, want it faster | `--jobs N` (defaults to all cores) |
 | Want plain text as well | `--sidecar out.txt` |
 | Only some pages | `--pages 1-10,15` |
-| Some pages already have text | `--skip-text` |
-| Existing OCR layer is poor | `--redo-ocr` |
+| Some pages already have text | `--skip-text` (the sidecar then leaves those pages out, see step 4) |
+| Existing OCR layer is poor | `--redo-ocr` (OCRmyPDF refuses it together with `--deskew`, so leave that out) |
 | Not English | `-l deu`, or `-l eng+deu` for mixed (language pack must be installed) |
 
 Done when every row that describes the scan has its flags in the command.
@@ -59,13 +59,13 @@ Read `trial.txt`. Done when the text matches the source page for page; if it doe
 uvx ocrmypdf --deskew --clean --sidecar output.txt input.pdf output.pdf
 ```
 
-Done when the command exits 0 and `output.pdf` exists. Exit code 6 means the PDF already has text - use pdf-extract, or add `--skip-text` / `--redo-ocr`.
+Done when the command exits 0 and `output.pdf` exists. Exit code 6 means the PDF already has text - use pdf-extract, add `--skip-text`, or swap `--deskew` for `--redo-ocr`.
 
 For a folder, loop over the files and write `"${f%.pdf}_ocr.pdf"` beside each one.
 
 ## 4. Get the text
 
-The sidecar holds the plain text. For per-page text from the OCR'd PDF, run the pdf-extract skill on `output.pdf` - it now has a text layer.
+The sidecar holds the plain text of the pages that were OCR'd. After `--skip-text` it has only a line such as `[OCR skipped on page(s) 1]` for the rest, so take the full text from `output.pdf` instead. For that, and for per-page text from the OCR'd PDF, run the pdf-extract skill on `output.pdf` - it now has a text layer.
 
 ## 5. Escalate the pages Tesseract cannot read
 

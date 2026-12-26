@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import type { ServerWebSocket, Subprocess } from "bun";
 import { build } from "./build";
+import { escapeHtml } from "./parse";
 import { isAllowedOpenUrl, isAllowedWebFallback } from "./open-url";
 import { openCommand, handlerProbe, appScheme, wslMountRoot, type HandlerState, type ProbeEnv } from "./open-command";
 import { DESTINATIONS } from "./client/destinations.js";
@@ -43,9 +44,6 @@ function wslDrives(): string[] {
   }
 }
 
-// Hand a URL to the OS default handler. Returns false when nothing could be
-// launched, so /open can answer with an error and the page falls back to
-// window.open instead of the request throwing.
 // What the open and probe commands need to know about this machine. None of
 // it changes while the server runs, so it is read once, on first use.
 let env: ProbeEnv | null = null;
@@ -92,6 +90,9 @@ async function probeHandler(url: string): Promise<HandlerState> {
   }
 }
 
+// Hand a URL to the OS default handler. Returns false when nothing could be
+// launched, so /open can answer with an error and the page falls back to
+// window.open instead of the request throwing.
 function openBrowser(url: string): boolean {
   const cmd = openCommand(url, openEnv());
   if (!cmd) return false;
@@ -124,14 +125,21 @@ async function main(): Promise<void> {
 
   let buildError: string | null = null;
   let lastBuildAt = Date.now();
+  // The fragment's mtime the last build was made from. The page carries the same
+  // number, and the hook waits for it, so both can tell an old build from a new one.
+  let builtSource = 0;
 
   async function doBuild(): Promise<string | null> {
+    let source = builtSource;
     try {
+      source = statSync(fragment).mtimeMs;
       const result = await build(fragment, overrides);
+      builtSource = result.source;
       buildError = null;
       lastBuildAt = Date.now();
       return result.outputPath;
     } catch (err) {
+      builtSource = source;
       buildError = err instanceof Error ? err.message : String(err);
       lastBuildAt = Date.now();
       console.error(`Build error: ${buildError}`);
@@ -145,13 +153,12 @@ async function main(): Promise<void> {
 
   if (buildOnly) return;
 
-  type WsData = { kind: "reload" };
-  const sockets = new Set<ServerWebSocket<WsData>>();
+  const sockets = new Set<ServerWebSocket<undefined>>();
   let lastRequest = Date.now();
 
   // Remote awareness (scripts/remote.ts). Only an explicit remote mode changes
   // behaviour; a suspected remote session gets a note and nothing else.
-  const remote = remoteState(process.env, { platform: process.platform, isWSL: isWSL(), flag: args.remote });
+  const remote = remoteState(process.env, { platform: process.platform, isWSL: openEnv().isWSL, flag: args.remote });
   const remoteOn = remote?.mode === "on";
   // Tailnet (scripts/tailnet.ts): published with MESSAGE_TAILNET=1, otherwise
   // only looked for, as a hint, when the session is remote.
@@ -163,14 +170,14 @@ async function main(): Promise<void> {
   const note = (): string | null =>
     [remote && remoteNote(remote, port), tailnet && tailnetNote(tailnet, port)].filter(Boolean).join("\n") || null;
 
-  const listen = (wantedPort: number) => Bun.serve<WsData, Record<string, never>>({
+  const listen = (wantedPort: number) => Bun.serve<undefined, Record<string, never>>({
     port: wantedPort,
     hostname: "127.0.0.1",
     async fetch(req, srv) {
       lastRequest = Date.now();
       const url = new URL(req.url);
 
-      // Loopback only, by name as well as by socket: a page on another host
+      // Loopback, or the published tailnet name, only: a page on another host
       // name that resolves here (DNS rebinding) must not read the draft, and
       // another site must not drive /open or the reload socket.
       const host = req.headers.get("host");
@@ -184,14 +191,14 @@ async function main(): Promise<void> {
 
       if (url.pathname === "/ws") {
         if (!sameSite) return new Response("Forbidden", { status: 403 });
-        if (srv.upgrade(req, { data: { kind: "reload" } })) return;
+        if (srv.upgrade(req)) return;
         return new Response("WS upgrade failed", { status: 400 });
       }
 
       if (url.pathname === "/check-modified") {
         // `fragment` lets the hook tell this server from one that took over an
         // expired preview's port for a different draft.
-        return Response.json({ mtime: lastBuildAt / 1000, error: buildError, remote: note(), fragment });
+        return Response.json({ mtime: lastBuildAt / 1000, source: builtSource, error: buildError, remote: note(), fragment });
       }
 
       // Open a destination URL via the HOST's default handler (browser, mail
@@ -203,8 +210,10 @@ async function main(): Promise<void> {
         // Remote mode: this machine's handlers are not the user's. The page
         // opens the link itself (see openExternal in templates/shell.html).
         if (remoteView) return new Response("Remote mode", { status: 403 });
-        const target = url.searchParams.get("url") ?? "";
-        const web = url.searchParams.get("web");
+        // In the body, not the query: a long post is past Bun's limit for a request line.
+        const form = new URLSearchParams(await req.text());
+        const target = form.get("url") ?? "";
+        const web = form.get("web");
         if (!isAllowedOpenUrl(target) || (web !== null && !isAllowedWebFallback(web))) {
           return new Response("URL not allowed", { status: 400 });
         }
@@ -220,6 +229,8 @@ async function main(): Promise<void> {
       }
 
       if (url.pathname === "/" || url.pathname === "/index.html") {
+        // The built page can be deleted under a running server.
+        if (!buildError && !existsSync(initialOutput)) await doBuild();
         if (buildError) {
           return new Response(errorPage(buildError), {
             status: 200,
@@ -288,7 +299,7 @@ async function main(): Promise<void> {
 
   // After the local URL is out, so the local preview never waits on it.
   if (wantTailnet) {
-    startTailnet(port, tsMode === "on", isWSL()).then((t) => {
+    startTailnet(port, tsMode === "on", openEnv().isWSL).then((t) => {
       if (!t) { tailnet = null; return; }
       tailnet = t.state;
       tailnetHost = t.host;
@@ -427,7 +438,7 @@ function rememberPort(fragment: string, port: number): void {
 }
 
 function errorPage(msg: string): string {
-  return `<!DOCTYPE html><html><head><title>Build error</title><style>
+  return `<!DOCTYPE html><html lang="en"><head><title>Build error</title><style>
 body{font-family:-apple-system,sans-serif;background:#1a1a1a;color:#f4f4f4;padding:40px;margin:0}
 .card{background:#2a1515;border:1px solid #e74c3c;border-radius:8px;padding:24px;max-width:800px;margin:0 auto}
 h1{color:#e74c3c;margin:0 0 12px 0;font-size:18px}
@@ -435,8 +446,8 @@ pre{background:#000;padding:16px;border-radius:4px;overflow:auto;margin:0;color:
 .hint{color:#aaa;margin-top:16px;font-size:13px}
 </style><script>
 const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
-ws.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='reload')location.reload()}catch{}};
-</script></head><body><div class="card"><h1>Build error</h1><pre>${msg.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c] as string)}</pre><div class="hint">Fix the fragment and save - this page auto-reloads.</div></div></body></html>`;
+ws.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='reload'||d.type==='error')location.reload()}catch{}};
+</script></head><body><div class="card"><h1>Build error</h1><pre>${escapeHtml(msg)}</pre><div class="hint">Fix the fragment and save - this page auto-reloads.</div></div></body></html>`;
 }
 
 main().catch((err) => {

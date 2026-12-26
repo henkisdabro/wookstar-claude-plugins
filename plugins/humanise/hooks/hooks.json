@@ -1,0 +1,16 @@
+{
+  "description": "Copies voice profiles saved inside an older version's folder to the plugin's data folder, which updates keep.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"${CLAUDE_PLUGIN_DATA}/voices\"; ls -t \"${CLAUDE_PLUGIN_ROOT}\"/../*/skills/humanise/references/*-voice.md 2>/dev/null | while IFS= read -r f; do [ -e \"$d/${f##*/}\" ] || { mkdir -p \"$d\" && cp -p \"$f\" \"$d/\"; }; done 2>/dev/null; true"
+          }
+        ]
+      }
+    ]
+  }
+}

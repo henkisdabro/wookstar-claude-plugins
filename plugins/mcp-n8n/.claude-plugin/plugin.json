@@ -5,7 +5,7 @@
     "name": "henkisdabro",
     "email": "whom-wealthy.2z@icloud.com"
   },
-  "version": "2.0.1",
+  "version": "2.1.0",
   "userConfig": {
     "n8n_api_url": {
       "type": "string",
@@ -19,6 +19,12 @@
       "description": "Create one under Settings > n8n API in your instance",
       "required": true,
       "sensitive": true
+    },
+    "n8n_security_mode": {
+      "type": "string",
+      "title": "Address check",
+      "description": "Which n8n addresses the server may contact: strict (public addresses only), moderate (also localhost) or permissive (also private and Tailscale addresses)",
+      "default": "strict"
     }
   }
 }

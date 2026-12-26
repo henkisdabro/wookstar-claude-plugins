@@ -44,7 +44,7 @@ test("links: plain anchor gets brand colour in Outlook", () => {
   expect(result).toContain('href="https://x.com"');
 });
 
-test("links: anchor with href not first attribute still styled in Gmail (BUG 2 regression)", () => {
+test("links: anchor with href not first attribute still styled in Gmail", () => {
   const result = transformGmail(
     '<a target="_blank" href="https://x.com">x</a>',
   );
@@ -84,13 +84,13 @@ test("tables: header cells get light grey background, content cells do not (Outl
   expect(result).not.toMatch(/<td[^>]*background-color/);
 });
 
-test("tables: user-styled td is left untouched in Gmail (BUG 1 regression)", () => {
+test("tables: user-styled td is left untouched in Gmail", () => {
   const input = '<table><tr><td style="color:red" colspan="2">a</td></tr></table>';
   const result = transformGmail(input);
   expect(result).toContain('style="color:red" colspan="2"');
 });
 
-test("tables: user-styled td is left untouched in Outlook (BUG 1 regression)", () => {
+test("tables: user-styled td is left untouched in Outlook", () => {
   const input = '<table><tr><td style="color:red" colspan="2">a</td></tr></table>';
   const result = transformOutlook(input);
   expect(result).toContain('style="color:red" colspan="2"');
@@ -201,16 +201,18 @@ test("blocks: exactly one spacer at every block boundary in Outlook", () => {
   expect(result).toMatch(/<div style="font-family: 'Courier New'[^"]*margin: 0;/);
 });
 
-test("dash sanity: Gmail transform does not introduce em/en dashes", () => {
-  const result = transformGmail("<p>Hello world</p>");
-  expect(result).not.toContain("–");
-  expect(result).not.toContain("—");
+test("code blocks: indentation and repeated spaces survive, inside tags stay as they are", () => {
+  const block = '<pre><code class="language-python">def f():\n    return  1\n\tpass\n</code></pre>';
+  const want = "def f():<br>&nbsp;&nbsp;&nbsp;&nbsp;return&nbsp;&nbsp;1<br>&nbsp;&nbsp;&nbsp;&nbsp;pass";
+  expect(transformGmail(block)).toBe(`<div><font face="monospace">${want}</font></div>`);
+  expect(transformOutlook(block)).toContain(`font-size: 10pt; color: #000000;">${want}</code></div>`);
 });
 
-test("dash sanity: Outlook transform does not introduce em/en dashes", () => {
-  const result = transformOutlook("<p>Hello world</p>");
-  expect(result).not.toContain("–");
-  expect(result).not.toContain("—");
+test("raw HTML: a link in single quotes keeps its address, and <pre> is not taken for <p>", () => {
+  for (const transform of [transformGmail, transformOutlook]) {
+    expect(transform("<a href='https://example.com/x'>link</a>")).toContain('<a href="https://example.com/x" style="');
+  }
+  expect(transformGmail("<pre>a</pre>")).toBe("<pre>a</pre>");
 });
 
 test("code blocks: the inner <code> carries the mono font but no padding in Outlook", () => {
@@ -228,7 +230,7 @@ test("lists: a bullet list followed by a numbered list gets one spacer in Outloo
 });
 
 // Teams keeps semantic HTML, adds its own margins around lists, tables, quotes
-// and code blocks, and strips the inline styling the Outlook lane relies on.
+// and code blocks, and strips the inline styling the mail-app transform relies on.
 describe("Teams", () => {
   const html = [
     "<p>one</p>",

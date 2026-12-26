@@ -17,6 +17,7 @@ unaffected by anything on this page.
 | `[text](url)` | `text (url)`, or just the url when the text is the url |
 | `- item` / `* item` | `- item` |
 | `1. item` | `1. item` (a list's start number is kept) |
+| `- [x] done` / `- [ ] open` | `- [x] done` / `- [ ] open` |
 | nested list item | indented two spaces per level |
 | `> quote` | the quoted text, no `>` |
 | fenced code block | the code verbatim, no fences |

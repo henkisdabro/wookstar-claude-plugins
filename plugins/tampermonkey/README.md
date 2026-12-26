@@ -6,7 +6,7 @@ Write Tampermonkey userscripts for browser automation, page modification, and we
 
 ### Skills (1)
 
-- **tampermonkey** - Userscript development guide with API reference. Claude loads it automatically only while working with `*.user.js` files; elsewhere, invoke it with `/tampermonkey`.
+- **tampermonkey** - Userscript development guide with API reference. Claude loads it when you ask for a userscript or have one that does not run; `/tampermonkey` loads it by hand.
 
 ## Installation
 

@@ -14,8 +14,9 @@ import re
 from datetime import datetime
 
 # [Sheet!]start[:end], where a cell may be A1, A (whole column) or 1 (whole row),
-# so A1, A1:B10, A2:D, A:A, 1:1 and 'My Sheet'!A1:C5 all match.
-A1_PATTERN = r"^(?:(?P<sheet>'[^']+'|[\w]+)!)?(?P<start>[A-Z]+\d*|\d+)(?::(?P<end>[A-Z]+\d*|\d+))?$"
+# so A1, A1:B10, A2:D, A:A, 1:1 and 'My Sheet'!A1:C5 all match. Rows start at 1.
+# An apostrophe inside a quoted sheet name may stand alone ('Jon's_Data') or be doubled.
+A1_PATTERN = r"^(?:(?P<sheet>'.+'|[\w]+)!)?(?P<start>[A-Z]+(?:[1-9]\d*)?|[1-9]\d*)(?::(?P<end>[A-Z]+(?:[1-9]\d*)?|[1-9]\d*))?$"
 
 
 @dataclass
@@ -23,11 +24,6 @@ class ValidationResult:
     """Result of a validation check"""
     is_valid: bool
     errors: List[str]
-    warnings: List[str] = None
-
-    def __post_init__(self):
-        if self.warnings is None:
-            self.warnings = []
 
 
 class GoogleAppsScriptValidators:
@@ -175,7 +171,6 @@ class GoogleAppsScriptValidators:
             ValidationResult with is_valid and errors
         """
         errors = []
-        warnings = []
 
         # Validate spreadsheet ID
         if 'spreadsheet_id' in operation:
@@ -212,17 +207,16 @@ class GoogleAppsScriptValidators:
                             errors.append(f"Cell [{row_idx}][{col_idx}]: {error}")
 
                 # Check dimensions
-                if len(values) > 0:
+                if values and all(isinstance(row, list) for row in values):
                     rows = len(values)
-                    cols = max(len(row) for row in values) if values else 0
+                    cols = max(len(row) for row in values)
                     is_valid, error = cls.is_valid_range_size(rows, cols)
                     if not is_valid:
                         errors.append(error)
 
         return ValidationResult(
             is_valid=len(errors) == 0,
-            errors=errors,
-            warnings=warnings
+            errors=errors
         )
 
     @staticmethod
@@ -248,26 +242,6 @@ class GoogleAppsScriptValidators:
         return True, None
 
     @staticmethod
-    def is_valid_drive_file_id(file_id: str) -> Tuple[bool, Optional[str]]:
-        """
-        Validate Google Drive file ID format.
-
-        Args:
-            file_id: The Drive file ID
-
-        Returns:
-            (is_valid, error_message)
-        """
-        if not file_id or not isinstance(file_id, str):
-            return False, "File ID must be a non-empty string"
-
-        # Drive file IDs are typically 25-33 characters, alphanumeric with _ and -
-        if not re.match(r'^[a-zA-Z0-9_-]{25,44}$', file_id):
-            return False, "Invalid Drive file ID format"
-
-        return True, None
-
-    @staticmethod
     def parse_a1_notation(notation: str) -> Optional[Dict[str, Any]]:
         """
         Parse A1 notation into components.
@@ -283,8 +257,12 @@ class GoogleAppsScriptValidators:
         if not match:
             return None
 
+        sheet = match.group('sheet')
+        if sheet and sheet.startswith("'"):
+            sheet = sheet[1:-1].replace("''", "'")
+
         components = {
-            'sheet': match.group('sheet').strip("'") if match.group('sheet') else None,
+            'sheet': sheet,
             'start_cell': match.group('start'),
             'end_cell': match.group('end') if match.group('end') else match.group('start'),
             'is_range': match.group('end') is not None
@@ -325,19 +303,6 @@ class GoogleAppsScriptValidators:
             result = chr(number % 26 + ord('A')) + result
             number //= 26
         return result
-
-
-# Convenience functions
-def validate_spreadsheet_id(sheet_id: str) -> bool:
-    """Quick validation for spreadsheet ID"""
-    is_valid, _ = GoogleAppsScriptValidators.is_valid_spreadsheet_id(sheet_id)
-    return is_valid
-
-
-def validate_a1_notation(notation: str) -> bool:
-    """Quick validation for A1 notation"""
-    is_valid, _ = GoogleAppsScriptValidators.is_valid_a1_notation(notation)
-    return is_valid
 
 
 def validate_email(email: str) -> bool:

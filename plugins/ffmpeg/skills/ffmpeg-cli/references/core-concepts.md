@@ -8,7 +8,7 @@ Stream copy, seeking, pixel format and faststart - the decisions that apply to e
 
 Use `-c copy` whenever possible. It re-muxes video and audio without re-encoding, which is significantly faster.
 
-- `-c copy` - copy all streams
+- `-c copy` - no re-encoding for any stream. It does not choose the streams: add `-map 0` to keep every track, or ffmpeg keeps one video, one audio and one subtitle track. Add `-dn` to leave out data tracks (camera timecode), which many containers refuse
 - `-c:v copy` - copy video only
 - `-c:a copy` - copy audio only (same as `-acodec copy`)
 
@@ -32,7 +32,7 @@ Use `-c copy` whenever possible. It re-muxes video and audio without re-encoding
 ffmpeg -ss 00:00:03 -i input.mp4 -frames:v 1 output.jpg
 ```
 
-Parses by keyframe - very fast but less accurate. In H264 with 25fps there is typically a keyframe every 10 seconds. Resets video timestamps to the trimmed version.
+Jumps to the keyframe before the timestamp, so it is fast even late in a long file. Frame-accurate when re-encoding; with `-c copy` the cut lands on a keyframe, and in H264 with 25fps there is typically one every 10 seconds. Resets timestamps, so the output starts at 0.
 
 ### Output seeking (-ss after input)
 
@@ -40,12 +40,18 @@ Parses by keyframe - very fast but less accurate. In H264 with 25fps there is ty
 ffmpeg -i input.mp4 -ss 00:00:03 -frames:v 1 output.jpg
 ```
 
-Decodes but discards input until the timestamp. Frame-accurate but slower because it must decode.
+Decodes and discards everything before the timestamp. The same frame as input seeking, but slower the later the timestamp.
 
 ### Trimming advice
 
-**Use output seeking WITHOUT `-c:v copy`** (re-encode the output) for reliable trimming:
+**Use input seeking and re-encode the output** for fast, reliable trimming:
 
+```sh
+ffmpeg -ss 00:00:10 -to 00:00:25 -i input.mp4 output.mp4
+```
+
+- Put `-ss` and `-to` on the same side of `-i`. With only `-ss` before it, `-to` counts from the new start: this example would run 25 seconds instead of 15. `-t 15` (a duration) is right on either side
+- Use output seeking when a filter works on the original times, such as burned subtitles or `enable='gte(t,1)'`: input seeking resets the clock those filters read
 - Input seeking + `-c:v copy` can fail to trim the start of the clip ([bug report](https://trac.ffmpeg.org/ticket/8189)) ([discussion](https://stackoverflow.com/questions/57450657/ffmpeg-fails-to-trim-beginning-of-clip))
 - Output seeking with `-c:v copy` can produce black frames due to copying frames that depend on a missing keyframe ([explanation](https://trac.ffmpeg.org/wiki/Seeking#codec-copy))
 
@@ -74,23 +80,19 @@ ffmpeg -i input.mp4 -vf format=yuv420p -c:v libx264 output.mp4
 Moves metadata to the front of the container for faster online playback. [YouTube recommends](https://support.google.com/youtube/answer/1722171) faststart for uploads.
 
 ```sh
-ffmpeg -i input.mp4 -c copy -movflags +faststart output.mp4
+ffmpeg -i input.mp4 -map 0 -dn -c copy -movflags +faststart output.mp4
 ```
 
 Supported in MP4, M4A, and MOV. Works with both libx264 and libx265:
 
 ```sh
-ffmpeg -i input.mp4 -c:v libx265 -c:a copy -movflags +faststart output.mp4
+ffmpeg -i input.mp4 -c:v libx265 -tag:v hvc1 -c:a copy -movflags +faststart output.mp4
 ```
 
 Verify faststart is applied with:
 
 ```sh
-ffprobe -v trace -i output.mp4
+ffprobe -v trace -i output.mp4 2>&1 | grep -E "type:'(moov|mdat)' parent:'root'"
 ```
 
-Look for `type:'moov'` near the beginning of output.
-
-## Choosing an encoder
-
-Codec flags, CRF values for H264, H265 and VP9, 1-pass vs 2-pass and GPU encoders are in [encoding-and-settings.md](encoding-and-settings.md).
+Faststart is applied when the `moov` line comes before the `mdat` line.

@@ -225,21 +225,30 @@ GM_addElement('img', {
 function createPanel() {
     const panel = document.createElement('div');
     panel.id = 'userscript-panel';
-    panel.innerHTML = `
-        <div class="panel-header">
-            <span>My Script</span>
-            <button class="close-btn">&times;</button>
-        </div>
-        <div class="panel-content">
-            <label>
-                <input type="checkbox" id="feature1"> Enable Feature 1
-            </label>
-            <label>
-                <input type="checkbox" id="feature2"> Enable Feature 2
-            </label>
-        </div>
-    `;
 
+    // Built node by node: sites with Trusted Types, such as YouTube, refuse innerHTML
+    const title = document.createElement('span');
+    title.textContent = 'My Script';
+    const closeButton = document.createElement('button');
+    closeButton.className = 'close-btn';
+    closeButton.textContent = '×';
+    closeButton.onclick = () => panel.remove();
+    const header = document.createElement('div');
+    header.className = 'panel-header';
+    header.append(title, closeButton);
+
+    const content = document.createElement('div');
+    content.className = 'panel-content';
+    for (const [id, text] of [['feature1', 'Enable Feature 1'], ['feature2', 'Enable Feature 2']]) {
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.id = id;
+        const label = document.createElement('label');
+        label.append(checkbox, ` ${text}`);
+        content.append(label);
+    }
+
+    panel.append(header, content);
     document.body.appendChild(panel);
 
     // Add styles
@@ -285,9 +294,6 @@ function createPanel() {
             cursor: pointer;
         }
     `);
-
-    // Event handlers
-    panel.querySelector('.close-btn').onclick = () => panel.remove();
 
     return panel;
 }
@@ -401,7 +407,8 @@ function waitForReact(callback) {
 
 // Access React component state
 function getReactState(element) {
-    const key = Object.keys(element).find(k => k.startsWith('__reactInternalInstance'));
+    // __reactFiber$... from React 17, __reactInternalInstance$... before it
+    const key = Object.keys(element).find(k => /^__react(Fiber|InternalInstance)\$/.test(k));
     if (key) {
         let fiber = element[key];
         while (fiber) {
@@ -418,8 +425,15 @@ function getReactState(element) {
 ```javascript
 // @grant unsafeWindow
 
-// Access Vue component
 const vueElement = document.querySelector('#app');
+
+// Vue 3: the app, set only on the element it is mounted on
+const vueApp = vueElement.__vue_app__;
+if (vueApp) {
+    console.log('Vue version:', vueApp.version);
+}
+
+// Vue 2: the component instance
 const vueInstance = vueElement.__vue__;
 
 if (vueInstance) {

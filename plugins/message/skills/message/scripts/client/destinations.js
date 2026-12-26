@@ -25,7 +25,8 @@
 //                        for an app that mangles both on paste (iMessage)
 //   webUrl(text, f)    - the web version, opened when the desktop app is not
 //                        installed, and by "Open in browser"
-//   key                - the copy shortcut, where one is kept from the old lanes
+//   key                - the copy shortcut, if it has one. The shortcut strip in
+//                        shell.html names key and openKey by hand: change it too
 //   openKey            - the open shortcut (select the destination, then Open)
 //   aliases            - other names for the destination: each is also a serve.ts
 //                        flag (--plaintext) and a valid `channel:` value
@@ -91,7 +92,7 @@ export const DESTINATIONS = [
     counter: { kind: "graphemes", max: 300 }, thread: true,
     openUrl: (t) => "https://bsky.app/intent/compose?text=" + enc(t) },
   { id: "mastodon", label: "Mastodon", group: "Social", icon: "post", payload: "text", dialect: "plain",
-    counter: { kind: "graphemes", max: 500, urlWeight: 23, about: true, note: "server default; links count 23" }, thread: true },
+    counter: { kind: "graphemes", max: 500, urlWeight: 23, shortMentions: true, about: true, note: "server default; links count 23" }, thread: true },
   { id: "reddit", label: "Reddit", group: "Social", icon: "post", payload: "text", dialect: "reddit" },
   { id: "tiktok", label: "TikTok", group: "Social", icon: "post", payload: "text", dialect: "plain" },
   { id: "youtube", aliases: ["yt"], label: "YouTube", group: "Social", icon: "post", payload: "text", dialect: "plain",

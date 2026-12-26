@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "pdfplumber",
+#     "pdfplumber>=0.11.6",
 # ]
 # ///
 """
@@ -19,7 +19,7 @@ Exit codes:
     1 - File not found
     2 - Invalid input
     3 - Processing error
-    4 - No text found (likely a scanned PDF - use OCR, see references/ocr.md)
+    4 - No text found (likely a scanned PDF - run the ocr skill on it first)
 """
 
 import sys
@@ -30,6 +30,7 @@ from typing import List, Optional
 
 try:
     import pdfplumber
+    from pdfplumber.utils.exceptions import PdfminerException
 except ImportError:
     print(f"Error: pdfplumber not installed. Run this script with: uv run {__file__}", file=sys.stderr)
     sys.exit(3)
@@ -89,7 +90,7 @@ Exit codes:
   1 - File not found
   2 - Invalid input
   3 - Processing error
-  4 - No text found (scanned PDF? See references/ocr.md)
+  4 - No text found (scanned PDF? Run the ocr skill on it first)
         '''
     )
 
@@ -113,7 +114,7 @@ Exit codes:
         text = extract_text(pdf_path, args.pages, args.preserve_formatting)
 
         if not text.strip():
-            logger.warning("No text found - the PDF may be scanned. See references/ocr.md")
+            logger.warning("No text found - the PDF may be scanned. Run the ocr skill on it first")
             return 4
 
         if args.output:
@@ -124,7 +125,7 @@ Exit codes:
             print(text)
         return 0
 
-    except ValueError as e:
+    except (ValueError, PdfminerException) as e:
         logger.error(f"Invalid input: {e}")
         return 2
 

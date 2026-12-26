@@ -16,7 +16,7 @@ Complete guide to page setup, positioning, and layout functions in Typst.
 
 ### Paper Sizes
 
-Standard sizes: `"a0"` through `"a10"`, `"b0"` through `"b10"`, `"c0"` through `"c10"`, `"us-letter"`, `"us-legal"`, `"us-executive"`.
+Standard sizes: `"a0"` through `"a11"`, `"iso-b1"` through `"iso-b8"`, `"jis-b0"` through `"jis-b11"`, `"iso-c3"` through `"iso-c8"`, `"us-letter"`, `"us-legal"`, `"us-executive"`.
 
 ```typst
 // Custom size
@@ -83,8 +83,8 @@ Standard sizes: `"a0"` through `"a10"`, `"b0"` through `"b10"`, `"c0"` through `
 
 // Header/footer spacing
 #set page(
-  header-ascent: 30%,          // Space above header
-  footer-descent: 30%,         // Space below footer
+  header-ascent: 30%,          // Gap between header and body
+  footer-descent: 30%,         // Gap between body and footer
 )
 ```
 
@@ -268,8 +268,8 @@ Left #h(1fr) Right
   radius: 3pt,
 )[Styled box]
 
-// Baseline alignment
-#box(baseline: 50%)[Raised text]
+// Baseline shift (positive values lower the box)
+#box(baseline: -50%)[Raised text]
 
 // 0.15+: a box with an inset aligns its first line's baseline with the
 // surrounding text automatically - manual baseline nudges from older
@@ -340,7 +340,7 @@ Left #h(1fr) Right
 // Mixed
 #grid(columns: (auto, 1fr, 2cm), ...)
 
-// Shorthand for N equal columns
+// Shorthand for N auto columns
 #grid(columns: 3, ...)         // Three auto columns
 ```
 
@@ -521,28 +521,6 @@ Left #h(1fr) Right
   ]
   #v(1fr)
 ]
-```
-
-### Two-Column with Full-Width Header
-
-```typst
-#set page(columns: 2)
-
-#place(
-  top + center,
-  float: true,
-  scope: "parent",
-  clearance: 2em,
-)[
-  #align(center)[
-    #text(20pt, weight: "bold")[Article Title]
-    #v(0.5em)
-    Author Name
-  ]
-]
-
-= Introduction
-Content in two columns...
 ```
 
 ### Sidebar Layout

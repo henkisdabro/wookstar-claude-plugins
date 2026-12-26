@@ -7,7 +7,7 @@ Field names and argument shapes change every quarter. Look them up and validate 
 | API | Use for | Auth |
 |-----|---------|------|
 | GraphQL Admin | Anything an app or back-office script does to store data | Access token in `X-Shopify-Access-Token` (never `Authorization: Bearer`) |
-| Storefront (GraphQL) | Headless storefronts, Hydrogen | Public token in `X-Shopify-Storefront-Access-Token` for the browser; private token server-side only |
+| Storefront (GraphQL) | Headless storefronts, Hydrogen | Public token in `X-Shopify-Storefront-Access-Token` for the browser; private token in `Shopify-Storefront-Private-Token`, server-side only |
 | Customer Account (GraphQL) | Logged-in customer: orders, addresses, profile | OAuth customer access token, not a Storefront token |
 | Ajax cart API | Cart changes from theme JavaScript | Same-origin session, no token |
 | REST Admin | Legacy only. Write new work in GraphQL | - |
@@ -43,7 +43,7 @@ POST https://{shop}.myshopify.com/api/{version}/graphql.json
 
 ## Ajax cart API (themes)
 
-Theme-only, same-origin, returns JSON. Amounts are in the store currency's minor unit (cents).
+Theme-only, same-origin, returns JSON. Amounts are in the minor unit (cents) of the customer's currency, given in the response's `currency` field - not the store's currency.
 
 | Call | Body | Notes |
 |------|------|-------|

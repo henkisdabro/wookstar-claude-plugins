@@ -20,7 +20,7 @@
 [List similar features or patterns discovered in the codebase with file references]
 
 - **Pattern**: [Pattern name]
-  - **Location**: `path/to/file.ts:line`
+  - **Location**: `[path/to/file:line]`
   - **Description**: [What this pattern does]
   - **Relevance**: [Why this is useful for the current feature]
 
@@ -38,7 +38,7 @@
 
 - **Test Framework**: [Framework name and version]
 - **Pattern**: [Test pattern to follow]
-- **Location**: `path/to/test.spec.ts`
+- **Location**: `[path/to/test file]`
 
 ### External Research
 
@@ -85,7 +85,7 @@
 #### Component 1: [Name]
 
 - **Purpose**: [What this component does]
-- **Location**: `path/to/component`
+- **Location**: `[path/to/component]`
 - **Dependencies**: [List dependencies]
 - **Interface**: [API or props interface]
 
@@ -97,18 +97,15 @@
 
 [Define all data structures, types, and schemas]
 
-```typescript
-// Example: Define interfaces/types
-interface FeatureData {
-  // ...
-}
+```
+[Type or schema definitions in the project's language]
 ```
 
 ### API Endpoints (if applicable)
 
 [Document any new API endpoints]
 
-- **Endpoint**: `POST /api/feature`
+- **Endpoint**: `[METHOD /path]`
   - **Purpose**: [What it does]
   - **Request**: [Request schema]
   - **Response**: [Response schema]
@@ -131,17 +128,14 @@ interface FeatureData {
 
 **Pseudocode Approach**:
 ```
-// High-level pseudocode showing the approach
-function stepOne() {
-  // ...
-}
+[High-level pseudocode showing the approach]
 ```
 
 **Files to Create/Modify**:
-- `path/to/file1.ts` - [What changes]
-- `path/to/file2.ts` - [What changes]
+- `[path/to/file1]` - [What changes]
+- `[path/to/file2]` - [What changes]
 
-**Reference Pattern**: See `existing/pattern/file.ts:123` for similar implementation
+**Reference Pattern**: See `[existing/pattern/file:line]` for similar implementation
 
 **Validation**: [How to verify this step works]
 
@@ -188,6 +182,7 @@ function stepOne() {
 - [ ] [Test scenario 2]
 - [ ] [Edge case 1]
 - [ ] [Edge case 2]
+- [ ] [Check in the browser or UI]
 
 ## Validation Gates
 
@@ -202,39 +197,30 @@ function stepOne() {
 
 ```bash
 # Type checking
-npm run type-check
+[Type-check command]
 
 # Linting
-npm run lint
-
-# Unit tests (watch mode during development)
-npm run test:watch
+[Lint command]
 ```
 
 ### Post-Implementation Validation
 
 ```bash
 # Full test suite
-npm run test
+[Test command, single run]
 
 # Type checking
-npm run type-check
+[Type-check command]
 
 # Linting
-npm run lint
+[Lint command]
 
 # Build verification
-npm run build
+[Build command]
 
 # E2E tests (if applicable)
-npm run test:e2e
+[E2E test command]
 ```
-
-### Manual Validation Steps
-
-1. [Manual test step 1]
-2. [Manual test step 2]
-3. [Verify in browser/UI]
 
 ## Dependencies
 
@@ -243,10 +229,10 @@ npm run test:e2e
 ```json
 {
   "dependencies": {
-    "package-name": "^version"
+    "[package-name]": "[version]"
   },
   "devDependencies": {
-    "test-package": "^version"
+    "[test-package]": "[version]"
   }
 }
 ```
@@ -276,12 +262,8 @@ npm run test:e2e
 
 ## Success Criteria
 
+- [ ] [Each success criterion agreed with the user, one line each]
 - [ ] All validation gates pass
-- [ ] All test cases pass (unit, integration, manual)
-- [ ] No TypeScript errors
-- [ ] No linting errors
-- [ ] Build succeeds
-- [ ] Feature works as specified
 - [ ] Edge cases handled
 - [ ] Error handling implemented
 - [ ] Code follows existing conventions
@@ -307,8 +289,8 @@ npm run test:e2e
 
 [Include any useful code snippets discovered during research]
 
-```typescript
-// Example from existing codebase
+```
+[Snippet from the existing codebase]
 ```
 
 ### Additional Notes

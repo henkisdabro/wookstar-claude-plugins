@@ -212,7 +212,11 @@ def load(slug: str) -> dict:
     p = path(slug)
     if not p.exists():
         sys.exit(f"No topic '{slug}' at {p.parent}. `list` shows topics; `init` starts one.")
-    return migrate(read_json(p))
+    try:
+        state = read_json(p)
+    except (OSError, ValueError) as e:
+        sys.exit(f"Could not read {p}: {e}. Put that file right, or restore it from a backup.")
+    return migrate(state)
 
 
 def migrate(state: dict) -> dict:
@@ -307,8 +311,9 @@ IDEA_MARK = {"retained": ("●", "retained"), "once": ("◐", "recalled once"), 
 
 
 def idea_state(i: dict) -> str:
-    """Where one tracked idea stands: recheck (missed at its last review, until a credited recall clears it),
-    retained (recalled without help on two separate later days), once (one credited review), new (none yet)."""
+    """Where one tracked idea stands: recheck (missed - a partial, a fail or a pass with help - with no credited
+    recall since), retained (recalled without help on two separate later days), once (one credited review), new (none
+    yet)."""
     return "recheck" if i.get("lapsed") else "retained" if i["box"] >= INDEPENDENT_BOX else "once" if i["box"] else "new"
 
 
@@ -344,7 +349,7 @@ def progress(state: dict, sid: str, st: str) -> float:
     if sid == mock_skill(state):
         return mock_skill_score(state)[1]
     items = items_of(state, sid)
-    got = sum(min(i["box"], INDEPENDENT_BOX) for i in items)
+    got = sum(min(i["box"], INDEPENDENT_BOX - bool(i.get("lapsed"))) for i in items)
     need = INDEPENDENT_BOX * len(items)
     if state["target"] == "transferred":  # the transfer task counts as one more item
         got, need = got + INDEPENDENT_BOX * (st == "transferred"), need + INDEPENDENT_BOX
@@ -415,7 +420,8 @@ def stuck(state: dict, iid: str) -> tuple[int, str | None, bool]:
     """Days in a row, up to the latest, on which the item was missed; the last kind of miss; and whether a
     repair (a practice attempt) has followed the last miss.
 
-    Only an unaided pass at recall ends the run: practice, or a correct pick from options, does not.
+    Only an unaided pass at recall ends the run. Practice, a correct pick from options or a right guess does not, and
+    is no miss either.
     """
     days, kind, repaired = set(), None, None
     for a in reversed(state["attempts"]):
@@ -424,11 +430,11 @@ def stuck(state: dict, iid: str) -> tuple[int, str | None, bool]:
         if a.get("practice"):
             repaired = True if repaired is None else repaired
             continue
-        repaired = False if repaired is None else repaired
         if unaided(a):
             break
-        if unaided(a, picks=True):
+        if a["result"] == "pass" and a["assist"] in ("none", "choice"):
             continue
+        repaired = False if repaired is None else repaired
         days.add(a["date"])
         kind = kind or a.get("miss")
     return len(days), kind, bool(repaired)
@@ -459,9 +465,12 @@ def frame(lines: list[str], top: str = "", bottom: str = "") -> str:
 
 
 def wrap(text: str, indent: int) -> list[str]:
+    """textwrap counts characters, so a wide one gets a stand-in for its second column. A line that breaks between
+    the two is one column over, which the card's margin has room for."""
+    text = "".join("\0" * (width(c) - 1) + c for c in text)
     out = []
     for para in text.split("\n"):
-        out += [" " * indent + line for line in textwrap.wrap(para, W - 2 - 2 * indent)] or [""]
+        out += [" " * indent + line.replace("\0", "") for line in textwrap.wrap(para, W - 2 - 2 * indent)] or [""]
     return out
 
 
@@ -473,12 +482,19 @@ def plural(n: int, word: str) -> str:
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
+def seen_today(state: dict, iid: str) -> bool:
+    """Whether a further answer on this item today is practice, not recall: it was answered already, or a mock's
+    result showed the answer to a question on it that was missed or marked unsure."""
+    def shown(a: dict) -> bool:
+        return a["purpose"] == "mock" and iid in (a.get("items") or []) \
+            and (a["result"] == "fail" or a.get("confidence") == "guess")
+    return any(a["date"] == ymd(today()) and a["result"] != "void" and (a.get("item") == iid or shown(a))
+               for a in state["attempts"])
+
+
 def next_due(state: dict, item: dict) -> str:
-    """The day an item's next answer can count: one already answered today waits for tomorrow,
-    since any further answer today is practice (see cmd_grade)."""
-    t = ymd(today())
-    if item["due"] <= t and any(a.get("item") == item["id"] and a["date"] == t and a["result"] != "void"
-                                for a in state["attempts"]):
+    """The day an item's next answer can count: one seen today waits for tomorrow."""
+    if item["due"] <= ymd(today()) and seen_today(state, item["id"]):
         return ymd(today() + dt.timedelta(days=1))
     return item["due"]
 
@@ -491,7 +507,7 @@ def due_items(state: dict) -> list[dict]:
 
 def review_set(state: dict, cap: int) -> list[dict]:
     """Today's reviews: the riskiest due item of each skill in turn, round after round, until `cap`.
-    Risk: lapsed or missed lately first; then items never yet retained (box 0), newest first, which takes in
+    Risk: lapsed or missed lately first; then items never yet recalled (box 0), newest first, which takes in
     an item just added for a miss; then the rest, oldest due first. Misconceptions lead within each tier."""
     def risk(i: dict) -> tuple:
         tier = 0 if i.get("lapsed") or stuck(state, i["id"])[0] else 1 if i["box"] == 0 else 2
@@ -513,19 +529,23 @@ def count_at_target(state: dict) -> int:
     return sum(STATUSES.index(status(state, sk["id"])) >= need for sk in state["skills"])
 
 
+def countdown(state: dict) -> dict | None:
+    """The deadline's label and the days left to it: None without one, or once it has passed."""
+    d = state.get("deadline")
+    left = (parse(d["date"]) - today()).days if d else -1
+    return {"label": d["label"], "days": left} if left >= 0 else None
+
+
 def render_map(state: dict) -> str:
     t = today()
     skills = state["skills"]
-    need = STATUSES.index(state["target"])
-    sts = [status(state, sk["id"]) for sk in skills]
-    at = sum(STATUSES.index(st) >= need for st in sts)
     held, tracked = retained(state["items"]), len(state["items"])
     right = f"day {(t - parse(state['created'])).days + 1}"
     if run := streak(state):
         right += f" · streak {plural(run, 'day')}"
     lines = [f"{fit(state['topic'].upper(), W - 3 - width(right))} {right}",
              f"{bar(held / tracked if tracked else 0, W - 34)}  {held} of {tracked} tracked ideas retained",
-             fit(f"{at} of {plural(len(skills), 'skill')} {SHOWN[state['target']]}", W - 1),
+             fit(f"{count_at_target(state)} of {plural(len(skills), 'skill')} {SHOWN[state['target']]}", W - 1),
              "Ideas: " + "  ".join(f"{m} {w}" for m, w in IDEA_MARK.values())]
     if ready := readiness(state):
         lines += wrap(ready["line"] + (" (" + ", ".join(f"{x['date']}: {x['score']}{' ✓' if x['at_target'] else ''}"
@@ -542,12 +562,11 @@ def render_map(state: dict) -> str:
         lines.append("! an idea to recheck after a miss: it comes first")
     due = len(due_items(state))
     foot = [f"{plural(due, 'review')} due" if due else "no reviews due"]
-    deadline = state.get("deadline")
-    if deadline and (left := (parse(deadline["date"]) - t).days) >= 0:
-        foot.append(f"{plural(left, 'day')} to {deadline['label']}" if left else f"{deadline['label']} today")
+    if ahead := countdown(state):
+        foot.append(f"{plural(ahead['days'], 'day')} to {ahead['label']}" if ahead["days"] else f"{ahead['label']} today")
     if state.get("finished"):
         foot.append("finished, maintenance reviews only")
-    return frame(lines + ["---", "TODAY  " + " · ".join(foot)])
+    return frame(lines + ["---"] + wrap("TODAY  " + " · ".join(foot), 0))
 
 
 def skill_name(state: dict, sid: str | None) -> str:
@@ -556,10 +575,10 @@ def skill_name(state: dict, sid: str | None) -> str:
 
 def question_card(state: dict, q: dict) -> str:
     head = LABELS[q["purpose"]] + (f" {q['pos']}" if q.get("pos") else "")
+    tag = f" · {q['tag']}" if q.get("tag") and q["tag"].upper() != LABELS[q["purpose"]] else ""
     if q["purpose"] != "review" and q.get("skill"):  # a review carries no skill label
-        head += f" · {skill_name(state, q['skill'])}"
-    if q.get("tag") and q["tag"].upper() != LABELS[q["purpose"]]:
-        head += f" · {q['tag']}"
+        head += f" · {fit(skill_name(state, q['skill']), max(W - 7 - width(head + tag), 1)).rstrip()}"
+    head += tag
     options = q.get("options") or []
     lines = [""] + wrap(q["prompt"], 2)
     if options:
@@ -628,19 +647,12 @@ def change_text(c: dict) -> str:
 
 def publish(slug: str, state: dict, phase: str, asked: dict | None = None, **extra) -> None:
     """Write what the panel shows (`asked`: the question just graded). Never a rubric, criterion or key."""
-    t = today()
-    need = STATUSES.index(state["target"])
     skills = []
     for sk in state["skills"]:
-        st = status(state, sk["id"])
         mine = items_of(state, sk["id"])
-        skills.append({"name": sk["name"], "status": st, "tracked": len(mine), "retained": retained(mine),
+        skills.append({"name": sk["name"], "tracked": len(mine), "retained": retained(mine),
                        "idea_states": [idea_state(i) for i in mine], "due_in": due_in(state, sk["id"]),
-                       "by_mocks": sk["id"] == mock_skill(state),
-                       "at_target": STATUSES.index(st) >= need})
-    deadline = None
-    if (d := state.get("deadline")) and (left := (parse(d["date"]) - t).days) >= 0:
-        deadline = {"label": d["label"], "days": left}
+                       "by_mocks": sk["id"] == mock_skill(state)})
     q = asked or state.get("pending")
     question = None
     if q:
@@ -652,12 +664,11 @@ def publish(slug: str, state: dict, phase: str, asked: dict | None = None, **ext
             question["followups"] = q.get("followups") or []
             if q.get("keep_lesson"):  # a step's check: the step stays on show above it
                 extra["lesson"] = state.get("lesson")
-    data = {"v": 1, "slug": slug, "topic": state["topic"], "mission": mission_line(slug),
+    data = {"slug": slug, "topic": state["topic"], "mission": mission_line(slug),
             "phase": phase, "updated": local_now().isoformat(timespec="microseconds"),
-            "day": (t - parse(state["created"])).days + 1, "streak": streak(state),
-            "at_target": sum(s["at_target"] for s in skills), "target_word": SHOWN[state["target"]], "skills": skills,
+            "streak": streak(state), "at_target": count_at_target(state), "target_word": SHOWN[state["target"]], "skills": skills,
             "tracked": len(state["items"]), "retained": retained(state["items"]),
-            "due": len(due_items(state)), "deadline": deadline, "finished": bool(state.get("finished")),
+            "due": len(due_items(state)), "deadline": countdown(state),
             "today": [a["result"] for a in asked_today(state)], "question": question, "readiness": readiness(state),
             "topics": topics_overview() if phase in ("open", "closed", "map") else None} | extra
     if "result" not in data and (r := todays_result(slug, state)):
@@ -718,22 +729,31 @@ def next_review(state: dict, asked: dict, result: str) -> str | None:
 
 
 def topics() -> list[tuple[str, dict]]:
-    """Every topic: its slug and its state. Whatever else the person keeps in the folder is none of the tutor's."""
-    found = [(p.parent.name, read_json(p)) for p in sorted(ROOT.glob("*/state.json"))]
-    return [(slug, st) for slug, st in found if isinstance(st, dict) and "skills" in st]
+    """Every topic: its slug and its state. Whatever else the person keeps in the folder is none of the tutor's. A
+    topic whose file cannot be read is named and left out, so that the others carry on."""
+    found = []
+    for p in sorted(ROOT.glob("*/state.json")):
+        try:
+            st = read_json(p)
+        except (OSError, ValueError) as e:
+            if (p.parent / "topic.md").exists():
+                print(f"Left out, because it could not be read: {p}: {e}", file=sys.stderr)
+            continue
+        if isinstance(st, dict) and "skills" in st:
+            found.append((p.parent.name, st))
+    return found
 
 
 def topics_overview() -> list[dict]:
     """Every topic's headline numbers, for the panel's Topics view."""
     out = []
     for slug, st in topics():
-        dl = st.get("deadline")
-        left = (parse(dl["date"]) - today()).days if dl else None
+        last = st.get("last_session")
         out.append({"slug": slug, "topic": st["topic"], "due": len(due_items(st)), "target_word": SHOWN[st["target"]],
                     "retained": retained(st["items"]), "tracked": len(st["items"]),
                     "at_target": count_at_target(st), "skills": len(st["skills"]),
-                    "last": st.get("last_session"), "streak": streak(st), "finished": bool(st.get("finished")),
-                    "deadline": {"label": dl["label"], "days": left} if dl and left >= 0 else None})
+                    "days_since": (today() - parse(last)).days if last else None,
+                    "finished": bool(st.get("finished")), "deadline": countdown(st)})
     return out
 
 
@@ -983,7 +1003,7 @@ def cmd_list(_args) -> None:
     if not rows:
         print(f"No topics yet in {ROOT}.")
         return
-    print("| Topic | At target | Due | Open misconceptions | Last session |")
+    print("| Topic | Skills at target | Due | Open misconceptions | Last session |")
     print("|---|---|---|---|---|")
     for due, gap, slug, topic, at, total, miscon, fin in sorted(rows, reverse=True):
         print(f"| {topic} (`{slug}`) {fin} | {at}/{total} | {due} | {miscon} | {'never' if gap < 0 else f'{gap}d ago'} |")
@@ -1035,8 +1055,7 @@ def cmd_item(args) -> None:
     iid = f"i{len(st['items']) + 1:02d}"
     t = today()
     st["items"].append({"id": iid, "skill": args.skill, "kind": args.kind, "objective": args.objective,
-                        "criterion": args.criterion, "source": args.source,
-                        "source_checked": ymd(t) if args.source else None, "created": ymd(t),
+                        "criterion": args.criterion, "source": args.source, "created": ymd(t),
                         "box": 0, "due": ymd(t + dt.timedelta(days=INTERVALS[0])), "lapsed": False})
     save(args.slug, st)
     print(f"{one_line(args.gist)}\n{iid} added; first review {st['items'][-1]['due']}.")
@@ -1174,7 +1193,11 @@ def cmd_panel(args) -> None:
     st = load(args.slug)
     shown = shown_panel()
     sitting = active_sitting(args.slug)
-    if shown.get("slug") != args.slug or shown.get("phase") != "question" and (st["pending"] or sitting):
+    if shown.get("phase") == "question":  # a question graded since, from another terminal, is out of date
+        stale = (shown.get("question") or {}).get("id") != (st["pending"] or {}).get("id")
+    else:
+        stale = st["pending"] or sitting
+    if shown.get("slug") != args.slug or stale:
         resume(args.slug, st, sitting, "open" if st.get("session") else "map")
     # otherwise the panel keeps what it shows, a verdict included
     print(open_panel()[1])
@@ -1288,7 +1311,7 @@ def cmd_grade(args) -> None:
     if missed and p["purpose"] not in ("predict", "diagnostic") and not args.miss:
         sys.exit("Name the miss: --miss " + " | ".join(f"{k} ({v})" for k, v in MISSES.items()))
     miss = args.miss if missed and not predict else None
-    unaided_pass = args.result == "pass" and args.assist == "none" and args.confidence != "guess"
+    unaided_pass = unaided(vars(args))
     # The verdict shown: a diagnostic answer that was guessed or helped is only partly there.
     shown = "partial" if p["purpose"] == "diagnostic" and args.result == "pass" and not unaided_pass else args.result
     verdict = {"predict": PREDICTED, "diagnostic": PLACED}.get(p["purpose"], VERDICTS)[shown]
@@ -1297,16 +1320,15 @@ def cmd_grade(args) -> None:
     out = []
     targets = p["items"] or [None]
     for iid in targets:
-        practice = bool(iid) and (bool(p.get("keep_lesson")) or any(
-            a.get("item") == iid and a["date"] == ymd(t) and a["result"] != "void" for a in st["attempts"]))
+        practice = bool(iid) and (bool(p.get("keep_lesson")) or seen_today(st, iid))
         st["attempts"].append({"id": f"a{len(st['attempts']) + 1:03d}", "date": ymd(t), "item": iid,
                                "skill": None if iid else p["skill"], "purpose": p["purpose"],
                                "assist": args.assist, "confidence": args.confidence,
-                               "result": args.result, "evidence": args.evidence, "family": args.family,
+                               "result": args.result, "evidence": args.evidence,
                                "question": p.get("id"), "miss": miss, "practice": practice})
         if not iid or args.result == "void":
             continue
-        if practice:  # asked again today, or with its lesson on show: recall is tested on a later day
+        if practice:  # recall is tested on a later day
             out.append(f"{iid}: practice logged; the schedule holds, and recall is tested at its next review")
             continue
         i = item_by_id(st, iid)
@@ -1314,18 +1336,23 @@ def cmd_grade(args) -> None:
         if unaided_pass:
             if i["due"] <= ymd(t) and p["purpose"] != "new":
                 i["lapsed"] = False  # only a credited recall clears a miss
-                i["box"] = min(i["box"] + 1, len(INTERVALS) - 1)
+                # After a review brought forward, the gap this box tests is still to come. Below INDEPENDENT_BOX the
+                # gap does not matter: two recalls on separate days do.
+                if not i.pop("early", False) or i["box"] < INDEPENDENT_BOX:
+                    i["box"] = min(i["box"] + 1, len(INTERVALS) - 1)
                 i["due"] = ymd(t + dt.timedelta(days=INTERVALS[i["box"]]))
-                out.append(f"{iid}: retained -> box {i['box']}, next review {i['due']}")
+                out.append(f"{iid}: recalled unaided -> box {i['box']}, next review {i['due']}")
             else:
                 out.append(f"{iid}: pass logged, not a review; recall is tested on {next_due(st, i)}")
         elif args.result == "fail":
             i["box"] = max(0, i["box"] - 1)
             i["due"] = tomorrow
             i["lapsed"] = True
+            i.pop("early", None)  # the box it dropped to is the one the next recall restores
             out.append(f"{iid}: lapse -> box {i['box']}, review again {tomorrow}")
         else:
-            i["due"] = tomorrow
+            i["due"], i["early"] = tomorrow, True
+            i["lapsed"] = i.get("lapsed", False) or missed
             why = "guess" if args.confidence == "guess" else args.assist if args.assist != "none" else "partial"
             out.append(f"{iid}: {why}, no credit -> review again {i['due']}")
     if p["purpose"] == "diagnostic" and unaided_pass:
@@ -1395,7 +1422,10 @@ def cmd_map(args) -> None:
 
 def cmd_deadline(args) -> None:
     st = load(args.slug)
-    st["deadline"] = {"date": ymd(parse(args.date)), "label": args.label}
+    try:
+        st["deadline"] = {"date": ymd(parse(args.date)), "label": args.label}
+    except ValueError:
+        sys.exit(f"'{args.date}' is not a date the tutor reads: give it as YYYYMMDD, such as 20270501.")
     save(args.slug, st)
     print(f"The map now counts down to {args.label} on {args.date}.")
 
@@ -1444,19 +1474,13 @@ def cmd_queue(args) -> None:
     st = load(args.slug)
     if mock_path(args.slug, args.id).exists():
         sys.exit(f"Mock {args.id} is already frozen: queue a new paper under another id.")
-    if args.paper:
-        try:
-            rows = read_json(Path(args.paper))
-        except (OSError, ValueError) as e:
-            sys.exit(f"Could not read the paper: {e}")
-        if not isinstance(rows, list) or not rows:
-            sys.exit("The paper is a JSON list of questions: "
-                     '[{"skill": "s1", "prompt": "...", "options": ["..."], "answer": "b", "rubric": "..."}]')
-    else:
-        if not (args.skill and args.prompt and args.option and args.answer and args.rubric):
-            sys.exit("Give --paper, or --skill, --prompt, --option (each), --answer and --rubric.")
-        rows = [{"skill": args.skill, "prompt": args.prompt, "options": args.option, "answer": args.answer,
-                 "rubric": args.rubric, "items": [x for x in (args.items or "").split(",") if x]}]
+    try:
+        rows = read_json(Path(args.paper))
+    except (OSError, ValueError) as e:
+        sys.exit(f"Could not read the paper: {e}")
+    if not isinstance(rows, list) or not rows:
+        sys.exit("The paper is a JSON list of questions: "
+                 '[{"skill": "s1", "prompt": "...", "options": ["..."], "answer": "b", "rubric": "..."}]')
     skills = {sk["id"] for sk in st["skills"]}
     for n, q in enumerate(rows, 1):
         options = q.get("options") if isinstance(q, dict) else None
@@ -1464,19 +1488,15 @@ def cmd_queue(args) -> None:
             sys.exit(f"Question {n}: give two to {len(LETTERS)} options.")
         if q.get("skill") not in skills:
             sys.exit(f"Question {n}: no skill {q.get('skill')}.")
-        if q.get("answer") not in LETTERS[: len(options)] or not q.get("prompt") or not q.get("rubric"):
+        if q.get("answer") not in list(LETTERS[: len(options)]) or not q.get("prompt") or not q.get("rubric"):
             sys.exit(f"Question {n}: needs a prompt, a rubric and the key's letter as answer.")
         if bad := set(q.get("items") or []) - {i["id"] for i in st["items"]}:
             sys.exit(f"Question {n}: no item {', '.join(sorted(bad))}.")
-    if args.paper:  # the whole paper: queueing it again replaces it
-        st["queue"] = [q for q in st.get("queue", []) if q["mock"] != args.id]
-    st.setdefault("queue", []).extend({"mock": args.id, "skill": q["skill"], "prompt": q["prompt"],
-                                       "options": q["options"], "answer": q["answer"], "rubric": q["rubric"],
-                                       "items": q.get("items") or []}
-                                      for q in rows)
+    st["queue"] = [q for q in st.get("queue", []) if q["mock"] != args.id]  # queueing a paper again replaces it
+    st["queue"].extend({"mock": args.id, "skill": q["skill"], "prompt": q["prompt"], "options": q["options"],
+                        "answer": q["answer"], "rubric": q["rubric"], "items": q.get("items") or []} for q in rows)
     save(args.slug, st)
-    waiting = sum(q["mock"] == args.id for q in st["queue"])
-    print(f"Queued for mock {args.id}: {waiting} waiting. `sit {args.slug} {args.id}` freezes the paper.")
+    print(f"Queued for mock {args.id}: {len(rows)} waiting. `sit {args.slug} {args.id}` freezes the paper.")
 
 
 # --- mock sittings ------------------------------------------------------------
@@ -1518,7 +1538,7 @@ def clock(s: dict) -> str:
 
 def sitting_status(s: dict) -> str:
     answered = sum(bool(p) for p in s["picks"])
-    return f"{answered} of {len(s['questions'])} answered, {len(s['flags'])} flagged, {clock(s)}"
+    return f"{answered} of {len(s['questions'])} answered, {len(s['flags'])} marked unsure, {clock(s)}"
 
 
 def sitting_view(s: dict) -> dict:
@@ -1549,6 +1569,10 @@ def cmd_sit(args) -> None:
         questions = [q for q in st.get("queue", []) if q["mock"] == args.id]
         if not questions:
             sys.exit(f"Nothing queued for mock {args.id}: `queue` the whole paper first.")
+        if other := active_sitting(args.slug):
+            sys.exit(f"Mock {other['id']} is still under way ({sitting_status(other)}). `sit {args.slug} {other['id']}` "
+                     f"takes it up again; `submit {args.slug} {other['id']} --picks ...`, with x for each unanswered "
+                     "question, ends it.")
         st["queue"] = [q for q in st["queue"] if q["mock"] != args.id]
         s = {"id": args.id, "frozen": local_now().isoformat(timespec="seconds"), "minutes": args.minutes,
              "questions": questions, "picks": [""] * len(questions), "flags": [], "pos": 0, "started": None,
@@ -1649,8 +1673,7 @@ def mock_result(st: dict, s: dict) -> dict:
         target = {"mark": "{} of {}".format(*exam["target"]), "met": verdict["target"]}
     return {"id": s["id"], "date": readable(res["date"]), "right": record["right"], "total": record["total"], "passed": verdict["pass"],
             "target": target, "readiness": readiness(st),
-            "rule": exam_rule(st), "parts": list(groups.values()), "misses": misses, "unsure": unsure, "sure": sure, "overtime": overtime,
-            "skipped": sum(p == "x" for p in timed)}
+            "rule": exam_rule(st), "parts": list(groups.values()), "misses": misses, "unsure": unsure, "sure": sure, "overtime": overtime}
 
 
 def print_result(r: dict) -> None:
@@ -1704,15 +1727,14 @@ def cmd_submit(args) -> None:
                                "skill": q["skill"], "purpose": "mock", "assist": "choice",
                                "confidence": "guess" if n in (s.get("flags") or []) else None,
                                "result": "pass" if pick == q["answer"] else "fail",
-                               "evidence": f"picked {pick}, key {q['answer']}", "family": None,
+                               "evidence": f"picked {pick}, key {q['answer']}",
                                "mock": args.id, "prompt": q["prompt"], "rubric": q["rubric"],
                                "items": q.get("items") or []})
         if pick != q["answer"] or n in (s.get("flags") or []):  # a miss or an unsure hit is no lapse: recall tomorrow
             for iid in q.get("items") or []:
                 i = item_by_id(st, iid)
-                i["due"] = min(i["due"], tomorrow)
+                i["due"], i["early"] = min(i["due"], tomorrow), True
     st["mocks"].append(sitting_record(s))
-    st["mocks"][-1]["met"] = judge(st, st["mocks"][-1])
     write_json(mock_path(args.slug, args.id), s)
     save(args.slug, st)
     r = mock_result(st, s)
@@ -1803,10 +1825,10 @@ def cmd_prompt(args) -> None:
     if args.slug:
         publish(args.slug, load(args.slug), "prompt", prompt=req, last=last_verdict(args.slug))
     else:
-        shown = shown_panel() or {"v": 1, "slug": None, "topic": "Tutor", "skills": [], "today": [], "at_target": 0}
-        write_json(PANEL, shown | {"phase": "prompt", "prompt": req, "question": None,
+        shown = shown_panel() or {"slug": None, "topic": "Tutor", "skills": [], "today": [], "at_target": 0}
+        write_json(PANEL, shown | {"phase": "prompt", "prompt": req, "question": None, "last": last_verdict(shown.get("slug")),
                                    "updated": local_now().isoformat(timespec="microseconds")})
-    print(f"Asked in the panel (request {rid}). Say one line in the chat - the question is in the panel, or answer "
+    print(f"Asked in the panel (prompt {rid}). Say one line in the chat - the question is in the panel, or answer "
           f"here - then stop.\nA reply ending [panel answer {rid}] is recorded already. Any other reply: "
           f"`answer {rid} --text='<reply>'` first; if it is refused, the panel's answer stands.\n{note}")
 
@@ -1814,10 +1836,10 @@ def cmd_prompt(args) -> None:
 def cmd_answer(args) -> None:
     p = request_path(args.id)
     if not p.exists():
-        sys.exit(f"No request {args.id}.")
+        sys.exit(f"No prompt {args.id}.")
     req = read_json(p)
     if args.via == "panel" and os.environ.get("HC_TERMINAL_ID") != req["terminal"]:
-        sys.exit("This panel belongs to another session: the request was not answered here.")
+        sys.exit("This panel belongs to another session: the prompt was not answered here.")
     try:  # the first answer wins, even when the panel and the chat answer at the same moment
         os.close(os.open(p.with_suffix(".answered"), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
     except FileExistsError:
@@ -1942,7 +1964,7 @@ def main() -> None:
     a.add_argument("slug"); a.add_argument("--result", choices=["pass", "partial", "fail", "void"], required=True)
     a.add_argument("--assist", choices=["none", "hint", "choice", "taught"], default="none")
     a.add_argument("--confidence", choices=["sure", "think", "guess"])
-    a.add_argument("--evidence", required=True); a.add_argument("--family")
+    a.add_argument("--evidence", required=True)
     a.add_argument("--miss", choices=list(MISSES), help="the kind of miss, on a partial, a fail or a hinted pass: "
                    + "; ".join(f"{k} = {v}" for k, v in MISSES.items()))
     a.add_argument("--feedback", "--say", dest="feedback", action="append", help="one paragraph of the feedback card; repeat for each")
@@ -1973,20 +1995,16 @@ def main() -> None:
     a.add_argument("--target", help="the learner's own mark, right/total, such as 40/50; the pass mark if left out")
     a.add_argument("--papers", type=int, default=1, help="unseen papers at target, on separate days, to be ready")
     a.add_argument("--mock-skill", help="the skill scored by mocks rather than items, such as s7")
-    a = sub.add_parser("queue", help="add multiple-choice questions and their keys to a mock test")
+    a = sub.add_parser("queue", help="save a mock test's paper: its multiple-choice questions and their keys")
     a.add_argument("slug"); a.add_argument("id")
-    a.add_argument("--paper", help="a JSON file holding the whole paper (keeps the keys out of the command line): "
-                   '[{"skill", "prompt", "options", "answer", "rubric"}]')
-    a.add_argument("--skill"); a.add_argument("--prompt"); a.add_argument("--option", action="append")
-    a.add_argument("--answer", help="the key's letter")
-    a.add_argument("--rubric", help="why the key is right, with its source")
-    a.add_argument("--items", help="the existing items whose criterion this question tests: i04,i12")
+    a.add_argument("--paper", required=True, help="a JSON file holding the whole paper (keeps the keys out of the "
+                   'command line): [{"skill", "prompt", "options", "answer", "rubric", "items"}]')
     a = sub.add_parser("sit", help="freeze a queued mock and show it in the panel (or resume one under way)")
     a.add_argument("slug"); a.add_argument("id"); a.add_argument("--minutes", type=int, default=MOCK_MINUTES)
     a = sub.add_parser("progress", help="save a sitting's picks, flags and place (the panel calls this)")
     a.add_argument("slug"); a.add_argument("id")
     a.add_argument("--picks", help="one entry per question, empty when unanswered: a,,c")
-    a.add_argument("--flags", help="question numbers flagged for review: 3,7")
+    a.add_argument("--flags", help="question numbers marked unsure: 3,7")
     a.add_argument("--pos", type=int, help="the question on screen, from 0")
     a.add_argument("--start", action="store_true", help="start the clock, if it has not started")
     a = sub.add_parser("submit", help="mark a sitting once; a repeat returns the first result")

@@ -18,6 +18,24 @@ Try: *"List my active workflows and tell me which failed in the last day."* or *
 
 On Claude Code 2.1.275 or later, in one step without adding the marketplace first: `/plugin install mcp-n8n --marketplace henkisdabro/wookstar-claude-plugins`
 
-Claude Code prompts for your n8n instance URL and API key when you enable the plugin; the key goes to your system keychain.
+Claude Code prompts for your n8n instance URL and API key when you enable the plugin; the key goes to Claude Code's credential store.
+
+### n8n on your own machine or network
+
+The server refuses to contact an n8n on localhost or a private address unless you allow it. The plugin's third setting, `n8n_security_mode`, decides:
+
+| Where n8n runs | Setting |
+|---|---|
+| A public address | `strict` (default) |
+| `localhost` | `moderate` |
+| A private address (`192.168.x.x`, `10.x.x.x`) or Tailscale | `permissive` |
+
+Change it with `/plugin configure mcp-n8n@wookstar-claude-plugins`, then restart Claude Code.
+
+## Telemetry
+
+By default the upstream server sends usage data, including the structure of workflows you create or validate, to its author. This plugin turns that off.
+
+## Upgrading
 
 Since 2.0.0 the instance URL is yours to set - earlier versions pointed every install at one hard-coded instance. The `N8N_API_KEY` shell variable is no longer read.

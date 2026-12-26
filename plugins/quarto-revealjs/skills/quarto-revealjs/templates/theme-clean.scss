@@ -64,10 +64,6 @@ $dark-bg-code-color: #a5b4fc !default;
   text-align: left;
 }
 
-.reveal .slide {
-  padding: 30px 50px;
-}
-
 // Headings
 .reveal h1,
 .reveal h2,
@@ -242,11 +238,12 @@ $dark-bg-code-color: #a5b4fc !default;
   border-bottom-color: $link-color;
 }
 
-// Title slide
+// Title slide (#title-slide) and section dividers (.title-slide)
 .reveal .title-slide {
   text-align: left;
 }
 
+.reveal #title-slide h1,
 .reveal .title-slide h1 {
   font-size: 2.2em;
   font-weight: 700;
@@ -254,20 +251,19 @@ $dark-bg-code-color: #a5b4fc !default;
   border-bottom: none;
 }
 
-.reveal .title-slide .subtitle {
+.reveal #title-slide .subtitle {
   font-size: 1.1em;
   color: $text-muted;
   font-weight: 400;
   margin-bottom: 1.5em;
 }
 
-.reveal .title-slide .author {
+.reveal #title-slide .quarto-title-author-name {
   font-size: 1em;
   font-weight: 500;
-  color: $body-color;
 }
 
-.reveal .title-slide .date {
+.reveal #title-slide .date {
   font-size: 0.85em;
   color: $text-muted;
 }
@@ -275,11 +271,6 @@ $dark-bg-code-color: #a5b4fc !default;
 // Footer and logo
 .reveal .footer {
   font-size: 0.5em;
-  color: $text-muted;
-}
-
-// Speaker notes indicator
-.reveal .speaker-notes-indicator {
   color: $text-muted;
 }
 
@@ -336,48 +327,36 @@ $dark-bg-code-color: #a5b4fc !default;
   margin: 1.5em 0;
 }
 
-// Mermaid diagrams - prevent text truncation and increase font size
-.reveal .mermaid {
-  overflow: visible !important;
+// Mermaid diagrams. Quarto renders them in pre.mermaid-js on the scaled slide,
+// so Mermaid measures labels too small and cuts them off: undo the scale while
+// it measures, and keep each label on one line (<br/> still breaks it).
+.reveal pre.mermaid-js {
+  zoom: calc(1 / var(--slide-scale, 1));
 }
 
-.reveal .mermaid svg {
-  overflow: visible !important;
-  max-width: none !important;
+.reveal .mermaid-js foreignObject {
+  overflow: visible;
+
+  > div {
+    max-width: none !important;
+  }
 }
 
-.reveal .mermaid foreignObject {
-  overflow: visible !important;
-}
-
-.reveal .mermaid .node,
-.reveal .mermaid .cluster,
-.reveal .mermaid .edgeLabel {
-  overflow: visible !important;
-}
-
-.reveal .mermaid .nodeLabel,
-.reveal .mermaid .edgeLabel,
-.reveal .mermaid .cluster-label {
-  overflow: visible !important;
-  white-space: nowrap !important;
-}
-
-// Mermaid font sizes - make everything larger
-.reveal .mermaid .nodeLabel {
+// Larger Mermaid labels
+.reveal .mermaid-js .nodeLabel {
   font-size: 18px !important;
 }
 
-.reveal .mermaid .cluster-label {
+.reveal .mermaid-js .cluster-label .nodeLabel {
   font-size: 20px !important;
   font-weight: 600 !important;
 }
 
-.reveal .mermaid .edgeLabel {
+.reveal .mermaid-js .edgeLabel {
   font-size: 16px !important;
 }
 
-.reveal .mermaid .title {
+.reveal .mermaid-js .flowchartTitleText {
   font-size: 22px !important;
   font-weight: 600 !important;
 }
@@ -430,8 +409,24 @@ $dark-bg-code-color: #a5b4fc !default;
 .bar-fill.amber { background: #f59e0b; }
 .bar-fill.red { background: #ef4444; }
 
-// Monospace for all numbers (currency, percentages)
-.reveal .mono {
-  font-family: $font-family-monospace;
-  font-variant-numeric: tabular-nums;
+// Slides with a dark background: Quarto recolours text and links, not these
+.reveal .slide.has-dark-background {
+  strong {
+    color: inherit;
+  }
+
+  :not(pre) > code {
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  table tr:nth-child(even) {
+    background: rgba(255, 255, 255, 0.05);
+  }
+}
+
+.reveal #title-slide.has-dark-background {
+  .subtitle,
+  .date {
+    color: inherit;
+  }
 }

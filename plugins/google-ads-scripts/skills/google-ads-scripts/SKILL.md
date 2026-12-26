@@ -5,7 +5,7 @@ description: Google Ads Scripts development - JavaScript run inside the Google A
 
 # Google Ads Scripts
 
-JavaScript that runs in Google Ads (Tools > Bulk actions > Scripts) on the Google Ads API. Selector conditions and reports use GAQL field names (`campaign.status`, `ad_group_criterion.quality_info.quality_score`, `metrics.cost_micros`); Google picks the API version, so scripts do not pin one.
+JavaScript that runs in Google Ads (Tools > Bulk actions > Scripts) on the Google Ads API. Selector conditions and reports use GAQL field names (`campaign.status`, `ad_group_criterion.quality_info.quality_score`, `metrics.cost_micros`); Google picks the API version, so leave it unpinned unless a query needs a specific one (`apiVersion`).
 
 ## Steps
 
@@ -34,21 +34,22 @@ function main() {
     .forDateRange('LAST_30_DAYS')
     .get();
 
-  let count = 0;
+  const toPause = [];
   while (keywords.hasNext()) {
     const keyword = keywords.next();
     Logger.log(`${DRY_RUN ? '[dry run] ' : ''}Pause ${keyword.getText()} (QS ${keyword.getQualityScore()})`);
-    if (!DRY_RUN) keyword.pause();
-    count++;
+    toPause.push(keyword);
   }
-  Logger.log(`${count} keywords matched`);
+
+  if (!DRY_RUN) toPause.forEach(keyword => keyword.pause());
+  Logger.log(`${toPause.length} keywords matched`);
 }
 ```
 
 ## Gotchas
 
 - **Removed since 14 July 2025:** `AdsApp.AdCustomizerSource`, `newAdCustomizerSourceBuilder()` and `withOnlyLegacy()` on extension selectors throw sunset errors - replacements are under "Removed features" in [references/ads-api-reference.md](references/ads-api-reference.md).
-- **No campaign creation** from scripts - use Bulk Uploads or the Google Ads API. Expanded Text Ads cannot be created; build Responsive Search Ads.
+- **No campaign builder** - create campaigns with `AdsApp.mutate` / `AdsApp.mutateAll` operations or Bulk Uploads. Expanded Text Ads cannot be created; build Responsive Search Ads.
 - **No `getMaxCpc` / `setMaxCpc` / `getReturnOnAdSpend`.** Bids go through `entity.bidding().getCpc()` / `setCpc()`, and ROAS is `metrics.conversions_value / (metrics.cost_micros / 1e6)` from GAQL. Keyword CPC bids only bite under manual CPC.
 - **`AdsApp.search` rows are lowerCamelCase** (`row.metrics.costMicros`) even though the query is snake_case; int64 values may be strings, so wrap in `Number()`.
 - **Spreadsheets:** there is no active spreadsheet - open by URL or ID. Logs view under the script's run history; output past 100 KB is truncated.
@@ -60,7 +61,7 @@ function main() {
 ## References
 
 - [references/ads-api-reference.md](references/ads-api-reference.md) - read when you need a method signature, a GAQL field prefix for a selector, targeting/bid-modifier calls, manager-account patterns, or the limits table.
-- [references/examples.md](references/examples.md) - read when building a keyword pauser, ROAS bid adjuster or Sheets performance export from scratch.
+- [references/examples.md](references/examples.md) - read when building a ROAS bid adjuster or Sheets performance export from scratch.
 - [references/patterns.md](references/patterns.md) - read when adding day-of-week budget changes or quality-score alerting.
 - [references/best-practices.md](references/best-practices.md) - read when reviewing an existing script for filtering, error handling, unit or audit-log problems.
-- `assets/bid-manager-template.js` and `assets/campaign-optimizer-template.js` - copy as the starting point for a keyword bid manager or campaign budget optimiser; both default to dry run.
+- `assets/bid-manager-template.js` and `assets/campaign-optimizer-template.js` - copy as the starting point for a keyword bid manager or a Search and Display campaign budget optimiser; both default to dry run.

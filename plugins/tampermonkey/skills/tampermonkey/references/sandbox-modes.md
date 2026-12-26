@@ -278,9 +278,6 @@ In Tampermonkey settings, you can configure how scripts are injected:
 ## Detecting the Current Context
 
 ```javascript
-// Check if in isolated world
-const isIsolated = typeof cloneInto !== 'undefined';
-
 // Check sandbox mode from GM_info
 console.log('Sandbox mode:', GM_info.sandboxMode);
 // Values: 'js', 'raw', 'dom'

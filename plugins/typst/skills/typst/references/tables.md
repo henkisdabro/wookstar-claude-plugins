@@ -187,9 +187,9 @@ Complete guide to creating and styling tables in Typst.
 #table(
   columns: 3,
   table.header([Item], [Price], [Qty]),
-  [Apple], [$1], [5],
-  [Banana], [$2], [3],
-  table.footer([Total], [], [$11]),
+  [Apple], [\$1], [5],
+  [Banana], [\$2], [3],
+  table.footer([Total], [], [\$11]),
 )
 ```
 
@@ -230,12 +230,16 @@ Complete guide to creating and styling tables in Typst.
 )
 
 // Full styling
-table.cell(
-  fill: blue.lighten(90%),
-  align: center,
-  inset: 15pt,
-  stroke: 2pt + blue,
-)[Styled Cell]
+#table(
+  columns: 2,
+  [Normal],
+  table.cell(
+    fill: blue.lighten(90%),
+    align: center,
+    inset: 15pt,
+    stroke: 2pt + blue,
+  )[Styled Cell],
+)
 ```
 
 ## Horizontal and Vertical Lines
@@ -255,8 +259,14 @@ table.cell(
 )
 
 // Styled lines
-table.hline(stroke: 2pt + red)
-table.vline(stroke: blue, start: 1, end: 3)
+#table(
+  columns: 2,
+  table.vline(x: 1, stroke: blue, start: 1, end: 3),
+  [A], [B],
+  table.hline(stroke: 2pt + red),
+  [C], [D],
+  [E], [F],
+)
 ```
 
 ## Table Styling with Show Rules
@@ -288,12 +298,9 @@ table.vline(stroke: blue, start: 1, end: 3)
     stroke: none,
     inset: (x: 8pt, y: 6pt),
     align: (x, _) => if x == 0 { left } else { right },
+    fill: (_, y) => if y == 0 { navy },
   )
-  show table.cell.where(y: 0): set text(weight: "bold")
-  show table.cell.where(y: 0): it => {
-    set text(fill: white)
-    rect(fill: navy, inset: 0pt, outset: (x: 8pt, y: 6pt), it)
-  }
+  show table.cell.where(y: 0): set text(weight: "bold", fill: white)
 
   table(..args)
 }
@@ -308,17 +315,16 @@ table.vline(stroke: blue, start: 1, end: 3)
 
 ## Styling Header Cells
 
-`show table.header: it => { set text(...); upper(it) }` does not reliably restyle header content: a `set` rule inside a transformational show rule only affects content created in that scope, not the content passed in as `it`.
+Show rules on `table.header` do not restyle the header text. Match the cells of the first row instead:
 
 ```typst
-// Does NOT restyle the header text
-show table.header: it => {
+#show table.cell.where(y: 0): it => {
   set text(size: 8pt, fill: gray)
   upper(it)
 }
 ```
 
-Style the cells explicitly with a helper instead. The same helper works for the label column of a key-value table:
+To style single cells, or the label column of a key-value table, use a helper:
 
 ```typst
 #let hdr(content) = text(size: 8pt, weight: "bold", fill: gray.darken(40%))[#upper(content)]
@@ -445,7 +451,7 @@ As shown in @tbl:sample, the results...
 #table(
   columns: 3,
   [Name], [Age], [City],
-  ..data.flatten(),
+  ..data.flatten().map(str),  // cells take text, not integers
 )
 
 // From dictionary array

@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "pypdf>=5",
+#     "pypdf[crypto]>=7.4",
 # ]
 # ///
 """
@@ -14,8 +14,8 @@ Usage:
 data.json maps field names to values:
     {"full_name": "John Doe", "agree_to_terms": true, "country": "Canada"}
 
-Booleans are converted to checkbox values ("/Yes" / "/Off"). All other
-values are written as strings.
+Booleans are converted to checkbox values ("/Yes" / "/Off"). A null leaves
+the field as it is. All other values are written as strings.
 
 Exit codes:
     0 - Success
@@ -34,9 +34,15 @@ from typing import Any, Dict, List
 
 try:
     from pypdf import PdfReader, PdfWriter
+    from pypdf.errors import PdfReadError
+    from pypdf.generic import ArrayObject, NameObject, TextStringObject
 except ImportError:
     print(f"Error: pypdf not installed. Run this script with: uv run {__file__}", file=sys.stderr)
     sys.exit(3)
+
+from analyze_form import describe_fields
+from form_fields import choice_options, form_fields, remove_xfa, set_fields_readonly
+from validate_form import validate
 
 logging.basicConfig(
     level=logging.INFO,
@@ -61,31 +67,60 @@ def normalise_values(data: Dict[str, Any]) -> Dict[str, str]:
     for name, value in data.items():
         if isinstance(value, bool):
             normalised[name] = '/Yes' if value else '/Off'
-        else:
+        elif value is not None:
             normalised[name] = str(value)
     return normalised
 
 
-def validate_data(reader: PdfReader, data: Dict[str, Any]) -> List[str]:
-    """Check data against the form's actual fields before filling."""
-    errors = []
-    fields = reader.get_fields() or {}
+def write_values(writer: PdfWriter, values: Dict[str, str]) -> List[str]:
+    """Write each value to the fields with exactly that full name. Returns the names written."""
+    by_key, targets, beyond_font = {}, [], []
+    for number, (name, field) in enumerate(form_fields(writer)):
+        if name not in values:
+            continue
+        # pypdf ignores a type held by the parent field, so copy it (and the flags) down.
+        for attribute in ('/FT', '/Ff'):
+            if attribute not in field and field.get_inherited(attribute) is not None:
+                field[NameObject(attribute)] = field.get_inherited(attribute)
 
-    for name in data:
-        if name not in fields:
-            errors.append(f"Unknown field: {name}")
+        # pypdf also matches on the last part of a name, so `name` would fill `spouse.name`
+        # as well. A temporary mapping name (/TM) gives each field a key of its own.
+        original = {key: field.raw_get(key) for key in ('/TM', '/Opt') if key in field}
+        key = f'\0{number}'
+        field[NameObject('/TM')] = TextStringObject(key)
+        labels = {}
+        if field.get('/FT') == '/Ch':
+            # pypdf draws what it is given, so give it the labels and store the value after.
+            labels = dict(choice_options(field))
+            field[NameObject('/Opt')] = ArrayObject(TextStringObject(t) for t in labels.values())
+        by_key[key] = labels.get(values[name], values[name])
+        targets.append((name, field, original))
+        if not _in_form_fonts(by_key[key]):
+            beyond_font.append(name)
 
-    for name, field in fields.items():
-        flags = field.get('/Ff', 0) or 0
-        if flags & 2 and not str(data.get(name, '') or ''):
-            errors.append(f"Missing required field: {name}")
+    # auto_regenerate asks the viewer to redraw the fields with a font of its own.
+    writer.update_page_form_field_values(None, by_key, auto_regenerate=bool(beyond_font))
+    if beyond_font:
+        logger.warning(f"Letters outside the usual form fonts in: {', '.join(beyond_font)}. "
+                       "A viewer that does not redraw fields shows them as '?' - check the page by eye")
 
-        max_len = field.get('/MaxLen')
-        value = data.get(name)
-        if value is not None and max_len and len(str(value)) > int(max_len):
-            errors.append(f"Field {name} exceeds max length {max_len}")
+    for name, field, original in targets:
+        for key in ('/TM', '/Opt'):
+            field.pop(key, None)
+        for key, value in original.items():
+            field[NameObject(key)] = value
+        if field.get('/FT') == '/Ch':
+            field[NameObject('/V')] = TextStringObject(values[name])
+    return [name for name, _, _ in targets]
 
-    return errors
+
+def _in_form_fonts(text: str) -> bool:
+    """Whether Windows-1252, the usual encoding of form fonts, has every character."""
+    try:
+        text.encode('cp1252')
+        return True
+    except UnicodeEncodeError:
+        return False
 
 
 def fill_form(input_path: Path, data: Dict[str, Any], output_path: Path,
@@ -93,38 +128,28 @@ def fill_form(input_path: Path, data: Dict[str, Any], output_path: Path,
     """Fill the form and write the result. Returns the number of fields written."""
     reader = PdfReader(str(input_path))
 
-    if not (reader.get_fields() or {}):
+    if not form_fields(reader):
         raise ValueError(f"PDF has no form fields: {input_path}")
 
     writer = PdfWriter()
     writer.append(reader)
 
     values = normalise_values(data)
-    for page in writer.pages:
-        writer.update_page_form_field_values(page, values, auto_regenerate=False)
+    written = set(write_values(writer, values))
+    for name in values:
+        if name not in written:
+            logger.warning(f"Not written, no page has a field named {name}")
+
+    if remove_xfa(writer):
+        logger.warning("XFA data removed: the form also held an XFA copy without the new values")
 
     if flatten:
-        _set_fields_readonly(writer)
+        set_fields_readonly(writer)
 
     with open(output_path, 'wb') as f:
         writer.write(f)
 
-    return len(values)
-
-
-def _set_fields_readonly(writer: PdfWriter) -> None:
-    """Set the read-only flag on every form field (bit 1 of /Ff)."""
-    from pypdf.generic import NameObject, NumberObject
-
-    root = writer._root_object
-    acro_form = root.get('/AcroForm')
-    if acro_form is None:
-        return
-
-    for field_ref in acro_form.get('/Fields', []):
-        field = field_ref.get_object()
-        flags = int(field.get('/Ff', 0) or 0)
-        field[NameObject('/Ff')] = NumberObject(flags | 1)
+    return len(written)
 
 
 def main() -> int:
@@ -171,7 +196,7 @@ Exit codes:
         data = load_data(data_path)
 
         if args.validate:
-            errors = validate_data(PdfReader(str(input_path)), data)
+            errors = validate(data, describe_fields(PdfReader(str(input_path))))
             if errors:
                 print("Validation errors:", file=sys.stderr)
                 for error in errors:
@@ -190,7 +215,7 @@ Exit codes:
         logger.error(f"Invalid JSON in {data_path}: {e}")
         return 2
 
-    except ValueError as e:
+    except (ValueError, PdfReadError) as e:
         logger.error(f"Invalid input: {e}")
         return 2
 

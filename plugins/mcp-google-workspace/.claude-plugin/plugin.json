@@ -5,7 +5,7 @@
     "name": "henkisdabro",
     "email": "whom-wealthy.2z@icloud.com"
   },
-  "version": "3.0.0",
+  "version": "3.0.1",
   "userConfig": {
     "google_oauth_client_id": {
       "type": "string",

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 // End-to-end exercise of the plugin's PostToolUse hook: feed it a Write-tool
-// JSON payload, expect it to launch a server, record state files, and reuse
+// JSON payload, expect it to launch a server, record its state file, and reuse
 // the live server (without relaunching) on a second invocation.
 //
 // MESSAGE_NO_OPEN=1 is passed through the hook's inherited env so serve.ts
@@ -26,15 +26,24 @@ Best,
 Test
 `;
 
-async function runHook(projectDir: string, fragmentPath: string, remote = "0"): Promise<number> {
+async function runHook(projectDir: string, fragmentPath: string, env: Record<string, string> = {}, args: string[] = []): Promise<number> {
   const input = JSON.stringify({ tool_input: { file_path: fragmentPath } });
-  const proc = Bun.spawn(["bun", "run", HOOK], {
-    env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir, MESSAGE_NO_OPEN: "1", MESSAGE_REMOTE: remote, MESSAGE_TAILNET: "0" },
-    stdin: Buffer.from(input),
+  const proc = Bun.spawn(["bun", "run", HOOK, ...args], {
+    env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir, MESSAGE_NO_OPEN: "1", MESSAGE_REMOTE: "0", MESSAGE_TAILNET: "0", ...env },
+    stdin: args.length ? "ignore" : Buffer.from(input),
     stdout: "ignore",
     stderr: "ignore",
   });
   return proc.exited;
+}
+
+const stateFile = (projectDir: string, fragment: string) => `${projectDir}/.claude/.message-previews${fragment}.txt`;
+
+// What SKILL.md step 3 prints for a fragment: the URL, then any note.
+function readState(projectDir: string, fragment: string): { url: string; note: string } {
+  const text = readFileSync(stateFile(projectDir, fragment), "utf8");
+  const [first, ...rest] = text.trimEnd().split("\n");
+  return first.startsWith("http") ? { url: first, note: rest.join("\n") } : { url: "", note: text.trimEnd() };
 }
 
 function killServerOnPort(url: string): void {
@@ -60,9 +69,8 @@ describe("auto-serve-fragment hook", () => {
       try {
         // First fire: cold start - must launch and record a URL.
         expect(await runHook(projectDir, fragment)).toBe(0);
-        const latestFile = join(projectDir, ".claude", ".message-preview-url");
-        expect(existsSync(latestFile)).toBe(true);
-        url = readFileSync(latestFile, "utf8").trim();
+        const first = readState(projectDir, fragment);
+        url = first.url;
         expect(url).toStartWith("http://127.0.0.1:");
 
         // The server must answer the /check-modified contract the hook's own
@@ -74,16 +82,12 @@ describe("auto-serve-fragment hook", () => {
 
         // Second fire: must reuse the live server (same URL, no relaunch).
         expect(await runHook(projectDir, fragment)).toBe(0);
-        expect(readFileSync(latestFile, "utf8").trim()).toBe(url);
+        // A local session has no note under the URL.
+        expect(readState(projectDir, fragment)).toEqual({ url, note: "" });
 
-        // A local session leaves no remote note behind.
-        expect(existsSync(join(projectDir, ".claude", ".message-preview-note"))).toBe(false);
-
-        // Previews map keys by absolute fragment path.
-        const previews = JSON.parse(
-          readFileSync(join(projectDir, ".claude", ".message-previews.json"), "utf8"),
-        );
-        expect(previews[fragment]).toBe(url);
+        // By hand, with the path as an argument (SKILL.md, "Preview died").
+        expect(await runHook(projectDir, "", {}, [fragment])).toBe(0);
+        expect(readState(projectDir, fragment).url).toBe(url);
       } finally {
         if (url) killServerOnPort(url);
         await rm(projectDir, { recursive: true, force: true });
@@ -100,15 +104,14 @@ describe("auto-serve-fragment hook", () => {
       const b = join(projectDir, "b.fragment.md");
       await Bun.write(a, FRAGMENT_CONTENT);
       await Bun.write(b, FRAGMENT_CONTENT);
-      const latestFile = join(projectDir, ".claude", ".message-preview-url");
       const urls: string[] = [];
       try {
         expect(await runHook(projectDir, a)).toBe(0);
-        urls.push(readFileSync(latestFile, "utf8").trim());
+        urls.push(readState(projectDir, a).url);
         // b's record points at the port a's server now holds.
-        await Bun.write(join(projectDir, ".claude", ".message-previews.json"), JSON.stringify({ [b]: urls[0] }));
+        await Bun.write(stateFile(projectDir, b), urls[0] + "\n");
         expect(await runHook(projectDir, b)).toBe(0);
-        urls.push(readFileSync(latestFile, "utf8").trim());
+        urls.push(readState(projectDir, b).url);
         expect(urls[1]).toStartWith("http://127.0.0.1:");
         expect(urls[1]).not.toBe(urls[0]);
       } finally {
@@ -120,25 +123,92 @@ describe("auto-serve-fragment hook", () => {
   );
 
   test.skipIf(!existsSync(HOOK) || process.platform === "win32")(
-    "a draft that fails to build clears the URL file at once and notes the error",
+    "a first draft that fails to build is noted at once, without a URL",
     async () => {
       const projectDir = await mkdtemp(join(tmpdir(), "hook-e2e-fail-"));
       const fragment = join(projectDir, "bad.fragment.md");
       await Bun.write(fragment, "---\nsubject: No recipient\n---\n\nBody\n");
-      const latestFile = join(projectDir, ".claude", ".message-preview-url");
-      await mkdir(join(projectDir, ".claude"), { recursive: true });
-      await Bun.write(latestFile, "http://127.0.0.1:1/\n");
       try {
         const started = Date.now();
         expect(await runHook(projectDir, fragment)).toBe(0);
-        expect(existsSync(latestFile)).toBe(false);
         // A build error ends the wait, rather than the 10 s start deadline.
         expect(Date.now() - started).toBeLessThan(8000);
         // The note carries the error, so the agent can fix the fragment.
-        const note = readFileSync(join(projectDir, ".claude", ".message-preview-note"), "utf8");
-        expect(note).toStartWith("Build error: ");
-        expect(note).toContain("to");
+        expect(readState(projectDir, fragment)).toEqual({ url: "", note: "Build error: Missing required field: to" });
       } finally {
+        await rm(projectDir, { recursive: true, force: true });
+      }
+    },
+    60_000,
+  );
+
+  test.skipIf(!existsSync(HOOK) || process.platform === "win32")(
+    "an edit that breaks a live draft is noted under its URL, and gone once fixed",
+    async () => {
+      const projectDir = await mkdtemp(join(tmpdir(), "hook-e2e-break-"));
+      const fragment = join(projectDir, "live.fragment.md");
+      let url = "";
+      try {
+        await Bun.write(fragment, FRAGMENT_CONTENT);
+        expect(await runHook(projectDir, fragment)).toBe(0);
+        url = readState(projectDir, fragment).url;
+        // At once after the write, as Claude Code runs it.
+        await Bun.write(fragment, FRAGMENT_CONTENT.replace("Hello", "Hello \u2014"));
+        expect(await runHook(projectDir, fragment)).toBe(0);
+        expect(readState(projectDir, fragment)).toEqual({ url, note: 'Build error: Em/en dash in body - replace with " - "' });
+        await Bun.write(fragment, FRAGMENT_CONTENT);
+        expect(await runHook(projectDir, fragment)).toBe(0);
+        expect(readState(projectDir, fragment)).toEqual({ url, note: "" });
+      } finally {
+        if (url) killServerOnPort(url);
+        await rm(projectDir, { recursive: true, force: true });
+      }
+    },
+    60_000,
+  );
+
+  test.skipIf(!existsSync(HOOK) || process.platform === "win32")(
+    "drafts served at the same moment each keep their own link, also under one name in two folders",
+    async () => {
+      const projectDir = await mkdtemp(join(tmpdir(), "hook-e2e-many-"));
+      const drafts = ["a", "b", "one/reply", "two/reply"].map((n) => join(projectDir, `${n}.fragment.md`));
+      let urls: string[] = [];
+      try {
+        await Promise.all(drafts.map((d) => Bun.write(d, FRAGMENT_CONTENT)));
+        await Promise.all(drafts.map((d) => runHook(projectDir, d)));
+        urls = drafts.map((d) => readState(projectDir, d).url);
+        const served = await Promise.all(urls.map(async (u) =>
+          ((await (await fetch(u + "check-modified")).json()) as { fragment: string }).fragment));
+        expect(served).toEqual(drafts);
+      } finally {
+        for (const u of urls) if (u) killServerOnPort(u);
+        await rm(projectDir, { recursive: true, force: true });
+      }
+    },
+    60_000,
+  );
+
+  test.skipIf(!existsSync(HOOK) || process.platform === "win32")(
+    "a server too busy to answer at once is kept, not replaced",
+    async () => {
+      const projectDir = await mkdtemp(join(tmpdir(), "hook-e2e-busy-"));
+      const fragment = join(projectDir, "busy.fragment.md");
+      await Bun.write(fragment, FRAGMENT_CONTENT);
+      // Answers for this draft, but the first time only after 1.5 s.
+      let asked = 0;
+      const busy = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch() {
+        if (asked++ === 0) await Bun.sleep(1500);
+        return Response.json({ mtime: 1, source: Number.MAX_SAFE_INTEGER, error: null, remote: null, fragment });
+      } });
+      const url = `http://127.0.0.1:${busy.port}/`;
+      try {
+        await Bun.write(stateFile(projectDir, fragment), url + "\n");
+        expect(await runHook(projectDir, fragment)).toBe(0);
+        const after = readState(projectDir, fragment).url;
+        if (after !== url) killServerOnPort(after);
+        expect(after).toBe(url);
+      } finally {
+        busy.stop(true);
         await rm(projectDir, { recursive: true, force: true });
       }
     },
@@ -151,19 +221,17 @@ describe("auto-serve-fragment hook", () => {
       const projectDir = await mkdtemp(join(tmpdir(), "hook-e2e-remote-"));
       const fragment = join(projectDir, "2026-01-01_test_remote.fragment.md");
       await Bun.write(fragment, FRAGMENT_CONTENT);
-      const noteFile = join(projectDir, ".claude", ".message-preview-note");
       let url = "";
       try {
-        expect(await runHook(projectDir, fragment, "1")).toBe(0);
-        url = readFileSync(join(projectDir, ".claude", ".message-preview-url"), "utf8").trim();
-        // The URL file stays a bare URL; the note is its own file.
+        expect(await runHook(projectDir, fragment, { MESSAGE_REMOTE: "1" })).toBe(0);
+        const { url: first, note } = readState(projectDir, fragment);
+        url = first;
         expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
-        const note = readFileSync(noteFile, "utf8");
         expect(note).toStartWith("remote-preview: on");
         expect(note).toContain(`:127.0.0.1:${new URL(url).port} <ssh-host>`);
 
-        expect(await runHook(projectDir, fragment, "1")).toBe(0);
-        expect(readFileSync(noteFile, "utf8")).toBe(note);
+        expect(await runHook(projectDir, fragment, { MESSAGE_REMOTE: "1" })).toBe(0);
+        expect(readState(projectDir, fragment)).toEqual({ url, note });
       } finally {
         if (url) killServerOnPort(url);
         await rm(projectDir, { recursive: true, force: true });
@@ -176,7 +244,7 @@ describe("auto-serve-fragment hook", () => {
     const projectDir = await mkdtemp(join(tmpdir(), "hook-e2e-skip-"));
     try {
       expect(await runHook(projectDir, join(projectDir, "notes.md"))).toBe(0);
-      expect(existsSync(join(projectDir, ".claude", ".message-preview-url"))).toBe(false);
+      expect(existsSync(join(projectDir, ".claude"))).toBe(false);
     } finally {
       await rm(projectDir, { recursive: true, force: true });
     }

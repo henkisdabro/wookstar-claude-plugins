@@ -51,6 +51,31 @@ describe("images in a draft", () => {
     });
   });
 
+  test("a file name with an apostrophe, and a path with spaces in angle brackets, embed", async () => {
+    await inDir(async (dir) => {
+      await writeFile(join(dir, "Sam's shot.png"), Buffer.from(PX, "base64"));
+      await writeFile(join(dir, "d.fragment.md"), FRONT + "![a](<Sam's shot.png>)\n");
+      expect((await build(join(dir, "d.fragment.md"))).rawBody).toContain(`src="data:image/png;base64,${PX}"`);
+    });
+  });
+
+  test("a bare space in the path is a build error that says how to write it", async () => {
+    await inDir(async (dir) => {
+      await writeFile(join(dir, "d.fragment.md"), FRONT + "![shot](Screenshot 2026-12-24 at 10.15.30.png)\n");
+      await expect(build(join(dir, "d.fragment.md"))).rejects.toThrow(
+        "Image path with a space: Screenshot 2026-12-24 at 10.15.30.png - put it in angle brackets: ![alt](<Screenshot 2026-12-24 at 10.15.30.png>)");
+      await writeFile(join(dir, "d.fragment.md"), FRONT + "Write `![shot](my shot.png)` like this\n");
+      expect((await build(join(dir, "d.fragment.md"))).rawBody).toContain("my shot.png");
+    });
+  });
+
+  test("a raw <img> is embedded whatever its case and quotes", async () => {
+    await inDir(async (dir) => {
+      await writeFile(join(dir, "a.png"), Buffer.from(PX, "base64"));
+      expect((await embedImages("<IMG SRC='a.png'>", dir)).html).toBe(`<IMG src="data:image/png;base64,${PX}" width="1">`);
+    });
+  });
+
   test("a hosted image is left as a link", async () => {
     const r = await embedImages('<p><img src="https://example.com/a.png" alt="a"></p>', "/nowhere");
     expect(r.html).toBe('<p><img src="https://example.com/a.png" alt="a"></p>');

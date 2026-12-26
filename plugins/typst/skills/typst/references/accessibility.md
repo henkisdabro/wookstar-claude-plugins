@@ -132,11 +132,15 @@ For complex positioning, ensure logical flow:
 
 ```typst
 #figure(
-  image("chart.png"),
+  image(
+    "chart.png",
+    alt: "Bar chart showing sales increasing from 100 units in Q1 2023 to 450 units in Q4 2024, with steady quarterly growth.",
+  ),
   caption: [Sales growth 2023-2024],
-  alt: "Bar chart showing sales increasing from 100 units in Q1 2023 to 450 units in Q4 2024, with steady quarterly growth.",
 )
 ```
+
+Set `alt` on the image, not on the figure: HTML export drops a figure's `alt`. Use the figure's `alt` only when it holds drawn shapes instead of an image.
 
 ### Equation Alt Text
 
@@ -221,9 +225,12 @@ For complex table structures:
 
 ```typst
 #figure(
-  image("diagram.svg", width: 80%),
+  image(
+    "diagram.svg",
+    width: 80%,
+    alt: "Detailed description of the diagram for screen readers",
+  ),
   caption: [System architecture overview],
-  alt: "Detailed description of the diagram for screen readers",
 ) <fig:architecture>
 
 See @fig:architecture for the system design.
@@ -298,7 +305,8 @@ Language settings affect:
 - Screen reader pronunciation
 - Hyphenation rules
 - Smart quotes style
-- Date/number formatting
+
+Dates and numbers do not change: month and weekday names are always English.
 
 ## Links
 
@@ -315,6 +323,8 @@ Visit the #link("https://typst.app")[Typst documentation] for more info.
 ### Internal Links
 
 ```typst
+#set heading(numbering: "1.")  // @intro needs a numbered heading
+
 = Introduction <intro>
 
 See the @intro for background.
@@ -325,8 +335,10 @@ See the @intro for background.
 For full accessibility compliance:
 
 ```typst
-// Required in-document settings
+// Required: the export fails without a title
 #set document(title: [Document Title])
+
+// Always set it: the export does not check, and marks the file as English
 #set text(lang: "en")
 
 // Use semantic elements throughout
@@ -374,7 +386,7 @@ typst compile --pdf-standard a-2a,ua-1 document.typ
 
 | Issue | Solution |
 |-------|----------|
-| Unlabeled image | Add `alt` parameter |
+| Unlabeled image | Add `alt` to the `image` call |
 | Missing language | Set `#set text(lang: "en")` |
 | No document title | Set `#set document(title: [...])` |
 | Untagged content | Use semantic elements |

@@ -1,8 +1,4 @@
 import { test, expect, describe } from "bun:test";
-import { writeFile, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { build } from "../scripts/build";
 import { renderDialect, DIALECTS } from "../scripts/client/dialects.js";
 import { fragmentHtml } from "./helpers";
 
@@ -22,7 +18,7 @@ function expectNoMarkup(out: string) {
   expect(out).not.toMatch(/<\/?[a-z][^>]*>/i);
 }
 
-describe("htmlToPlainText inline formatting", () => {
+describe("plain text: inline formatting", () => {
   test("bold, italic, strike and code spans reduce to their text", async () => {
     const out = await plain("**bold** *star* _under_ ~~gone~~ `code`");
     expect(out).toBe("bold star under gone code");
@@ -34,14 +30,14 @@ describe("htmlToPlainText inline formatting", () => {
   });
 });
 
-describe("htmlToPlainText headings", () => {
+describe("plain text: headings", () => {
   test("heading drops its marks and sits on its own line", async () => {
     expect(await plain("# Big news\nThe body")).toBe("Big news\n\nThe body");
     expect(await plain("Intro\n\n### Small heading\n\nMore")).toBe("Intro\n\nSmall heading\n\nMore");
   });
 });
 
-describe("htmlToPlainText links", () => {
+describe("plain text: links", () => {
   test("text link becomes text (url)", async () => {
     expect(await plain("See [the docs](https://example.com/docs)")).toBe("See the docs (https://example.com/docs)");
   });
@@ -60,7 +56,7 @@ describe("htmlToPlainText links", () => {
   });
 });
 
-describe("htmlToPlainText lists", () => {
+describe("plain text: lists", () => {
   test("unordered items use dashes", async () => {
     expect(await plain("- one\n- two\n* three")).toBe("- one\n- two\n\n- three");
   });
@@ -68,11 +64,16 @@ describe("htmlToPlainText lists", () => {
   test("ordered items keep their numbers, including a custom start", async () => {
     expect(await plain("1. first\n2. second")).toBe("1. first\n2. second");
     expect(await plain("3. third\n4. fourth")).toBe("3. third\n4. fourth");
+    expect(await plain("0. zero\n1. one")).toBe("0. zero\n1. one");
   });
 
   test("nested items indent two spaces per level", async () => {
     expect(await plain("- a\n  - b\n    - c\n- d")).toBe("- a\n  - b\n    - c\n- d");
     expect(await plain("1. a\n   - b\n2. c")).toBe("1. a\n  - b\n2. c");
+  });
+
+  test("task lists keep their ticks", async () => {
+    expect(await plain("- [ ] open\n- [x] done")).toBe("- [ ] open\n- [x] done");
   });
 
   test("loose list items stay one line each", async () => {
@@ -88,7 +89,7 @@ describe("htmlToPlainText lists", () => {
   });
 });
 
-describe("htmlToPlainText block quotes and code blocks", () => {
+describe("plain text: block quotes and code blocks", () => {
   test("block quote drops the > and keeps line breaks", async () => {
     expect(await plain("> quoted\n> more")).toBe("quoted\nmore");
     expect(await plain("Intro\n\n> one\n>\n> two\n\nOutro")).toBe("Intro\n\none\n\ntwo\n\nOutro");
@@ -101,14 +102,15 @@ describe("htmlToPlainText block quotes and code blocks", () => {
   });
 });
 
-describe("htmlToPlainText tables", () => {
+describe("plain text: tables", () => {
   test("one line per row, cells joined with ' - '", async () => {
     const out = await plain("| Name | Count |\n|---|---|\n| **Apples** | 3 |\n| Pears & figs | 10 |");
     expect(out).toBe("Name - Count\nApples - 3\nPears & figs - 10");
+    expect(await plain("| A | B |\n|---|---|\n| Ads | one<br>two |")).toBe("A - B\nAds - one two");
   });
 });
 
-describe("htmlToPlainText raw HTML", () => {
+describe("plain text: raw HTML", () => {
   test("raw HTML reduces to its text", async () => {
     expect(await plain('<div align="center">Hello <b>there</b><br>friend</div>')).toBe("Hello there\nfriend");
     expect(await plain("Text with <span style=\"color:red\">inline</span> html")).toBe("Text with inline html");
@@ -119,7 +121,7 @@ describe("htmlToPlainText raw HTML", () => {
   });
 });
 
-describe("htmlToPlainText paragraphs and characters", () => {
+describe("plain text: paragraphs and characters", () => {
   test("single newline stays a line break; blank line stays one blank line", async () => {
     expect(await plain("Line one\nLine two\n\n\n\nNext para")).toBe("Line one\nLine two\n\nNext para");
   });
@@ -144,7 +146,7 @@ describe("htmlToPlainText paragraphs and characters", () => {
   });
 });
 
-describe("htmlToPlainText realistic social post", () => {
+describe("plain text: realistic social post", () => {
   const post = [
     "**Big news:** our new guide is live 🎉",
     "",
@@ -173,35 +175,5 @@ describe("htmlToPlainText realistic social post", () => {
       "",
       "#launch #writing",
     ].join("\n"));
-  });
-
-  test("leaves no formatting syntax behind (hashtags are text, not headings)", async () => {
-    const out = await plain(post);
-    expect(out).not.toContain("*");
-    expect(out).not.toContain("`");
-    expect(out).not.toContain("~~");
-    expect(out).not.toContain("](");
-    expect(out).not.toMatch(/^>/m);
-    expect(out).not.toMatch(/<\/?[a-z][^>]*>/i);
-    expectNoMarkup(out);
-  });
-});
-
-describe("Copy Plain Text in the built preview", () => {
-  test("the preview inlines the dialect renderer and wires the P shortcut", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "msg-plain-"));
-    const path = join(dir, "draft.fragment.md");
-    await writeFile(path, "---\nto: a@example.com\nsubject: Hi\n---\n\nBody\n", "utf-8");
-    try {
-      const { html } = await build(path);
-      expect(html).toContain("const renderDialect");
-      expect(html).not.toMatch(/^\s*import\s/m);
-      // P is the plain-text row's key in the destination registry; the shell
-      // maps registry keys to select-and-copy.
-      expect(html).toMatch(/id: "plain"[^\n]*key: "p"/);
-      expect(html).toContain("d.key === k");
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
   });
 });

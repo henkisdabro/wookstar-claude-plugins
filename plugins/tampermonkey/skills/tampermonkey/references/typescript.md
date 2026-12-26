@@ -43,12 +43,33 @@ Tampermonkey requires a single `.user.js` file. Use a bundler to compile TypeScr
 pnpm add -D esbuild
 ```
 
+esbuild drops ordinary comments, so a `==UserScript==` block in the TypeScript source does not reach the output. Keep the header in its own file and add it as a banner:
+
+```javascript
+// build.mjs
+import { readFileSync } from 'node:fs';
+import * as esbuild from 'esbuild';
+
+const options = {
+  entryPoints: ['src/index.ts'],
+  bundle: true,
+  outfile: 'dist/script.user.js',
+  banner: { js: readFileSync('src/header.txt', 'utf8') },
+};
+
+if (process.argv.includes('--watch')) {
+  const context = await esbuild.context(options);
+  await context.watch();
+} else {
+  await esbuild.build(options);
+}
+```
+
 ```json
-// package.json
 {
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --outfile=dist/script.user.js --platform=browser",
-    "watch": "esbuild src/index.ts --bundle --outfile=dist/script.user.js --platform=browser --watch"
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch"
   }
 }
 ```
@@ -85,7 +106,9 @@ export default defineConfig({
 
 ### Full Template
 
-```typescript
+`src/header.txt`:
+
+```javascript
 // ==UserScript==
 // @name         My TypeScript Script
 // @namespace    https://example.com/scripts/
@@ -99,7 +122,11 @@ export default defineConfig({
 // @connect      api.example.com
 // @run-at       document-idle
 // ==/UserScript==
+```
 
+`src/index.ts`:
+
+```typescript
 (async () => {
     'use strict';
 
@@ -125,38 +152,20 @@ interface ApiResponse {
 }
 ```
 
-### Key Type Definitions
-
-```typescript
-// Script info
-GM_info: Tampermonkey.ScriptInfo
-GM_info.script: Tampermonkey.ScriptMetaStr
-GM_info.sandboxMode: 'raw' | 'javascript' | 'dom'
-
-// Storage (generic type parameter)
-GM.getValue<T>(key: string, defaultValue: T): Promise<T>
-GM.setValue<T>(key: string, value: T): Promise<void>
-GM.getValues<T extends Record<string, unknown>>(defaults: T): Promise<T>
-GM.setValues(values: Record<string, unknown>): Promise<void>
-
-// HTTP request
-GM.xmlHttpRequest(details: Tampermonkey.Request): Promise<Tampermonkey.Response<unknown>>
-
-// Notification
-GM.notification(details: Tampermonkey.NotificationDetails): Promise<boolean>
-```
-
 ---
 
 ## Handling the Userscript Header in TypeScript
 
-The `// ==UserScript==` block must appear in the final compiled output. With most bundlers, put it as a comment at the top of your entry file - esbuild and Vite preserve leading comments.
+The `// ==UserScript==` block must be at the top of the compiled output. esbuild and a plain Vite build both strip it from the source, so check the built file for it.
 
-Alternatively, use `vite-plugin-monkey` or `webpack-tampermonkey` which inject the header automatically from configuration.
+- **esbuild:** the banner in `build.mjs` above.
+- **`vite-plugin-monkey` or `webpack-userscript`:** the header comes from the configuration. With `vite-plugin-monkey`, leave out the async wrapper of the template and use top-level `await`: an entry file that starts with `(` builds to a script that throws `"use strict" is not a function` (seen with Vite 8.4.5 and plugin 8.1.1).
 
 ---
 
 ## Common TypeScript Patterns
+
+With esbuild, put the lines that use `await` inside the async wrapper of the template: its default output for browsers does not support top-level `await`.
 
 ### Type-Safe Settings Object
 
@@ -174,7 +183,8 @@ const defaultSettings: Settings = {
 };
 
 // Load all settings at once (v5.3+)
-const settings = await GM.getValues<Settings>(defaultSettings);
+// @grant GM_getValues
+const settings: Settings = GM_getValues({ ...defaultSettings });
 ```
 
 ### Type-Safe Cross-Origin Fetch
@@ -231,7 +241,7 @@ button.click();
 
 ## Notes
 
-- The `@types/tampermonkey` package covers both GM_* and GM.* APIs
+- The `@types/tampermonkey` package covers the GM_* APIs and most of GM.*; `GM.getValues`, `GM.setValues`, `GM.cookie` and `GM.audio` are missing in 5.5.0, so use the `GM_*` form or a cast
 - `GM_info` is typed as `Tampermonkey.ScriptInfo` and available without `@grant`
 - For `unsafeWindow`, cast carefully: `(unsafeWindow as Window & { myLib: MyLib }).myLib`
 - When using `@grant none`, the sandbox is disabled and `GM_*` functions are unavailable - TypeScript won't catch this at compile time

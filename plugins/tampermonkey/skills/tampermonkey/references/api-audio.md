@@ -6,7 +6,7 @@ Documentation for browser tab audio control functions.
 
 ## Overview
 
-The GM_audio API (v5.0+) allows userscripts to:
+The GM_audio API (v5.4+) allows userscripts to:
 - Mute and unmute browser tabs
 - Check if a tab is currently playing audio
 - Monitor audio state changes
@@ -210,17 +210,12 @@ console.log('Listener removed');
 
 // Mute tab on script load
 GM_audio.setMute({ isMuted: true });
-
-// Or with async
-(async () => {
-    await GM.audio.setMute({ isMuted: true });
-})();
 ```
 
 ### Mute Toggle with Menu Command
 
 ```javascript
-// @grant GM_audio
+// @grant GM.audio
 // @grant GM_registerMenuCommand
 
 let isMuted = false;
@@ -292,7 +287,7 @@ if (location.pathname.includes('/video/') || location.pathname.includes('/watch'
 ### Remember Mute Preference
 
 ```javascript
-// @grant GM_audio
+// @grant GM.audio
 // @grant GM_getValue
 // @grant GM_setValue
 
@@ -319,17 +314,7 @@ if (location.pathname.includes('/video/') || location.pathname.includes('/watch'
 // @grant GM_audio
 
 GM_audio.setMute({ isMuted: true }, (error) => {
-    if (error) {
-        switch (error) {
-            case 'not_supported':
-                console.log('Audio control not supported in this browser');
-                break;
-            case 'permission_denied':
-                console.log('Permission to control audio denied');
-                break;
-            default:
-                console.log('Unknown error:', error);
-        }
-    }
+    // error is a message, not a code
+    if (error) console.error('Audio control failed:', error);
 });
 ```

@@ -48,7 +48,7 @@ The 'a' suffix requires tagged/accessible PDFs. The 'b' suffix is visual-only. T
 
 #### PDF/UA (Accessibility)
 
-`--pdf-standard ua-1` fails the export unless the document sets a title and a language and every image, figure and equation has `alt:` text. In-document requirements and the checklist: [accessibility.md](accessibility.md).
+`--pdf-standard ua-1` fails the export unless the document sets a title and every image, equation and figure of drawn shapes has `alt:` text. It does not check the language: without `#set text(lang: ...)` the file is marked as English. In-document requirements and the checklist: [accessibility.md](accessibility.md).
 
 ### Font Embedding
 
@@ -83,7 +83,7 @@ typst compile --features html document.typ document.html
 ```typst
 // Different behaviour per export format
 // (target() works without the html feature flag since 0.15)
-#if target() == "html" [
+#context if target() == "html" [
   HTML-specific content
 ] else [
   PDF-specific content
@@ -187,7 +187,7 @@ Enable with `--features bundle` (or `TYPST_FEATURES=bundle`). A single project c
 | Accessible | Yes (tagged) | Yes (semantic) | No | No |
 | Scalable | Vector | Responsive | No (raster) | Yes (vector) |
 | Interactive | Limited | Full | No | No |
-| File attachments | PDF/A-3+ | Link only | No | No |
+| File attachments | Yes (within PDF/A: A-3, A-4e, A-4f) | Link only | No | No |
 | Colour profiles | sRGB embedded | Device | Device | Device |
 
 ## CLI Options
@@ -204,7 +204,7 @@ typst compile document.typ --format png
 typst compile document.typ --format svg
 
 # Set root directory
-typst compile --root ./project document.typ
+typst compile --root ./project ./project/document.typ
 
 # Add font paths
 typst compile --font-path ./fonts document.typ
@@ -240,7 +240,7 @@ typst eval "range(1, 5, inclusive: true)"
 
 ```typst
 // Use fewer fonts
-#set text(font: "Linux Libertine")  // Single font family
+#set text(font: "Libertinus Serif")  // Single font family
 
 // Avoid unnecessary images
 // Compress images before including

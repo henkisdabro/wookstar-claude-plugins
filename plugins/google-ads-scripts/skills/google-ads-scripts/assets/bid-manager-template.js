@@ -2,11 +2,11 @@
  * Bid Manager Template
  *
  * Template for automated keyword bid management based on performance metrics.
- * Adjusts manual CPC keyword bids against a ROAS or CPA target, with safety limits.
+ * Adjusts manual CPC keyword bids against ROAS thresholds or a CPA target, with safety limits.
  * Bids are in account currency; keyword CPC bids only take effect under manual CPC.
  *
  * Features:
- * - Bid optimisation based on ROAS/CPA targets
+ * - Bid optimisation based on ROAS or CPA
  * - Quality score-based bid adjustments
  * - Conversion-driven bid modifications
  * - Detailed audit logging
@@ -20,7 +20,6 @@
 const CONFIG = {
   // Bidding strategy
   STRATEGY: 'ROAS',  // 'ROAS' or 'CPA'
-  TARGET_ROAS: 3.0,               // Target Return on Ad Spend (300%)
   TARGET_CPA: 50.00,              // Target Cost Per Acquisition (in currency)
 
   // Bid adjustment factors
@@ -38,7 +37,9 @@ const CONFIG = {
   // Bid limits (account currency)
   MIN_BID: 0.05,                  // Minimum bid
   MAX_BID: 10.00,                 // Maximum bid
-  MAX_BID_CHANGE_PERCENT: 25,     // Maximum 25% bid change per run
+  // Largest change per run, before rounding to two decimals. It also applies to a bid that starts
+  // outside MIN_BID and MAX_BID, which then reaches the limit over several runs.
+  MAX_BID_CHANGE_PERCENT: 25,
 
   // Date range (a GAQL DURING constant, e.g. LAST_7_DAYS, LAST_30_DAYS)
   DATE_RANGE: 'LAST_30_DAYS',
@@ -237,20 +238,20 @@ function evaluateKeyword(keyword, m) {
     }
   }
 
+  // Pause very low quality keywords
+  if (qualityScore !== null && qualityScore < 3) {
+    return {
+      action: 'PAUSE',
+      reason: `Very low quality score (${qualityScore})`
+    };
+  }
+
   // Quality score adjustment
   if (qualityScore !== null) {
     const qsDeviation = qualityScore - CONFIG.TARGET_QUALITY_SCORE;
     const qsMultiplier = 1 + (qsDeviation * CONFIG.QUALITY_SCORE_FACTOR);
     performanceMultiplier *= qsMultiplier;
     reason.push(`QS ${qualityScore}`);
-
-    // Pause very low quality keywords
-    if (qualityScore < 3) {
-      return {
-        action: 'PAUSE',
-        reason: `Very low quality score (${qualityScore})`
-      };
-    }
   }
 
   // Calculate new bid
@@ -280,30 +281,23 @@ function roundBid(bid) {
 }
 
 function applySafetyLimits(currentBid, proposedBid) {
-  // Enforce minimum bid
-  if (proposedBid < CONFIG.MIN_BID) {
-    Logger.log(`Proposed bid ${proposedBid} below minimum, using ${CONFIG.MIN_BID}`);
-    return CONFIG.MIN_BID;
-  }
-
-  // Enforce maximum bid
-  if (proposedBid > CONFIG.MAX_BID) {
-    Logger.log(`Proposed bid ${proposedBid} above maximum, using ${CONFIG.MAX_BID}`);
-    return CONFIG.MAX_BID;
+  const limitedBid = Math.min(Math.max(proposedBid, CONFIG.MIN_BID), CONFIG.MAX_BID);
+  if (limitedBid !== proposedBid) {
+    Logger.log(`Proposed bid ${proposedBid} outside the limits, using ${limitedBid}`);
   }
 
   // Enforce maximum change percentage
-  const changePercent = Math.abs((proposedBid - currentBid) / currentBid * 100);
+  const changePercent = Math.abs((limitedBid - currentBid) / currentBid * 100);
   if (changePercent > CONFIG.MAX_BID_CHANGE_PERCENT) {
     const maxChange = currentBid * (CONFIG.MAX_BID_CHANGE_PERCENT / 100);
-    const cappedBid = proposedBid > currentBid
+    const cappedBid = limitedBid > currentBid
       ? roundBid(currentBid + maxChange)
       : roundBid(currentBid - maxChange);
     Logger.log(`Change ${changePercent.toFixed(1)}% exceeds max ${CONFIG.MAX_BID_CHANGE_PERCENT}%, capping to ${cappedBid}`);
     return cappedBid;
   }
 
-  return proposedBid;
+  return limitedBid;
 }
 
 // ============================================================================
@@ -375,7 +369,7 @@ Bid Manager Results
 
 Mode: ${CONFIG.DRY_RUN ? 'DRY RUN (preview only)' : 'LIVE'}
 Strategy: ${CONFIG.STRATEGY}
-${CONFIG.STRATEGY === 'ROAS' ? `Target ROAS: ${CONFIG.TARGET_ROAS}` : `Target CPA: ${CONFIG.TARGET_CPA}`}
+${CONFIG.STRATEGY === 'ROAS' ? `Raise at ROAS: ${CONFIG.HIGH_ROAS_THRESHOLD}, lower below: ${CONFIG.LOW_ROAS_THRESHOLD}` : `Target CPA: ${CONFIG.TARGET_CPA}`}
 Date: ${new Date()}
 Keywords Evaluated: ${results.evaluated}
 

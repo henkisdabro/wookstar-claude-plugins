@@ -10,7 +10,6 @@ Based on Google Ads API specifications and best practices.
 
 from typing import Dict, List, Tuple, Optional, Any
 from dataclasses import dataclass
-import re
 
 
 @dataclass
@@ -18,11 +17,6 @@ class ValidationResult:
     """Result of a validation check"""
     is_valid: bool
     errors: List[str]
-    warnings: List[str] = None
-
-    def __post_init__(self):
-        if self.warnings is None:
-            self.warnings = []
 
 
 class GoogleAdsValidators:
@@ -96,28 +90,6 @@ class GoogleAdsValidators:
 
         return True, None
 
-    @staticmethod
-    def is_quality_score_valid(score: Any) -> Tuple[bool, Optional[str]]:
-        """
-        Validate quality score.
-
-        Args:
-            score: Quality score (1-10 or None)
-
-        Returns:
-            (is_valid, error_message)
-        """
-        if score is None:
-            return True, None  # Quality score can be null
-
-        if not isinstance(score, int):
-            return False, "Quality score must be an integer"
-
-        if score < 1 or score > 10:
-            return False, "Quality score must be 1-10"
-
-        return True, None
-
     @classmethod
     def is_cpc_bid_micros_valid(cls, bid_micros: int, max_bid: float = 10000) -> Tuple[bool, Optional[str]]:
         """
@@ -136,7 +108,7 @@ class GoogleAdsValidators:
         if bid_micros < cls.MIN_BID_MICROS:
             return False, f"Bid must be at least {cls.MIN_BID_MICROS} micros ($0.01)"
 
-        max_bid_micros = int(max_bid * cls.MICROS_MULTIPLIER)
+        max_bid_micros = round(max_bid * cls.MICROS_MULTIPLIER)
         if bid_micros > max_bid_micros:
             return False, f"Bid exceeds maximum of {max_bid_micros} micros (${max_bid})"
 
@@ -236,7 +208,6 @@ class GoogleAdsValidators:
             ValidationResult with is_valid and errors
         """
         errors = []
-        warnings = []
 
         # Validate name
         if 'name' in updates:
@@ -275,8 +246,7 @@ class GoogleAdsValidators:
 
         return ValidationResult(
             is_valid=len(errors) == 0,
-            errors=errors,
-            warnings=warnings
+            errors=errors
         )
 
     @classmethod
@@ -291,7 +261,6 @@ class GoogleAdsValidators:
             ValidationResult with is_valid and errors
         """
         errors = []
-        warnings = []
 
         # Validate keyword text
         if 'text' in updates:
@@ -325,33 +294,8 @@ class GoogleAdsValidators:
 
         return ValidationResult(
             is_valid=len(errors) == 0,
-            errors=errors,
-            warnings=warnings
+            errors=errors
         )
-
-    @classmethod
-    def validate_quota_remaining(cls, current_cost: int, daily_limit: int, used: int) -> Dict[str, Any]:
-        """
-        Track API quota consumption.
-
-        Args:
-            current_cost: Cost of current operation
-            daily_limit: Daily quota limit
-            used: Amount of quota already used
-
-        Returns:
-            Dictionary with quota status
-        """
-        remaining = daily_limit - used
-        percent_used = (used / daily_limit) * 100 if daily_limit > 0 else 100
-
-        return {
-            'remaining': remaining,
-            'percent_used': percent_used,
-            'is_critical': percent_used > 90,
-            'should_throttle': percent_used > 85,
-            'can_proceed': (used + current_cost) <= daily_limit
-        }
 
 
 def currency_to_micros(amount: float) -> int:
@@ -364,7 +308,7 @@ def currency_to_micros(amount: float) -> int:
     Returns:
         Amount in micros (e.g., 5000000)
     """
-    return int(amount * GoogleAdsValidators.MICROS_MULTIPLIER)
+    return round(amount * GoogleAdsValidators.MICROS_MULTIPLIER)
 
 
 def micros_to_currency(micros: int) -> float:

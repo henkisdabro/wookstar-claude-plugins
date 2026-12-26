@@ -62,7 +62,7 @@ The `oven/bun` images ship a `bun` user; check its UID with `docker run --rm --e
 # syntax=docker/dockerfile:1
 FROM python:<tag>-slim@<digest> AS build
 COPY --from=ghcr.io/astral-sh/uv:<tag>@<digest> /uv /bin/
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_NO_DEV=1
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_NO_DEV=1 UV_PYTHON_DOWNLOADS=0
 WORKDIR /app
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
@@ -83,7 +83,7 @@ HEALTHCHECK CMD ["python", "-c", "import urllib.request; urllib.request.urlopen(
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 ```
 
-Build and runtime stages must share the same Python minor version, because the venv links to the interpreter path. For `requirements.txt` projects without uv, use `pip install` with `--mount=type=cache,target=/root/.cache/pip`.
+Build and runtime stages must share the same Python minor version, because the venv links to the interpreter path. `UV_PYTHON_DOWNLOADS=0` stops the build when the project asks for a Python the image lacks; otherwise uv downloads one that the runtime stage does not copy, and the container fails at start. For `requirements.txt` projects without uv, use `pip install` with `--mount=type=cache,target=/root/.cache/pip`.
 
 ## Go
 

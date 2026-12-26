@@ -1,7 +1,7 @@
 {
   "name": "lsp-html",
-  "version": "1.0.2",
-  "description": "HTML Language Server via vscode-langservers-extracted",
+  "version": "1.0.3",
+  "description": "HTML language server via vscode-langservers-extracted - diagnostics for embedded CSS and JavaScript, hover documentation and symbol lookup",
   "author": {
     "name": "henkisdabro",
     "email": "whom-wealthy.2z@icloud.com"

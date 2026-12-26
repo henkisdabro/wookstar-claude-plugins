@@ -15,13 +15,3 @@ Try: *"What is the swell and wind forecast for Bondi Beach this weekend?"* or *"
 ```
 
 On Claude Code 2.1.275 or later, in one step without adding the marketplace first: `/plugin install mcp-open-meteo --marketplace henkisdabro/wookstar-claude-plugins`
-
-## Description
-
-Provides access to weather forecasts, air quality data, marine data, historical weather archives, seasonal forecasts, ensemble predictions, and geocoding.
-
-## Configuration
-
-No API key required. Uses the free Open-Meteo API endpoints.
-
-Uses `npx open-meteo-mcp-server` command.

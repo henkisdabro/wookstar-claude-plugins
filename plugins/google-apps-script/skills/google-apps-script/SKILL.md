@@ -9,7 +9,7 @@ Server-side JavaScript that runs on Google's infrastructure with built-in, auto-
 
 ## Steps
 
-1. **Pick the binding and entry point.** Container-bound scripts (opened from a Sheet, Doc or Form) can use `getActiveSpreadsheet()` / `getActiveDocument()` and simple triggers (`onOpen`, `onEdit`). Standalone scripts and anything run from a time trigger must open files by ID or URL. Done when every file access in the plan uses a call that works in the chosen binding.
+1. **Pick the binding and entry point.** Container-bound scripts (opened from a Sheet, Doc or Form) can use `getActiveSpreadsheet()` / `getActiveDocument()` and simple triggers (`onOpen`, `onEdit`). Bound scripts can use them from time triggers too, but not when run as a web app or through the Apps Script API. Standalone scripts must open files by ID or URL. Done when every file access in the plan uses a call that works in the chosen binding.
 
 2. **Write against the service, batching I/O.** Read a whole range with `getValues()`, transform in memory, write back once with `setValues()`. Cache expensive lookups with CacheService and persist config or cursors with PropertiesService. Done when no `getValue`/`setValue`/`appendRow` sits inside a loop over rows.
 
@@ -17,9 +17,9 @@ Server-side JavaScript that runs on Google's infrastructure with built-in, auto-
 
 4. **Set triggers idempotently.** Before `ScriptApp.newTrigger(...)`, delete existing triggers for the same handler so re-running setup never duplicates them. Done when running the setup function twice leaves one trigger per handler.
 
-5. **Narrow the scopes.** List `oauthScopes` explicitly in `appsscript.json`, preferring `spreadsheets.currentonly`, `drive.file` and `script.send_mail` over their broad counterparts. Done when every scope in the manifest maps to a call the script makes.
+5. **Narrow the scopes.** List `oauthScopes` explicitly in `appsscript.json`, preferring the narrow one where it covers the call: `spreadsheets.currentonly` for a bound script, `drive.readonly` for `DriveApp` reads, `script.send_mail` for `MailApp`. Once the list exists, Apps Script no longer adds what is missing; the scopes for `Session`, `ScriptApp`, `GmailApp` and `openById` are in [references/best-practices.md](references/best-practices.md). Done when every scope maps to a call the script makes, and every call has its scope.
 
-6. **Handle failure visibly.** Wrap trigger handlers in try/catch, log with `console.error` (it reaches Cloud Logging with severity), and notify by email or an error sheet - a failed time trigger is otherwise silent. Done when every trigger handler has a catch that records the error somewhere a human will see it.
+6. **Handle failure visibly.** Wrap trigger handlers in try/catch, log with `console.error` (it reaches Cloud Logging with severity), and notify by email or an error sheet. Rethrow afterwards, so that Google also counts the run as failed and sends its own failure summary. Done when every trigger handler has a catch that records the error somewhere a human will see it.
 
 ## Quick start
 
@@ -47,7 +47,7 @@ function generateWeeklyReport() {
 - **Retired services.** ContactsApp (shut down 31 Jan 2025) - use the People advanced service. Classic Sites service (shut down 24 Sep 2024), UiApp (2019) and DocsList (2015) are gone - use HtmlService for UI and DriveApp for files. Google keeps the list at https://developers.google.com/apps-script/guides/support/sunset.
 - **GmailApp vs MailApp.** Both send. MailApp is send-only and needs the narrower `script.send_mail` scope; reach for GmailApp when the script also reads, searches, labels or drafts.
 - **CacheService** defaults to 10 minutes, caps at 6 hours and 100 KB per value, and can evict early - always handle a miss.
-- **Simple triggers** (`onOpen`, `onEdit`) run without authorisation, so they cannot send mail or open other files; use an installable trigger for that.
+- **Simple triggers** (`onOpen`, `onEdit`) run without authorisation, so they cannot send mail or open other files; use an installable trigger for that, on a handler with another name, or it runs twice.
 - **Quotas differ by account.** Email recipients are 100/day on consumer accounts and 1,500/day on Workspace; trigger runtime is 90 min/day vs 6 h/day.
 - **Local development** with clasp: `.clasp.json` holds the `scriptId` and `rootDir`; `clasp push` uploads `.js`/`.gs` and `appsscript.json`.
 
@@ -58,7 +58,7 @@ function generateWeeklyReport() {
 ## References
 
 - [references/apps-script-api-reference.md](references/apps-script-api-reference.md) - read when you need a service's method signatures (SpreadsheetApp, DocumentApp, GmailApp, DriveApp, CalendarApp, ScriptApp, UrlFetchApp, Utilities), OAuth scopes, or the full quota table.
-- [references/examples.md](references/examples.md) - read when building a report, Gmail auto-responder, document-from-template or daily trigger from scratch.
-- [references/best-practices.md](references/best-practices.md) - read when reviewing an existing script for batching, caching, error handling or scope problems.
+- [references/examples.md](references/examples.md) - read when building a Gmail auto-responder, document-from-template or daily trigger from scratch.
+- [references/best-practices.md](references/best-practices.md) - read when reviewing an existing script for batching, caching, error handling or scope problems, or when listing `oauthScopes`.
 - [references/patterns.md](references/patterns.md) - read when adding data validation dropdowns, retry with backoff, or form-submit processing.
 - `assets/spreadsheet-automation-template.js` and `assets/trigger-setup-template.js` - copy as a starting point for a new Sheets automation or trigger manager.

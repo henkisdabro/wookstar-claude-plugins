@@ -1,11 +1,13 @@
 // Split a post that is over its destination's limit into a numbered thread.
 // Each part ends with " i/n" and stays within the limit, numbering included.
 // Splits at the coarsest boundary that works: paragraph, then line, then
-// sentence, then word, and only as a last resort between graphemes. A URL is
-// a single word, so it is never split. `weigh` is the destination's own
+// sentence, then word, then around a link that touches other text (Chinese and
+// Japanese put no space after one), and only as a last resort between
+// graphemes, so a link that fits a post is never split. `weigh` is the destination's own
 // counter (X weighting, or graphemes), so the same splitter serves any
 // short-limit destination.
 import { GRAPHEMES } from "./text-common.js";
+import { splitLinks } from "./counter.js";
 
 export const threadSuffix = (i, n) => ` ${i}/${n}`;
 
@@ -14,6 +16,7 @@ const LEVELS = [
   { split: (t) => t.split("\n"), sep: "\n" },
   { split: (t) => t.split(/(?<=[.!?…])\s+/), sep: " " },
   { split: (t) => t.split(/\s+/), sep: " " },
+  { split: splitLinks, sep: "" },
   { split: (t) => [...GRAPHEMES.segment(t)].map((g) => g.segment), sep: "" },
 ];
 

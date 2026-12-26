@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "pypdf>=5",
+#     "pypdf[crypto]>=7.4",
 # ]
 # ///
 """
@@ -24,13 +24,17 @@ import sys
 import json
 import logging
 import argparse
+from itertools import count
 from pathlib import Path
 
 try:
     from pypdf import PdfReader, PdfWriter
+    from pypdf.errors import PdfReadError
 except ImportError:
     print(f"Error: pypdf not installed. Run this script with: uv run {__file__}", file=sys.stderr)
     sys.exit(3)
+
+from form_fields import form_fields
 
 logging.basicConfig(
     level=logging.INFO,
@@ -77,8 +81,18 @@ Exit codes:
 
         writer = PdfWriter()
         total_pages = 0
+        names = set()
         for path in paths:
             reader = PdfReader(str(path))
+            new_names = {name for name, _ in form_fields(reader)}
+            if names & new_names:
+                # Fields of one name share one value, so give this file's fields a prefix.
+                prefix = next(f'copy{n}' for n in count(2)
+                              if not any(name.startswith(f'copy{n}.') for name in names | new_names))
+                reader.add_form_topname(prefix)
+                new_names = {name for name, _ in form_fields(reader)}
+                logger.warning(f"{path}: field names already used, now start with '{prefix}.'")
+            names |= new_names
             writer.append(reader)
             total_pages += len(reader.pages)
             logger.info(f"Added {path} ({len(reader.pages)} pages)")
@@ -94,7 +108,7 @@ Exit codes:
         }, indent=2))
         return 0
 
-    except ValueError as e:
+    except (ValueError, PdfReadError) as e:
         logger.error(f"Invalid input: {e}")
         return 2
 

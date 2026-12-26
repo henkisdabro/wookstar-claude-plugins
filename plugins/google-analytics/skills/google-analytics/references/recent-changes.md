@@ -1,9 +1,16 @@
 # Recent changes
 
-Checked against Google's release notes on 13 November 2026. Read the note itself before relying on a detail: [Analytics "What's new"](https://support.google.com/analytics/answer/9164320), [Tag Manager release notes](https://support.google.com/tagmanager/answer/4620708), [Admin API changelog](https://developers.google.com/analytics/devguides/config/admin/v1/changelog), [Data API changelog](https://developers.google.com/analytics/devguides/reporting/data/v1/changelog).
+Checked against Google's release notes on 24 December 2026. Read the note itself before relying on a detail: [Analytics "What's new"](https://support.google.com/analytics/answer/9164320), [Tag Manager release notes](https://support.google.com/tagmanager/answer/4620708), [Admin API changelog](https://developers.google.com/analytics/devguides/config/admin/v1/changelog), [Data API changelog](https://developers.google.com/analytics/devguides/reporting/data/v1/changelog).
 
 | Date | Change |
 |---|---|
+| 2026-12-11 | Purchases uploaded by data import or sent server to server are deduplicated against tag and SDK purchases by transaction ID |
+| 2026-12-10 | Generative AI pages report (impressions, clicks and CTR in AI Overviews and AI Mode); needs the Search Console link |
+| 2026-12-08 | Tag Manager web containers: Visitor Country and Visitor Region built-in variables, and a Geographic Match variable |
+| 2026-12-07 | "Unassigned imported" channel in Acquisition reports, for imported key events that match no active session |
+| 2026-11-18 | Conversion suggestions for properties with key events but no conversions; accepting one creates a secondary conversion in the linked Google Ads account |
+| 2026-11-17 | Google tag and Tag Manager unification: each Google tag becomes a Tag Manager container, with no change on the page. New snippets are all the same and carry no `gtag('config')`. Unsupported installations are upgraded in January 2027 and should be corrected before then |
+| 2026-11-09 | Page views on history change are also sent when a page is restored from the back/forward cache |
 | 2026-11-06 | Data Manager in Google Analytics (open beta) - see [data-manager.md](data-manager.md) |
 | 2026-10-12 | Tag Manager containers can be optimised to send to Google destinations without loading gtag.js |
 | 2026-10-08 | Every `gtag('config')` call reaches a Tag Manager container as a `gtag.config` dataLayer event, so wildcard Custom Event triggers can fire on it; container snippets initialise on load regardless of config commands |

@@ -39,9 +39,11 @@ function fetchWithRetry(url, maxRetries = 3) {
 
 ## Pattern: Form Response Processing
 
+For a trigger on the **spreadsheet** that collects the responses: `ScriptApp.newTrigger('onFormSubmit').forSpreadsheet(ss).onFormSubmit().create()`. A trigger on the form itself (`.forForm(form)`) sends no `e.values`; read `e.response.getItemResponses()` there.
+
 ```javascript
 function onFormSubmit(e) {
-  const response = e.values;  // Form responses
+  const response = e.values;  // One row, in the sheet's column order: timestamp first
   const email = response[1];  // Assuming email is column B
   const name = response[2];   // Name in column C
 

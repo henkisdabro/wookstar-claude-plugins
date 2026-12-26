@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Write(**/*.fragment.md)",
+            "command": "B=\"$(command -v bun || echo \"$HOME/.bun/bin/bun\")\"; [ -x \"$B\" ] || exit 0; \"$B\" run \"${CLAUDE_PLUGIN_ROOT}/hooks/auto-serve-fragment.ts\"",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Edit(**/*.fragment.md)",
+            "command": "B=\"$(command -v bun || echo \"$HOME/.bun/bin/bun\")\"; [ -x \"$B\" ] || exit 0; \"$B\" run \"${CLAUDE_PLUGIN_ROOT}/hooks/auto-serve-fragment.ts\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

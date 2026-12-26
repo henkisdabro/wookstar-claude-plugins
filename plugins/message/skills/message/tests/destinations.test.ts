@@ -41,7 +41,7 @@ describe("destination registry", () => {
     }
   });
 
-  test("the destinations the brief names are all present", () => {
+  test("every documented destination is present", () => {
     for (const id of ["gmail", "mail", "whatsapp", "slack", "telegram", "discord", "teams", "signal", "imessage",
       "messenger", "x", "linkedin", "facebook", "instagram", "threads", "bluesky", "mastodon", "reddit", "tiktok",
       "youtube", "plain", "markdown"]) {
@@ -133,7 +133,7 @@ describe("channel frontmatter", () => {
     }
   });
 
-  test("no channel behaves exactly as before", async () => {
+  test("no channel is an email", async () => {
     expect((await meta("to: a@example.com")).errors).toContain("Missing required field: subject");
     expect((await meta("to: a@example.com\nsubject: Hi")).errors).toEqual([]);
   });

@@ -7,6 +7,7 @@ Reusable automation patterns.
 Raises budgets on weekends and restores them on weekdays. Base amounts live in a constant map (or a Sheet), because multiplying the current budget on every run would compound.
 
 ```javascript
+const DRY_RUN = true;
 const BASE_BUDGETS = { 'Brand - AU': 50, 'Generic - AU': 120 };   // Account currency
 const WEEKEND_FACTOR = 1.2;
 
@@ -19,14 +20,21 @@ function main() {
     .withCondition('campaign.status = ENABLED')
     .get();
 
+  const changes = [];
   while (campaigns.hasNext()) {
     const campaign = campaigns.next();
     const base = BASE_BUDGETS[campaign.getName()];
     const budget = campaign.getBudget();
     if (base === undefined || budget.isExplicitlyShared()) continue;
 
-    budget.setAmount(Math.round(base * factor * 100) / 100);
+    const amount = Math.round(base * factor * 100) / 100;
+    if (amount !== budget.getAmount()) changes.push({ name: campaign.getName(), budget, amount });
   }
+
+  changes.forEach(({ name, budget, amount }) => {
+    Logger.log(`${DRY_RUN ? '[dry run] ' : ''}${name}: ${budget.getAmount()} -> ${amount}`);
+    if (!DRY_RUN) budget.setAmount(amount);
+  });
 }
 ```
 

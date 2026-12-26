@@ -22,8 +22,10 @@ import shutil
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 
 API = "https://api.github.com"
 
@@ -60,6 +62,7 @@ SEMVER = re.compile(r"^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?$")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
+@cache
 def token() -> str | None:
     for var in ("GITHUB_TOKEN", "GH_TOKEN"):
         if os.environ.get(var):
@@ -71,13 +74,10 @@ def token() -> str | None:
     return None
 
 
-TOKEN = token()
-
-
 def get(path: str):
     req = urllib.request.Request(f"{API}{path}", headers={"Accept": "application/vnd.github+json"})
-    if TOKEN:
-        req.add_header("Authorization", f"Bearer {TOKEN}")
+    if token():
+        req.add_header("Authorization", f"Bearer {token()}")
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
             return json.load(resp)
@@ -112,11 +112,12 @@ def resolve(action: str) -> dict:
     elif majors:
         use = max(majors, key=key)
     else:
-        return {"action": action, "error": "no v-prefixed version tags"}
+        return {"action": action, "error": "no v-prefixed version tags", "tags": sorted(tags)}
     return {"action": action, "use": use, "latest_release": release, "tags": sorted(tags)}
 
 
 def resolve_all(actions: list[str]) -> list[dict]:
+    token()  # read it once, before the threads ask for it
     with ThreadPoolExecutor(max_workers=8) as pool:
         return list(pool.map(resolve, actions))
 
@@ -131,24 +132,45 @@ def workflow_uses(path: str) -> list[tuple[int, str, str]]:
     return found
 
 
+def ref_exists(action: str, ref: str) -> bool:
+    """Whether the action's repo has this `tags/<name>` or `heads/<name>`."""
+    repo = "/".join(action.split("/")[:2])
+    return get(f"/repos/{repo}/git/ref/{urllib.parse.quote(ref)}") is not None
+
+
+def is_behind(ref: str, latest: str) -> bool:
+    """Compare only the parts the ref states: `v7` and `v7.1` move with later patches, `v7.1.0` does not."""
+    stated = sum(part is not None for part in SEMVER.match(ref).groups())
+    return key(ref)[:stated] < key(latest)[:stated]
+
+
+def problem(action: str, ref: str, r: dict) -> dict | None:
+    """What is wrong with a ref, with the ref to use instead under `latest` when there is one."""
+    if "tags" not in r:
+        return {"issue": r["error"]}
+    if SHA.match(ref) and "use" in r:
+        return {"issue": f"SHA pin - confirm it matches {r['use']}", "latest": r["use"]}
+    if ref not in r["tags"] and not ref_exists(action, f"tags/{ref}"):
+        if ref_exists(action, f"heads/{ref}"):
+            return {"issue": "branch ref - confirm by hand"}
+        return {"issue": "tag does not exist", "latest": r["use"]} if "use" in r else {"issue": r["error"]}
+    if not SEMVER.match(ref):
+        return {"issue": "not a version tag - confirm by hand"}
+    if "use" not in r:
+        return {"issue": r["error"]}
+    if is_behind(ref, r["latest_release"] or r["use"]):
+        major = key(ref)[0] != key(r["use"])[0]
+        return {"issue": "major update" if major else "outdated", "latest": r["use"]}
+    return None
+
+
 def validate(path: str, as_json: bool) -> int:
     uses = workflow_uses(path)
     info = {r["action"]: r for r in resolve_all(sorted({a for _, a, _ in uses}))}
     problems = []
     for line, action, ref in uses:
-        r = info[action]
-        if "error" in r:
-            problems.append({"line": line, "action": action, "current": ref, "issue": r["error"]})
-        elif SHA.match(ref):
-            problems.append({"line": line, "action": action, "current": ref,
-                             "issue": f"SHA pin - confirm it matches {r['use']}", "latest": r["use"]})
-        elif ref not in r["tags"]:
-            problems.append({"line": line, "action": action, "current": ref,
-                             "issue": "tag does not exist", "latest": r["use"]})
-        elif ref != r["use"] and key(ref) < key(r["use"]):
-            major = key(ref)[0] != key(r["use"])[0]
-            problems.append({"line": line, "action": action, "current": ref,
-                             "issue": "major update" if major else "outdated", "latest": r["use"]})
+        if found := problem(action, ref, info[action]):
+            problems.append({"line": line, "action": action, "current": ref, **found})
     if as_json:
         print(json.dumps(problems, indent=2))
     elif problems:

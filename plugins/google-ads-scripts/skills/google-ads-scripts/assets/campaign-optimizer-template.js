@@ -3,6 +3,7 @@
  *
  * Template for optimising Google Ads campaigns based on performance metrics.
  * Customize thresholds and logic to fit your business needs.
+ * Covers Search and Display campaigns, the only ones AdsApp.campaigns() returns.
  *
  * Features:
  * - Pause underperforming campaigns
@@ -19,7 +20,7 @@ const CONFIG = {
   // Performance thresholds
   MIN_CONVERSIONS: 5,              // Minimum conversions to evaluate
   TARGET_ROAS: 3.0,                // Target Return on Ad Spend (300%)
-  LOW_ROAS_THRESHOLD: 2.0,         // ROAS below this triggers budget reduction
+  LOW_ROAS_THRESHOLD: 2.0,         // ROAS below this pauses the campaign; between this and TARGET_ROAS its budget is reduced
 
   // Budget adjustments
   BUDGET_INCREASE_FACTOR: 1.10,    // +10% for high performers
@@ -54,7 +55,7 @@ function main() {
     // Campaign metrics from GAQL (Stats has no conversion value), then the entities to act on
     const metrics = loadCampaignMetrics();
     const campaigns = getCampaignsToOptimize();
-    Logger.log(`Found ${campaigns.totalNumEntities()} campaigns to evaluate`);
+    Logger.log(`Found ${campaigns.totalNumEntities()} Search and Display campaigns to evaluate`);
 
     if (campaigns.totalNumEntities() > CONFIG.MAX_CAMPAIGNS_TO_PROCESS) {
       throw new Error(`Too many campaigns (${campaigns.totalNumEntities()}). Increase MAX_CAMPAIGNS_TO_PROCESS if intended.`);
@@ -111,6 +112,7 @@ function processCampaigns(campaigns, metrics) {
     paused: [],
     budgetIncreased: [],
     budgetDecreased: [],
+    skipped: [],
     noAction: [],
     errors: []
   };
@@ -120,7 +122,7 @@ function processCampaigns(campaigns, metrics) {
     results.evaluated++;
 
     try {
-      const decision = evaluateCampaign(campaign, metrics[campaign.getId()]);
+      const decision = evaluateCampaign(metrics[campaign.getId()]);
 
       if (decision.action === 'PAUSE') {
         if (!CONFIG.DRY_RUN) {
@@ -131,21 +133,9 @@ function processCampaigns(campaigns, metrics) {
           reason: decision.reason
         });
       } else if (decision.action === 'INCREASE_BUDGET') {
-        if (!CONFIG.DRY_RUN) {
-          scaleBudget(campaign, CONFIG.BUDGET_INCREASE_FACTOR);
-        }
-        results.budgetIncreased.push({
-          name: campaign.getName(),
-          reason: decision.reason
-        });
+        recordBudgetChange(campaign, CONFIG.BUDGET_INCREASE_FACTOR, decision.reason, results.budgetIncreased, results.skipped);
       } else if (decision.action === 'DECREASE_BUDGET') {
-        if (!CONFIG.DRY_RUN) {
-          scaleBudget(campaign, CONFIG.BUDGET_DECREASE_FACTOR);
-        }
-        results.budgetDecreased.push({
-          name: campaign.getName(),
-          reason: decision.reason
-        });
+        recordBudgetChange(campaign, CONFIG.BUDGET_DECREASE_FACTOR, decision.reason, results.budgetDecreased, results.skipped);
       } else {
         results.noAction.push(campaign.getName());
       }
@@ -162,7 +152,7 @@ function processCampaigns(campaigns, metrics) {
   return results;
 }
 
-function evaluateCampaign(campaign, m) {
+function evaluateCampaign(m) {
   if (!m) {
     return { action: 'NONE', reason: 'No metrics in date range' };
   }
@@ -191,14 +181,10 @@ function evaluateCampaign(campaign, m) {
   }
 
   // Medium performer - decrease budget
-  if (roas < CONFIG.TARGET_ROAS) {
-    return {
-      action: 'DECREASE_BUDGET',
-      reason: `ROAS (${roas.toFixed(2)}) below target (${CONFIG.TARGET_ROAS})`
-    };
-  }
-
-  return { action: 'NONE', reason: 'Performance within acceptable range' };
+  return {
+    action: 'DECREASE_BUDGET',
+    reason: `ROAS (${roas.toFixed(2)}) below target (${CONFIG.TARGET_ROAS})`
+  };
 }
 
 // ============================================================================
@@ -207,16 +193,20 @@ function evaluateCampaign(campaign, m) {
 
 // Budget amounts are in account currency, not micros.
 // Shared budgets are skipped: changing one would also change every campaign that shares it.
-function scaleBudget(campaign, factor) {
+function recordBudgetChange(campaign, factor, reason, changed, skipped) {
+  const name = campaign.getName();
   const budget = campaign.getBudget();
   if (budget.isExplicitlyShared()) {
-    Logger.log(`Skipped shared budget for ${campaign.getName()}`);
+    skipped.push({ name, reason: `Shared budget, not changed. ${reason}` });
     return;
   }
   const currentBudget = budget.getAmount();
   const newBudget = Math.round(currentBudget * factor * 100) / 100;
-  budget.setAmount(newBudget);
-  Logger.log(`Budget for ${campaign.getName()}: ${currentBudget} -> ${newBudget}`);
+  if (!CONFIG.DRY_RUN) {
+    budget.setAmount(newBudget);
+  }
+  Logger.log(`${CONFIG.DRY_RUN ? '[dry run] ' : ''}Budget for ${name}: ${currentBudget} -> ${newBudget}`);
+  changed.push({ name, reason: `${reason}, Budget: ${currentBudget} -> ${newBudget}` });
 }
 
 // ============================================================================
@@ -255,12 +245,17 @@ function logResults(sheet, results) {
     sheet.appendRow([timestamp, mode, 'BUDGET_DECREASED', item.name, item.reason]);
   });
 
+  // Log skipped campaigns
+  results.skipped.forEach(item => {
+    sheet.appendRow([timestamp, mode, 'SKIPPED', item.name, item.reason]);
+  });
+
   // Log errors
   results.errors.forEach(item => {
     sheet.appendRow([timestamp, mode, 'ERROR', item.campaign, item.error]);
   });
 
-  Logger.log(`Logged ${results.paused.length + results.budgetIncreased.length + results.budgetDecreased.length + results.errors.length} actions to sheet`);
+  Logger.log(`Logged ${results.paused.length + results.budgetIncreased.length + results.budgetDecreased.length + results.skipped.length + results.errors.length} actions to sheet`);
 }
 
 function sendEmailNotification(results) {
@@ -284,6 +279,7 @@ Actions Taken:
 Paused: ${results.paused.length}
 Budget Increased: ${results.budgetIncreased.length}
 Budget Decreased: ${results.budgetDecreased.length}
+Skipped: ${results.skipped.length}
 No Action: ${results.noAction.length}
 Errors: ${results.errors.length}
 
@@ -295,6 +291,9 @@ ${results.budgetIncreased.map(item => `- ${item.name}: ${item.reason}`).join('\n
 
 Budget Decreased:
 ${results.budgetDecreased.map(item => `- ${item.name}: ${item.reason}`).join('\n')}
+
+Skipped:
+${results.skipped.map(item => `- ${item.name}: ${item.reason}`).join('\n')}
 
 ${results.errors.length > 0 ? `\nErrors:\n${results.errors.map(item => `- ${item.campaign}: ${item.error}`).join('\n')}` : ''}
 

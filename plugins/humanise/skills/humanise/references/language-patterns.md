@@ -8,9 +8,9 @@ Rewriting guidance for language-level patterns. The index in SKILL.md says which
 
 Different LLM generations favour different words. Recognising the era helps identify the source model. The 2023-24 list is the best-evidenced: Kobak et al. (Science Advances, 2025) found hundreds of excess words in PubMed abstracts after ChatGPT, "delves" chief among them, and Juzek and Ward (COLING 2025) trace the overuse to learning from human feedback rather than to training data. The same studies show these words fading as models change, so the old list now dates a text more than it detects one.
 
-**2023 to mid-2024 (GPT-4 era):** Additionally, delve, intricate, meticulous, pivotal, testament, vibrant, enduring, tapestry, garner, underscore, interplay, intricacies
+**2023 to mid-2024 (GPT-4 era):** Additionally, boasts, bolstered, crucial, delve, emphasizing, enduring, garner, intricate/intricacies, interplay, key (adjective), landscape (abstract noun), meticulously, pivotal, underscore, tapestry, testament, valuable, vibrant
 
-**Mid-2024 to mid-2025 (GPT-4o era):** align with, enhance, emphasizing, fostering, highlighting, showcasing, crucial, key (adjective), landscape (abstract noun)
+**Mid-2024 to mid-2025 (GPT-4o era):** align with, bolstered, crucial, emphasizing, enhance, enduring, fostering, highlighting, pivotal, showcasing, underscore, vibrant
 
 **Mid-2025 to mid-2026 (GPT-5 era):** emphasizing, enhance, highlighting, showcasing, plus notability-related terms (independent coverage, media outlets)
 
@@ -33,7 +33,7 @@ Different LLM generations favour different words. Recognising the era helps iden
 > Additionally, a distinctive feature of Somali cuisine is the incorporation of camel meat. An enduring testament to Italian colonial influence is the widespread adoption of pasta in the local culinary landscape, showcasing how these dishes have integrated into the traditional diet.
 
 **After:**
-> Somali cuisine also includes camel meat, which is considered a delicacy. Pasta dishes, introduced during Italian colonization, remain common, especially in the south.
+> Somali cuisine also includes camel meat. Pasta, a result of Italian colonial influence, is widely eaten.
 
 ---
 
@@ -47,7 +47,7 @@ Different LLM generations favour different words. Recognising the era helps iden
 > Gallery 825 serves as LAAA's exhibition space for contemporary art. The gallery features four separate spaces and boasts over 3,000 square feet.
 
 **After:**
-> Gallery 825 is LAAA's exhibition space for contemporary art. The gallery has four rooms totaling 3,000 square feet.
+> Gallery 825 is LAAA's exhibition space for contemporary art. The gallery has four separate spaces and over 3,000 square feet.
 
 ---
 
@@ -69,7 +69,7 @@ It also runs across sentence boundaries, where the second sentence quietly corre
 > It's not just about the beat riding under the vocals; it's part of the aggression and atmosphere. It's not merely a song, it's a statement. The track works through texture rather than melody.
 
 **After:**
-> The heavy beat adds to the aggressive tone. The track leans on texture over melody.
+> The beat under the vocals adds to the aggression and atmosphere. The track leans on texture over melody.
 
 ---
 
@@ -83,13 +83,13 @@ It also runs across sentence boundaries, where the second sentence quietly corre
 > The event features keynote sessions, panel discussions, and networking opportunities. Attendees can expect innovation, inspiration, and industry insights.
 
 **After:**
-> The event includes talks and panels. There's also time for informal networking between sessions.
+> The event has keynotes and panel discussions, and there's time to network.
 
 ---
 
 ## 11. Elegant Variation (Synonym Cycling) - historical, pre-2025 output
 
-**Problem:** Older models carried a repetition penalty meant to stop them reusing a word, so they cycled through synonyms for the same referent instead. Wikipedia moved this to historical indicators on 18 August 2026: current models no longer need repetition avoidance, so cycling is now rare in fresh output. It still marks text drafted in 2023-24, or copied from an older document.
+**Problem:** Older models carried a repetition penalty meant to stop them reusing a word, so they cycled through synonyms for the same referent instead. Current models no longer need repetition avoidance, so cycling is now rare in fresh output. It still marks text drafted in 2023-24, or copied from an older document.
 
 **Caution:** this is the weakest of the historical tells on its own. Writers taught to avoid repetition - Italian schooling teaches it explicitly - vary their nouns for reasons that have nothing to do with a model. Only act on it inside a cluster.
 
@@ -109,7 +109,7 @@ It also runs across sentence boundaries, where the second sentence quietly corre
 > Our journey through the universe has taken us from the singularity of the Big Bang to the grand cosmic web, from the birth and death of stars to the enigmatic dance of dark matter.
 
 **After:**
-> The book covers the Big Bang, star formation, and current theories about dark matter.
+> We have covered the Big Bang, the cosmic web, how stars are born and die, and dark matter.
 
 ---
 
@@ -132,8 +132,10 @@ It also runs across sentence boundaries, where the second sentence quietly corre
 **Before:**
 > He is associated with the Rajhans Orchestra, a multicultural ensemble. He later became associated with musical education in Knokke-Heist. The concerts were organised in connection with celebrations of the 50th anniversary of Pakistan.
 
+**Supplied by the author:** he founded the orchestra, and he taught violin, viola and chamber music. Without an answer, keep the vague wording and flag it; never pick a verb.
+
 **After:**
-> He founded the Rajhans Orchestra, a multicultural ensemble. He went on to teach violin, viola and chamber music in Knokke-Heist. The concerts marked the 50th anniversary of Pakistan's independence.
+> He founded the Rajhans Orchestra, a multicultural ensemble. He went on to teach violin, viola and chamber music in Knokke-Heist. The concerts marked the 50th anniversary of Pakistan.
 
 ---
 
@@ -183,7 +185,7 @@ It also runs across sentence boundaries, where the second sentence quietly corre
 > Indexing is arguably the single most important optimisation, and it makes an enormously noticeable difference on every single query.
 
 **After:**
-> Indexing is the biggest win, and it speeds up every query.
+> Indexing speeds up every query noticeably.
 
 ---
 

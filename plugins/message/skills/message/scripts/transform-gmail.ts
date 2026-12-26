@@ -1,12 +1,5 @@
-// Port of transform_gmail() from .claude/skills/message/scripts/serve.py lines 130-269.
-// Semantics must stay identical - these transforms are the truth of the skill.
-
-import { codeNewlinesToBr, stripHorizontalRules } from "./transform-shared";
+import { codeWhitespace, hasUserStyle, hrefAttr, stripHorizontalRules } from "./transform-shared";
 import { tableColumnSpecs, applyNumericColumns } from "./numeric-columns";
-
-function hasUserStyle(tag: string): boolean {
-  return tag.includes('style="') || tag.includes("style='");
-}
 
 const BR = "<div><br></div>";
 
@@ -38,11 +31,7 @@ export function transformGmail(html: string): string {
     '<div><font size="4"><b>$1</b></font></div>',
   );
   result = result.replace(
-    /<h3[^>]*>([\s\S]*?)<\/h3>/g,
-    "<div><b>$1</b></div>",
-  );
-  result = result.replace(
-    /<h[4-6][^>]*>([\s\S]*?)<\/h[4-6]>/g,
+    /<h[3-6][^>]*>([\s\S]*?)<\/h[3-6]>/g,
     "<div><b>$1</b></div>",
   );
 
@@ -54,7 +43,7 @@ export function transformGmail(html: string): string {
   result = result.replace(
     /<pre[^>]*>\s*<code[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/g,
     (_m, inner: string) =>
-      `<div><font face="monospace">${codeNewlinesToBr(inner)}</font></div>`,
+      `<div><font face="monospace">${codeWhitespace(inner)}</font></div>`,
   );
   result = result.replace(
     /<code[^>]*>([\s\S]*?)<\/code>/g,
@@ -67,9 +56,7 @@ export function transformGmail(html: string): string {
 
   result = result.replace(/<a\s[^>]*>/g, (tag) => {
     if (hasUserStyle(tag)) return tag;
-    const hrefMatch = tag.match(/href="[^"]*"/);
-    const href = hrefMatch ? hrefMatch[0] : "";
-    return `<a ${href} style="color: rgb(17, 85, 204);">`;
+    return `<a ${hrefAttr(tag)} style="color: rgb(17, 85, 204);">`;
   });
 
   result = result.replace(/<table(?:\s[^>]*)?>/g, (tag) =>
@@ -88,7 +75,7 @@ export function transformGmail(html: string): string {
       : '<th style="border: 1px solid #999999; padding: 8px; font-weight: bold; background-color: #f2f2f2;">',
   );
 
-  result = result.replace(/<p([^>]*)>/g, "<div$1>").replace(/<\/p>/g, "</div>");
+  result = result.replace(/<p(\s[^>]*)?>/g, "<div$1>").replace(/<\/p>/g, "</div>");
 
   result = applyNumericColumns(result, tableSpecs, "gmail");
 

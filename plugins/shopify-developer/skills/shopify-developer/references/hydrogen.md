@@ -81,7 +81,7 @@ Project shape (skeleton): `app/root.tsx`, `app/routes.ts` (`hydrogenRoutes([...(
 
 #### Environment variables
 
-`createHydrogenContext()` reads these from `env`:
+`createHydrogenContext()` and the skeleton read these from `env`. `npx shopify hydrogen env pull` writes them; by hand, include them all:
 
 ```bash
 # .env
@@ -90,7 +90,9 @@ PUBLIC_STORE_DOMAIN=your-store.myshopify.com
 PUBLIC_STOREFRONT_API_TOKEN=your-public-token
 PRIVATE_STOREFRONT_API_TOKEN=your-private-token
 PUBLIC_STOREFRONT_ID=your-storefront-id
+PUBLIC_CHECKOUT_DOMAIN=your-checkout-domain   # analytics logs an error without it
 # Customer accounts
+SHOP_ID=your-shop-id                          # without it isLoggedIn() is always false
 PUBLIC_CUSTOMER_ACCOUNT_API_CLIENT_ID=your-client-id
 ```
 

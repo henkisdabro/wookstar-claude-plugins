@@ -137,10 +137,8 @@ Apply set rules only to specific elements:
 Completely redefine element appearance:
 
 ```typst
-// Basic transformation
-#show heading: it => {
-  text(blue, it.body)
-}
+// Basic transformation (without block, the heading runs into the next paragraph)
+#show heading: it => block(text(blue, it.body))
 
 // Access element fields
 #show heading: it => {
@@ -214,7 +212,7 @@ When transforming elements, access their fields:
 
 ```typst
 // Literal text
-#show "TODO": text(red, it)
+#show "TODO": it => text(red, it)
 #show "LaTeX": [Typst]
 
 // Regular expressions
@@ -263,20 +261,6 @@ Later rules override earlier ones for the same selector:
 #show heading: set text(blue)    // Applied first
 #show heading: set text(size: 14pt)  // Applied second
 // Headings are blue AND 14pt
-```
-
-For transformational rules, order matters more:
-
-```typst
-#show heading: smallcaps
-#show heading: set text(blue)
-// smallcaps applied, but NOT blue (transformation took over)
-
-// To combine: nest them
-#show heading: it => {
-  set text(blue)
-  smallcaps(it)
-}
 ```
 
 ## Context System
@@ -340,15 +324,17 @@ Access position in document:
 
 ```typst
 #let current-chapter() = context {
-  let headings = query(selector(heading).before(here()))
-  if headings.len() > 0 {
-    headings.last().body
+  // Compare pages: in a header, here() sits above the headings of its own page
+  let chapters = query(heading.where(level: 1))
+    .filter(h => h.location().page() <= here().page())
+  if chapters.len() > 0 {
+    chapters.last().body
   } else {
     [No chapter]
   }
 }
 
-In page header: #current-chapter()
+#set page(header: current-chapter())
 ```
 
 ### Context Nesting

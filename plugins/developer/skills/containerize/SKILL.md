@@ -56,7 +56,7 @@ Done when `docker build` reports a small context transfer and no secret file is 
 
 Name it `compose.yaml` (the Compose preferred name) and leave out the top-level `version:` key - it is obsolete and Compose warns when it is present. Add the backing services from step 1, each with a `healthcheck`, and make the app wait with `depends_on: { db: { condition: service_healthy } }`. Put credentials in an `env_file` or `secrets`, never inline. Use named volumes for data.
 
-Done when `docker compose config` prints the merged file without errors or warnings.
+Done when `docker compose config --quiet` gives no errors or warnings. Without `--quiet` it prints every credential from `.env` and the `env_file`; to read the merged file, run `docker compose config --no-interpolate --no-env-resolution`.
 
 ## 6. Verify
 

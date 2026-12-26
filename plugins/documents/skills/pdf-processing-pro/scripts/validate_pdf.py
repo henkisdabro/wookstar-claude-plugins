@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "pypdf>=5",
+#     "pypdf[crypto]>=7.4",
 # ]
 # ///
 """
@@ -35,6 +35,8 @@ try:
 except ImportError:
     print(f"Error: pypdf not installed. Run this script with: uv run {__file__}", file=sys.stderr)
     sys.exit(3)
+
+from form_fields import form_fields
 
 logging.basicConfig(
     level=logging.INFO,
@@ -71,7 +73,7 @@ def validate_pdf(pdf_path: Path) -> Dict[str, Any]:
         'creator': str(meta.get('/Creator')) if meta.get('/Creator') else None,
     }
 
-    result['form_fields'] = len(reader.get_fields() or {})
+    result['form_fields'] = len(form_fields(reader))
 
     pages_with_text = 0
     unreadable_pages = []
@@ -87,7 +89,7 @@ def validate_pdf(pdf_path: Path) -> Dict[str, Any]:
     if unreadable_pages:
         result['warnings'].append(f"Pages could not be parsed: {unreadable_pages}")
     if result.get('pages') and pages_with_text == 0:
-        result['warnings'].append('No text layer found - likely a scanned PDF (see references/ocr.md)')
+        result['warnings'].append('No text layer found - likely a scanned PDF, run the ocr skill on it first')
 
     result['valid'] = not unreadable_pages
     return result

@@ -12,7 +12,7 @@ A curated collection of [Claude Code](https://code.claude.com/docs) plugins, pub
 >
 > 🧪 **New in 8.2.0:** `prune-tests` finds and removes tests that guard no behaviour - dead, tautological, implementation-coupled or duplicated - in one cheap pass. Type `/prune-tests:prune-tests` to run it.
 >
-> ✨ **New in 8.0.0:** the `google-tagmanager` and `google-analytics` skills are rebuilt as guardrails - a glossary of the terms models blur, the mistakes they typically make, and what changed recently (GTM's optimised container and 2026 install snippet, Data Manager in Analytics) - and both can now drive a command-line tool as well as their MCP server. Every other skill was fact-checked against vendor docs and tightened. See the [CHANGELOG](./CHANGELOG.md).
+> ✨ **New in 8.0.0:** the `google-tagmanager` and `google-analytics` skills are rebuilt as guardrails - a glossary of the terms models blur, the mistakes they typically make, and what changed recently (GTM's optimised container and 2026 install snippet, Data Manager in Analytics) - and both can now drive a command-line tool. Every other skill was fact-checked against vendor docs and tightened. See the [CHANGELOG](./CHANGELOG.md).
 >
 > 🔌 **8.1.0:** `google-analytics` and `google-tagmanager` no longer bundle an MCP server. They work with the `ga` and `gtm` command-line tools, or with Google's and Stape's own MCP servers, which you add from the vendor's guide. If you used the bundled servers, see [Upgrading](#upgrading).
 >
@@ -55,7 +55,7 @@ A curated collection of [Claude Code](https://code.claude.com/docs) plugins, pub
 - **`react-best-practices`** - Vercel Engineering's 70 React and Next.js performance rules, with local notes for React Compiler and Next.js 16 caching.
 - **`shopify-developer`** - Liquid, theme development (OS 2.0), Hydrogen (the 2026.10 framework-agnostic release, with a migration table from the earlier one), Functions and debugging. Live API lookup goes to Shopify's official `shopify-ai-toolkit`.
 - **`tampermonkey`** - Userscript development with 19 reference files - browser automation, page modification, web enhancement.
-- **`google-apps-script`** - Workspace automation: SpreadsheetApp, DocumentApp, GmailApp, DriveApp, CalendarApp, FormApp, SlidesApp, triggers.
+- **`google-apps-script`** - Workspace automation: SpreadsheetApp, DocumentApp, GmailApp, DriveApp, CalendarApp, FormApp, triggers.
 
 <a id="analytics"></a>
 
@@ -80,7 +80,7 @@ A curated collection of [Claude Code](https://code.claude.com/docs) plugins, pub
 - **`tutor`** - Teaches you a topic over days and weeks: a lesson before every question, answers graded on their reasoning, spaced reviews and timed mock tests. An opinionated mix of Jane Street's `socratic-tutor`, Matt Pocock's `teach` and ideas from LearnHarness. Works in the terminal you already use; people who run [Herdr](./plugins/tutor/README.md#if-you-already-use-herdr) also get an optional panel.
 - **`mcp-google-workspace`** - Gmail, Drive and Calendar through your own Google OAuth client; 38 tools, several of which act as you. If you only need read access, Claude's built-in Google connectors are less setup.
 - **`mcp-n8n`** - n8n node and template lookup, workflow validation, and reading and writing workflows on your instance.
-- **`mcp-excalidraw`** - Hand-drawn diagrams with streaming animations, fullscreen editing, checkpoint/restore, export to excalidraw.com. Third-party hosted server.
+- **`mcp-excalidraw`** - Hand-drawn diagrams through a third-party hosted server. The drawing appears only in apps that render MCP Apps, such as Claude Desktop; Claude Code shows text only.
 
 <a id="content"></a>
 
@@ -112,15 +112,15 @@ A curated collection of [Claude Code](https://code.claude.com/docs) plugins, pub
 
 ### 🩺 LSP servers
 
-Real-time diagnostics, completions, and hover docs. **Two-step install for each:** first the language server binary (npm command shown), then the plugin itself (`/plugin install lsp-<lang>@wookstar-claude-plugins`).
+Claude sees errors and warnings after each edit, and can look up definitions, references and hover docs. **Two-step install for each:** first the language server binary (npm command shown), then the plugin itself (`/plugin install lsp-<lang>@wookstar-claude-plugins`).
 
 | Plugin | Languages | Binary install |
 |---|---|---|
 | **`lsp-bash`** | `.sh`, `.bash` (ShellCheck-powered) | `npm i -g bash-language-server` + `brew install shellcheck` |
 | **`lsp-css`** | `.css`, `.scss`, `.less` | `npm i -g vscode-langservers-extracted` |
-| **`lsp-html`** | `.html`, `.htm` | `npm i -g vscode-langservers-extracted` |
+| **`lsp-html`** | `.html`, `.htm` (checks the CSS and JavaScript inside, not the HTML itself) | `npm i -g vscode-langservers-extracted` |
 | **`lsp-json`** | `.json`, `.jsonc` | `npm i -g vscode-langservers-extracted` |
-| **`lsp-yaml`** | `.yaml`, `.yml` (auto-detects GitHub Actions, Docker Compose, Kubernetes, 1,500+ schemas) | `npm i -g yaml-language-server` |
+| **`lsp-yaml`** | `.yaml`, `.yml` (auto-detects GitHub Actions, Docker Compose and other files in the SchemaStore catalogue) | `npm i -g yaml-language-server` |
 
 > `lsp-css`, `lsp-html`, and `lsp-json` share the same `vscode-langservers-extracted` package - one npm install covers all three.
 
@@ -207,23 +207,27 @@ If a plugin needs an API key or URL, Claude Code asks for it when you enable the
 
 ### Prerequisites
 
-Skill-only plugins such as `shopify-developer`, `tampermonkey`, `humanise`, `prune-tests`, `react-best-practices` and the Google scripting and analytics references need nothing installed. The rest call tools on your machine:
+Skill-only plugins such as `shopify-developer`, `tampermonkey`, `humanise`, `prune-tests` and `react-best-practices` need nothing installed. The rest call tools on your machine:
 
 | Plugin | Needs |
 |---|---|
 | `message` | [Bun](https://bun.sh) |
 | `documents` | [uv](https://docs.astral.sh/uv/); OCRmyPDF for `ocr`; LiteParse and AILANG Parse for `document-parse` - see its [README](./plugins/documents/README.md) |
-| `media-tools` | yt-dlp, ffmpeg, and mlx-whisper or openai-whisper |
+| `media-tools` | uv, yt-dlp and ffmpeg (Whisper runs through `uvx`) |
 | `ffmpeg` | ffmpeg |
 | `typst` | Typst |
-| `quarto-revealjs` | Quarto |
+| `quarto-revealjs` | Quarto; Python with Jupyter for the technical-talk template |
 | `git-github` | uv, and the `gh` CLI for releases |
 | `tutor` | Python 3.9 or later, on macOS or Linux |
 | `model-id-upgrade` | uv and ripgrep |
 | `developer` | Docker or Podman for `/containerize` |
-| `mcp-coingecko`, `mcp-n8n`, `mcp-open-meteo`, `mcp-perplexity` | Node.js (`npx`) |
+| `google-tagmanager` | Python 3, for the guard on risky `gtm` commands |
+| `google-ads-scripts`, `google-apps-script` | Python 3, for the optional script checks |
+| `mcp-coingecko`, `mcp-n8n`, `mcp-open-meteo`, `mcp-perplexity` | a current Node.js LTS (`npx`); `mcp-coingecko` also needs [Deno](https://deno.com) |
 | `mcp-google-workspace`, `mcp-mikrotik` | uv (`uvx`) |
 | `lsp-*` | the language server binary - see [LSP servers](#lsp-servers) |
+
+On Windows, install [Git for Windows](https://git-scm.com/downloads/win) too: the plugins' hooks are written for Bash.
 
 The local MCP servers are pinned to a known release, so a new upstream version reaches you only when the plugin is updated.
 
@@ -245,7 +249,7 @@ There are two ways to install and manage plugins. They do the same thing but run
 | Uninstall | `/plugin uninstall <name>` | `claude plugin uninstall <name>` |
 | List installed | `/plugin list` | `claude plugin list` |
 | Browse interactively | `/plugin` (opens UI) | n/a |
-| Validate manifest | n/a | `claude plugin validate <path>` |
+| Validate manifest | `/plugin validate <path>` | `claude plugin validate <path>` |
 
 **Rule of thumb:** the `/plugin` snippets in this README assume a Claude Code session is open. In a plain terminal or CI, swap `/plugin …` for `claude plugin …`.
 
@@ -255,7 +259,7 @@ There are two ways to install and manage plugins. They do the same thing but run
 
 ## 🔐 Credentials
 
-MCP plugins that need a key or URL declare it as plugin configuration: Claude Code prompts for the values when you enable the plugin, keeps secrets in your system keychain, and passes them to the server. Nothing goes in your shell profile.
+MCP plugins that need a key or URL declare it as plugin configuration: Claude Code prompts for the values when you enable the plugin, keeps secrets in the macOS Keychain (or in `~/.claude/.credentials.json` where there is no supported keychain), and passes them to the server. Nothing goes in your shell profile.
 
 | Plugin | Asks for |
 |---|---|
@@ -295,7 +299,7 @@ It is added automatically the first time you start Claude Code interactively. Pl
 
 Claude Code does not auto-update third-party marketplaces unless you turned that on, and updates carry no release notes. So after a release, either run the upgrade script or do the three steps by hand.
 
-**The script** works from any earlier version, previews with `--dry-run`, and is safe to run twice:
+**The script** works from 6.x or later, previews with `--dry-run`, and is safe to run twice. On 5.x it only uninstalls the old umbrella plugins - "Upgrading from v5.x" below says what to install in their place.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/henkisdabro/wookstar-claude-plugins/main/scripts/upgrade.sh | bash -s -- --dry-run   # preview
@@ -319,7 +323,7 @@ Then restart Claude Code. Inside a session, `/plugin` does steps 2 and 3 from it
 | **8.2.x to 8.3.0** | Nothing. `tutor` is a new plugin - install it if you want it. | [CHANGELOG.md](./CHANGELOG.md#830---2026-12-23) |
 | **8.1.x to 8.2.0** | Nothing. `prune-tests` is a new plugin - install it if you want it. | [CHANGELOG.md](./CHANGELOG.md#820---2026-11-18) |
 | **8.0.x to 8.1.0** | Only if you used the MCP server that came with `google-analytics` or `google-tagmanager`: add it yourself with one `claude mcp add` command. Otherwise nothing. | [MIGRATION.md](./MIGRATION.md#to-810-from-80x) |
-| **7.x to 8.0.0** | `google-analytics` credentials moved to plugin configuration (and in 8.1.0 to `mcp-google-analytics`). If you used `mcp-google-workspace` for Docs or Sheets, add the server yourself (it now loads Gmail, Drive and Calendar only). Uninstall `timezone-tools`. Uninstall any of `codex`, `gemini`, `mcp-gemini-bridge`, `mcp-notion`, `mcp-cloudflare`, `mcp-fetch` still installed. | [MIGRATION.md](./MIGRATION.md#to-800-from-7x) |
+| **7.x to 8.0.0** | If you used the MCP server that came with `google-analytics`, add it yourself (see the row above). If you used `mcp-google-workspace` for Docs or Sheets, add the server yourself (it now loads Gmail, Drive and Calendar only). Uninstall `timezone-tools`. Uninstall any of `codex`, `gemini`, `mcp-gemini-bridge`, `mcp-notion`, `mcp-cloudflare`, `mcp-fetch` still installed. | [MIGRATION.md](./MIGRATION.md#to-800-from-7x) |
 | **6.x to 7.0.0** | Replace the retired plugins with their official equivalents. Configure the MCP plugins that moved to prompted credentials. Install official plugins for the parts of `developer`, `documents` and `shopify-developer` that moved. | [MIGRATION.md](./MIGRATION.md#to-700-from-6x) |
 | **5.x to 6.0** | Swap the three umbrella plugins for the single-purpose ones. | Below |
 
@@ -335,13 +339,14 @@ In v6.0 the `productivity`, `marketing`, and `utilities` umbrella plugins were s
 ### Step 1 - Uninstall the old umbrellas (in your terminal)
 
 ```bash
-# One-liner
-claude plugin uninstall productivity@wookstar-claude-plugins && \
-  claude plugin uninstall marketing@wookstar-claude-plugins && \
-  claude plugin uninstall utilities@wookstar-claude-plugins && \
-  claude plugin marketplace update wookstar-claude-plugins && \
-  rm -rf ~/.claude/plugins/productivity ~/.claude/plugins/marketing ~/.claude/plugins/utilities
+claude plugin uninstall productivity@wookstar-claude-plugins
+claude plugin uninstall marketing@wookstar-claude-plugins
+claude plugin uninstall utilities@wookstar-claude-plugins
+claude plugin marketplace update wookstar-claude-plugins
+rm -rf ~/.claude/plugins/productivity ~/.claude/plugins/marketing ~/.claude/plugins/utilities
 ```
+
+"Not found in installed plugins" means you did not have that one; carry on.
 
 ### Step 2 - Clean up settings files
 
@@ -363,6 +368,7 @@ find ~ -path "*/.claude/settings.json" -exec grep -l -E "productivity|marketing|
 ```
 /plugin install google-apps-script@wookstar-claude-plugins
 /plugin install tampermonkey@wookstar-claude-plugins
+/plugin install message@wookstar-claude-plugins
 /plugin install google-tagmanager@wookstar-claude-plugins
 /plugin install google-analytics@wookstar-claude-plugins
 /plugin install google-ads-scripts@wookstar-claude-plugins
@@ -376,7 +382,7 @@ find ~ -path "*/.claude/settings.json" -exec grep -l -E "productivity|marketing|
 
 ## 👥 Team configuration
 
-Add the marketplace and pre-enable plugins in `.claude/settings.json` so team members install them automatically when they trust the repo:
+Add the marketplace and the plugins your team uses to `.claude/settings.json`. Teammates get the marketplace when they trust the repo; each then runs `claude plugin install <name>@wookstar-claude-plugins --scope project` once per plugin.
 
 ```json
 {
@@ -405,20 +411,19 @@ Add the marketplace and pre-enable plugins in `.claude/settings.json` so team me
 git clone https://github.com/henkisdabro/wookstar-claude-plugins.git
 cd wookstar-claude-plugins
 
-# Add as local marketplace
-/plugin marketplace add .
-
-# Install a plugin for testing
-/plugin install developer@wookstar-claude-plugins
-
-# After making changes
-/plugin marketplace update wookstar-claude-plugins
-
 # Validate manifest
 claude plugin validate .
 
 # Check a skill still fires on its trigger prompt (makes real model calls)
 claude plugin eval plugins/developer
+```
+
+To try a plugin, start Claude Code in that folder and add it as a local marketplace. Run `/reload-plugins` after each change:
+
+```
+/plugin marketplace add .
+/plugin install developer@wookstar-claude-plugins
+/reload-plugins
 ```
 
 Every pull request runs the validator, a personal-info scan and the `message` and `tutor` tests in CI. Each model-invoked skill has a trigger eval under its plugin's `evals/`.

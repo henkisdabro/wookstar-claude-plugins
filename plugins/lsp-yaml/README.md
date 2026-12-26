@@ -2,7 +2,7 @@
 
 YAML language server for Claude Code, powered by [yaml-language-server](https://github.com/redhat-developer/yaml-language-server).
 
-Provides schema validation, completions, hover documentation, and formatting for `.yaml` and `.yml` files.
+Provides schema validation and hover documentation for `.yaml` and `.yml` files.
 
 ## Installation
 
@@ -35,9 +35,7 @@ On Claude Code 2.1.275 or later, in one step without adding the marketplace firs
 
 ## Features
 
-- JSON Schema and custom schema validation
-- Key and value completions based on schema
-- Auto-detects schemas for GitHub Actions, Docker Compose, Kubernetes, and more via SchemaStore
-- Hover documentation
-- Syntax error highlighting
-- Code formatting
+- Schema validation. Schemas for GitHub Actions, Docker Compose and other well-known files are found by file name through SchemaStore; Kubernetes manifests are not, so they are checked for syntax only unless they name a schema in a `# yaml-language-server: $schema=<url>` comment
+- Syntax errors. The CloudFormation tags (`!Ref`, `!Sub`, `!GetAtt` and the rest) are accepted
+- Hover documentation from the schema
+- Document symbols and outline

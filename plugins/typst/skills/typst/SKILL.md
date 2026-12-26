@@ -11,7 +11,7 @@ Typst is a markup-based typesetting system with three modes (markup, math, code)
 
 1. **Check the installed version** with `typst --version`. If it is older than 0.15, the removals table below does not apply yet - write for the installed version. If `typst` is missing, point the user to https://github.com/typst/typst#installation.
 2. **Write or edit** using the quick reference below, opening a reference file when the task needs depth (see "Reference files").
-3. **Compile** with `typst compile doc.typ` (or `typst watch doc.typ` while iterating). Done when it compiles with no errors and no deprecation warnings - those become errors in the next release. (HTML export always warns that it is experimental; that one is expected.) PDF/UA and PDF/A-a standards also fail on any image, figure or equation without `alt:` text.
+3. **Compile** with `typst compile doc.typ` (or `typst watch doc.typ` while iterating). Done when it compiles with no errors and no deprecation warnings - those become errors in the next release. (HTML export always warns that it is experimental; that one is expected.) PDF/UA and PDF/A-a standards also fail on any image, equation or figure of drawn shapes without `alt:` text.
 4. **Fix errors** with the troubleshooting table. A message naming an unknown function, type or symbol is usually an API that 0.15 removed - check "Version currency" first.
 
 ## Quick reference
@@ -207,7 +207,7 @@ Content flows in columns...
 
 ```typst
 #figure(
-  image("diagram.svg", width: 80%),
+  image("diagram.svg", width: 80%, alt: "Web server connected to a database"),
   caption: [System architecture overview],
 ) <fig:arch>
 
@@ -224,7 +224,7 @@ Prefer semantic elements (`= Heading`, `figure`, `table`) over hand-sized `text`
 | "unknown variable: sect" (or other symbol) | Symbol removed or renamed in 0.15 | Check "Version currency" and `references/whats-new.md` |
 | "expected content" | Code where markup expected | Wrap in a `[...]` content block |
 | "expected expression" | Markup where code expected | Add the `#` prefix or use a code block |
-| "cannot access" | Context required | Wrap in a `context` expression |
+| "can only be used when context is known" | Context required | Wrap in a `context` expression |
 | "layout did not converge" | Self-referential context/state/counter | Read the diagnostics - they list which elements changed per iteration |
 
 To inspect a value, render `#repr(value)`; to isolate a failure, cut the document down until the error disappears.
@@ -232,7 +232,7 @@ To inspect a value, render `#repr(value)`; to isolate a failure, cut the documen
 ## Export at a glance
 
 - **PDF** (default): metadata via `#set document(...)`; tagged for accessibility automatically; PDF/A and PDF/UA via `--pdf-standard` (comma-separate to target several, e.g. `a-2a,ua-1`); output minified unless `--pretty`.
-- **HTML** (experimental): `--features html --format html`; `target()` works without the flag; equations become MathML.
+- **HTML** (experimental): `--features html --format html`; `target()` works without the flag but needs `context`; equations become MathML.
 - **PNG/SVG**: `--ppi` sets PNG resolution; one file per page; no text accessibility.
 - **Bundle** (experimental): `--features bundle` emits several output files from one project.
 

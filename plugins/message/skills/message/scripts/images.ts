@@ -1,5 +1,6 @@
 import { basename, extname, isAbsolute, join } from "node:path";
 import { homedir } from "node:os";
+import { attr } from "./client/text-common.js";
 
 // Images in a draft. A local `![alt](path)` is read at build time and written
 // into the page as a data: URI: the one form Gmail, Outlook on the web, Apple
@@ -35,7 +36,7 @@ export async function embedImages(
 ): Promise<EmbeddedImages> {
   const names: string[] = [];
   const warnings: string[] = [];
-  const tags = [...html.matchAll(/<img\b[^>]*>/g)];
+  const tags = [...html.matchAll(/<img\b[^>]*>/gi)];
   let out = "";
   let at = 0;
   for (const m of tags) {
@@ -46,13 +47,13 @@ export async function embedImages(
 }
 
 async function embedOne(tag: string, dir: string, Img: ImageLib, names: string[], warnings: string[]): Promise<string> {
-  const src = tag.match(/\ssrc="([^"]*)"/)?.[1] ?? "";
+  const src = attr(tag, "src");
   if (/^(https?:|data:)/i.test(src)) {
     names.push(src.startsWith("data:") ? "image" : src);
     return tag;
   }
-  // marked percent-encodes the path and escapes its ampersands.
-  let path = src.replace(/&amp;/g, "&").replace(/^file:\/\//, "");
+  let path = src.replace(/^file:\/\//, "");
+  // marked percent-encodes the path.
   try { path = decodeURI(path); } catch { /* a literal % in the name */ }
   const name = basename(path);
   const file = path.startsWith("~/") ? join(homedir(), path.slice(2)) : isAbsolute(path) ? path : join(dir, path);
@@ -81,8 +82,8 @@ async function embedOne(tag: string, dir: string, Img: ImageLib, names: string[]
       pixels = MAX_PIXEL_WIDTH;
     }
     // The width attribute is what the composers keep on paste.
-    if (!/\swidth=/.test(tag)) width = ` width="${Math.min(pixels, DISPLAY_WIDTH)}"`;
+    if (!/\swidth\s*=/i.test(tag)) width = ` width="${Math.min(pixels, DISPLAY_WIDTH)}"`;
   }
   const uri = `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
-  return tag.replace(/\ssrc="[^"]*"/, () => ` src="${uri}"`).replace(/\s*\/?>$/, `${width}>`);
+  return tag.replace(/\ssrc\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, () => ` src="${uri}"`).replace(/\s*\/?>$/, `${width}>`);
 }

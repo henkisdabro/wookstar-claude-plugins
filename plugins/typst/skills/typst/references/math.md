@@ -114,7 +114,7 @@ $mat(
 // Auto-scaling (default)
 $(a/b)$                        // Parentheses scale
 $[a/b]$                        // Brackets scale
-${a/b}$                        // Braces scale (escape needed)
+${a/b}$                        // Braces scale
 $lr(|a/b|)$                    // Absolute value
 
 // Manual sizing
@@ -299,7 +299,7 @@ $dot.double(x)$                // ẍ
 $acute(x)$                     // x́
 $grave(x)$                     // x̀
 $breve(x)$                     // x̆
-$vec(x)$                       // x⃗
+$arrow(x)$                     // x⃗
 $overline(x y)$                // Overline multiple
 $underline(x y)$               // Underline
 
@@ -400,11 +400,11 @@ $ E = m c^2 $ <eq:einstein>
 
 Equation @eq:einstein shows...
 
-// Custom numbering by section
-#set math.equation(numbering: num => {
-  let h = counter(heading).get()
-  numbering("(1.1)", ..h, num)
-})
+// Number by section: (1.1), (1.2), (2.1) - restart at each level 1 heading
+#set heading(numbering: "1.1")
+#show heading.where(level: 1): it => { counter(math.equation).update(0); it }
+#set math.equation(numbering: num =>
+  numbering("(1.1)", counter(heading).get().first(), num))
 ```
 
 ## Accessibility

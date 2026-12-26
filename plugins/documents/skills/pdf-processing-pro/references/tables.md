@@ -1,6 +1,6 @@
 # PDF tables
 
-Start with `uv run "${CLAUDE_SKILL_DIR}/scripts/extract_tables.py" input.pdf --output tables.csv`. It uses pdfplumber's default detection and the first row of each table as the header. Reach for the code below only when its output is missing tables or splits columns wrongly. Run snippets with `uv run --with pdfplumber python snippet.py` (add `--with pandas` where used).
+Replace `SKILL_DIR` with this skill's folder. Start with `uv run "SKILL_DIR/scripts/extract_tables.py" input.pdf --output tables.csv`. It uses pdfplumber's default detection and the first row of each table as the header. Reach for the code below only when its output is missing tables or splits columns wrongly. Run snippets with `uv run --with pdfplumber python snippet.py` (add `--with pandas` where used).
 
 ## 1. See what pdfplumber sees
 
@@ -13,7 +13,7 @@ with pdfplumber.open("report.pdf") as pdf:
     pdf.pages[0].to_image(resolution=150).debug_tablefinder().save("debug.png")
 ```
 
-Done when you have looked at `debug.png` and know whether the table has ruled lines, whitespace-only columns, or no detection at all. No text on the page at all means a scan - go to [ocr.md](ocr.md).
+Done when you have looked at `debug.png` and know whether the table has ruled lines, whitespace-only columns, or no detection at all. No text on the page at all means a scan - run the ocr skill on it first.
 
 ## 2. Choose a detection strategy
 

@@ -93,17 +93,13 @@ setTimeout(() => doSomething(), 1000);
 
 ### Required Headers
 
-```javascript
-// ==UserScript==
-// @name         ✓ Descriptive and unique
-// @namespace    ✓ Your unique identifier
-// @version      ✓ Semantic version (1.0.0)
-// @description  ✓ Clear description
-// @author       ✓ Your name
-// @match        ✓ Specific URL patterns
-// @grant        ✓ Only needed permissions
-// ==/UserScript==
-```
+- `@name`: descriptive and unique
+- `@namespace`: your unique identifier
+- `@version`: semantic version (1.0.0)
+- `@description`: clear description
+- `@author`: your name
+- `@match`: specific URL patterns
+- `@grant`: only needed permissions
 
 ### Permission Minimisation
 
@@ -129,10 +125,12 @@ setTimeout(() => doSomething(), 1000);
 **Check:** All @connect domains are legitimate and expected.
 
 ```javascript
-// Verify each domain is needed
-// @connect api.example.com      ✓ Main API
-// @connect cdn.example.com      ✓ CDN resources
-// @connect tracking.ads.com     ✗ Why is this here?
+// OK - main API and CDN resources
+// @connect api.example.com
+// @connect cdn.example.com
+
+// SUSPICIOUS - why is this here?
+// @connect tracking.ads.com
 ```
 
 ---

@@ -15,6 +15,7 @@ Complete reference for all YAML frontmatter options in Quarto Reveal.js presenta
 - [Slide Layout](#slide-layout)
 - [Print and Export](#print-and-export)
 - [Advanced Options](#advanced-options)
+- [Example: Full Configuration](#example-full-configuration)
 
 ---
 
@@ -44,7 +45,7 @@ format:
 
     # Title slide
     center-title-slide: true    # Center title slide content
-    title-slide-style: pandoc   # pandoc or custom
+    title-slide-style: default  # default or pandoc
     title-slide-attributes:     # Custom title slide styling
       data-background-image: "bg.png"
       data-background-size: contain
@@ -52,7 +53,7 @@ format:
 ```
 
 **Slide number formats:**
-- `true` - Show slide number
+- `true` - Same as `c/t`, or `h.v` when `navigation-mode` is `vertical` or `grid`
 - `c` - Current slide only
 - `c/t` - Current/Total (e.g., "3/10")
 - `h/v` - Horizontal/Vertical
@@ -86,14 +87,11 @@ format:
 ```yaml
 format:
   revealjs:
-    # Built-in themes
     theme: default              # Theme name or SCSS file
-    # Options: default, dark, simple, serif, night, moon, sky,
-    #          beige, blood, dracula, league, solarized
-
-    # Custom themes
-    theme: [default, custom.scss]  # Layer custom on built-in
-    theme: mytheme.scss            # Fully custom theme
+    # Built-in: default, dark, simple, serif, night, moon, sky,
+    #           beige, blood, dracula, league, solarized
+    # Layer custom on built-in: [default, custom.scss]
+    # Fully custom theme:       mytheme.scss
 
     # Additional CSS
     css: [styles.css]           # Extra stylesheets
@@ -177,12 +175,10 @@ format:
     # Code blocks
     code-fold: false            # false, true, show
     code-summary: "Code"        # Text for folded code
-    code-overflow: scroll       # scroll, wrap
+    code-overflow: scroll       # wrap has no effect on slides, see code-blocks.md
     code-line-numbers: false    # true, false, or highlight string
     code-copy: hover            # true, false, hover
     code-block-height: 500px    # Maximum height
-    code-block-bg: true         # Background colour
-    code-block-border-left: true # Left border
 
     # Code linking (knitr only)
     code-link: false            # Link functions to docs
@@ -269,9 +265,7 @@ format:
       numbers: false            # Show slide numbers
 
     # Chalkboard drawing
-    chalkboard: true            # Enable drawing
-    # Or detailed config:
-    chalkboard:
+    chalkboard:                 # Or `chalkboard: true` for the defaults
       theme: chalkboard         # chalkboard, whiteboard
       boardmarker-width: 3
       chalk-width: 4
@@ -279,9 +273,7 @@ format:
       src: drawings.json        # Pre-load drawings
 
     # Multiplex (audience sync)
-    multiplex: true             # Enable multiplexing
-    # Or with custom server:
-    multiplex:
+    multiplex:                  # Or `multiplex: true` for Quarto's own server
       url: 'https://server.example.com/'
       id: 'presentation-id'
       secret: 'presenter-secret'

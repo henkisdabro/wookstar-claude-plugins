@@ -6,8 +6,8 @@ Since 2026-10-12 a web container can be on one of two models, and advice that is
 
 | | Legacy | Optimised |
 |---|---|---|
-| How a Google product is loaded | A **Google tag** per product, which loads gtag.js | A **Destination tag** per Destination; the container sends data directly, with no extra gtag.js |
-| Where collection settings live | In each product's Google tag settings screen, outside the container | In the container's **Settings** tab (Shared settings), inherited by every Destination |
+| How a Google product is loaded | A **Google tag**, which loads gtag.js and can serve several Destinations | A **Destination tag** per Destination; the container sends data directly, with no extra gtag.js |
+| Where collection settings live | In each Google tag's settings screen, outside the container | In the container's **Settings** tab (Shared settings), inherited by every Destination |
 | Ad-click cookies | Google tag or Conversion Linker | The Destination tag; a Conversion Linker is not needed where a matching Destination tag loads on every page |
 | Event tags (GA4 Event, Ads conversion, Floodlight) | Unchanged | Unchanged - existing event tags and triggers are kept |
 | Product users' access to the container | Granted user by user | **External account links**, created by the wizard with Read access by default |

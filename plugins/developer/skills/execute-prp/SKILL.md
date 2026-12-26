@@ -24,7 +24,7 @@ allowed-tools:
 
 PRP file: $ARGUMENTS
 
-PRPs written by the prp-generator skill follow its `assets/prp_template.md`. The sections this skill leans on are **Implementation Blueprint** (Prerequisites, Implementation Steps, Error Handling Strategy, Edge Cases), **Validation Gates** and **Success Criteria**. A hand-written PRP may differ - map its sections onto these before step 2.
+PRPs written by the prp-generator skill follow its `assets/prp_template.md`. The sections this skill leans on are **Implementation Blueprint** (Prerequisites, Implementation Steps, Error Handling Strategy, Edge Cases), **Testing Strategy** (Manual Testing Checklist), **Validation Gates** and **Success Criteria**. A hand-written PRP may differ - map its sections onto these before step 2.
 
 ## 1. Load
 
@@ -48,10 +48,12 @@ Done when every implementation task is complete and its narrow check passes.
 
 Run every command under Validation Gates exactly as written, in order. On failure, read the error, check the PRP's gotchas and error-handling notes, fix, and re-run that gate and every gate after it.
 
+Two kinds of entry cannot exit 0. Run a watch-mode command in its one-shot form, and leave manual steps for step 5.
+
 Done when every gate exits 0 in a single uninterrupted pass.
 
 ## 5. Close out
 
 Re-read the PRP top to bottom and tick each Success Criteria item against the code, with the file or test that proves it.
 
-Report to the user: which criteria are met (with evidence), any gate or criterion you could not satisfy and why, and every place you departed from the PRP. Done when every Success Criteria item is accounted for in that report.
+Report to the user: which criteria are met (with evidence), the manual checks left for them to do, any gate or criterion you could not satisfy and why, and every place you departed from the PRP. Done when every Success Criteria item is accounted for in that report.
