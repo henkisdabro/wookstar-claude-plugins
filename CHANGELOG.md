@@ -11,6 +11,7 @@ Fixes in almost every plugin, after a review of the whole marketplace. Most need
 | Copied a script template from `google-ads-scripts` or `google-apps-script`, or a slide theme from `quarto-revealjs` | Copy it again. Updating a plugin does not change files you already copied. |
 | Sent out single pages made with the `split_pdf.py` script in `documents` | Split them again: the old files could carry other pages of the original, out of sight. |
 | Use `mcp-n8n` with an n8n on your own machine or network | Run `/plugin configure mcp-n8n@wookstar-claude-plugins` and set `n8n_security_mode`. |
+| Have `timezone-tools` or `mcp-excalidraw` installed | Uninstall it. [MIGRATION.md](MIGRATION.md#to-900-from-8x) has the commands. |
 | Use `mcp-n8n` with n8n 2 | Switch to the last server release for n8n 2. The [plugin's README](plugins/mcp-n8n/README.md#n8n-2) says how. |
 | Use `mcp-coingecko` | Install [Deno](https://deno.com) if you do not have it. |
 | Ran the upgrade script and lost contact with your MikroTik router | Set the port back with `/plugin configure mcp-mikrotik@wookstar-claude-plugins`: the script could change a working 22 to 2200. |
@@ -19,6 +20,7 @@ Fixes in almost every plugin, after a review of the whole marketplace. Most need
 
 - `react-best-practices` 1.2.0: corrections for 23 of Vercel's rules whose "Correct" example fails or misleads. Among them: `ssr: false` in a layout breaks the Next.js build, a `useTransition` search can show results for an old query, and `requestIdleCallback` needs a fallback in Safari. The notes also list the lowest React version that five features need.
 - `react-best-practices` 1.2.0: a trigger eval, as every other model-invoked skill has. (#24)
+- `tutor` 1.1.1: the README shows how to put a button in your Herdr layout that opens the Tutor tab.
 - `tutor` 1.1.0: three things in the Herdr panel no longer need the mouse. `?` asks for a hint, `v` folds or unfolds the last verdict, and Enter on the closing screen goes back to your topics.
 
 ### Changed
@@ -29,6 +31,7 @@ Fixes in almost every plugin, after a review of the whole marketplace. Most need
 - `humanise` 4.8.0: saved voice profiles have moved to the plugin's data folder, so they survive updates. They used to sit inside the installed version's folder, which Claude Code deletes 14 days after an update. The first start after this update copies any that are still there. Uninstalling the plugin deletes the data folder unless you add `--keep-data`.
 - `mcp-mikrotik` 2.1.0: the server moves from 0.27.0.0 to 0.40.0.0 and has about 300 tools instead of 220, among them certificates, PPP, VPN clients, ping and traceroute. Many write to the router, so keep reviewing each call.
 - `git-github` 1.1.1: `/release` approves only the local steps in advance. Pushing, publishing and undoing now also get Claude Code's own permission prompt.
+- `mcp-excalidraw` 2.0.0 is **retired**: Claude Code cannot display its diagrams. The final version only shows an uninstall notice, and no longer starts the server.
 - `mcp-n8n` 2.2.0: the server moves from 2.102.0 to 2.108.0 and checks workflows against n8n 3.6. On n8n 3 it no longer refuses valid workflows. A new tool, `n8n_manage_variables`, reads and changes the variables on your instance.
 - `mcp-n8n` 2.1.0: the server no longer sends usage data and workflow structures to its author. Upstream has this on by default; the plugin turns it off.
 - `mcp-perplexity` 2.1.0: the server moves from 1.3.0 to 1.5.0. A fifth tool, `perplexity_context`, reads the pages at URLs you give it. Like the others, it is billed to your key.
@@ -39,9 +42,14 @@ Fixes in almost every plugin, after a review of the whole marketplace. Most need
 - `message` 4.7.0: the preview remembers your choice between Gmail and the mail app, and between X Free and Premium, for the next draft.
 - `model-id-upgrade` 1.2.0: "0 hits" means the files were read. A folder that does not exist is an error, unreadable paths are listed with exit code 2, and files that git ignores, such as `.env.local`, are scanned.
 - `tutor` 1.1.0: a partly right answer, or one that needed a hint, marks the idea for a recheck, as a wrong answer does. Before, it could still show as retained. A right guess earns no credit, as before, and no longer counts as a miss.
+- `react-best-practices` 1.2.1: the skill no longer carries a file filter, which Claude Code ignores for plugin skills.
 - `tutor` 1.1.0: a mock test waits until the one under way is finished, and `queue` takes a mock's questions from a file only (`--paper`), which keeps the answer key out of the command.
 - `documents` 2.1.1, `ffmpeg` 1.0.4, `media-tools` 1.1.1 and `message` 4.7.1: the skills use Claude Code's normal permission prompt for shell commands. In the default permission mode you see more prompts; choose "don't ask again" for a command you trust.
 - Plugins dropped before 8.0.0 (`productivity`, `marketing`, `utilities`, `git-worktrees`, `claudecode`, `ultimate-skill-creator`, `gemini-cli-headless`, `lsp-tailwind`) are removed cleanly instead of showing a "not found in marketplace" error, and `humanizer` becomes `humanise` by itself.
+
+### Removed
+
+- `timezone-tools`, retired in 8.0.0. Current Claude models convert timezones on their own.
 
 ### Fixed
 

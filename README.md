@@ -31,7 +31,7 @@ A curated collection of [Claude Code](https://code.claude.com/docs) plugins, pub
 | 🛠️ [Development](#development) | 7 | PRP planning and containerisation, git and GitHub Actions with releases, test-suite pruning, React/Next.js rules, Shopify themes, browser userscripts, Google Apps Script |
 | 📊 [Analytics](#analytics) | 3 | GTM and GA4 guardrails that work with a CLI or the vendor's MCP server, GA4 BigQuery querying, Google Ads automation |
 | 🤖 [AI](#ai) | 2 | Claude model ID upgrades, Perplexity search MCP server |
-| ⚡ [Productivity](#productivity) | 5 | Rich-text email drafts, a tutor with spaced reviews and mock tests, Gmail/Drive/Calendar, n8n, Excalidraw |
+| ⚡ [Productivity](#productivity) | 4 | Rich-text email drafts, a tutor with spaced reviews and mock tests, Gmail/Drive/Calendar, n8n |
 | 📝 [Content](#content) | 6 | PDF extraction, OCR and parsing, Typst, Quarto slide decks, FFmpeg, YouTube search and transcription, AI-text humaniser |
 | 💹 [Data](#data) | 3 | Stocks, crypto, FX rates |
 | 🔧 [Utilities](#utilities) | 2 | MikroTik routers, weather |
@@ -80,7 +80,6 @@ A curated collection of [Claude Code](https://code.claude.com/docs) plugins, pub
 - **`tutor`** - Teaches you a topic over days and weeks: a lesson before every question, answers graded on their reasoning, spaced reviews and timed mock tests. An opinionated mix of Jane Street's `socratic-tutor`, Matt Pocock's `teach` and ideas from LearnHarness. Works in the terminal you already use; people who run [Herdr](./plugins/tutor/README.md#if-you-already-use-herdr) also get an optional panel.
 - **`mcp-google-workspace`** - Gmail, Drive and Calendar through your own Google OAuth client; 38 tools, several of which act as you. If you only need read access, Claude's built-in Google connectors are less setup.
 - **`mcp-n8n`** - n8n node and template lookup, workflow validation, and reading and writing workflows on your instance.
-- **`mcp-excalidraw`** - Hand-drawn diagrams through a third-party hosted server. The drawing appears only in apps that render MCP Apps, such as Claude Desktop; Claude Code shows text only.
 
 <a id="content"></a>
 
@@ -269,7 +268,7 @@ MCP plugins that need a key or URL declare it as plugin configuration: Claude Co
 | `mcp-mikrotik` | router host, SSH username, password, port |
 | `mcp-google-workspace` | OAuth client ID and secret |
 
-`mcp-alphavantage` signs in through OAuth - run `/mcp` and pick the server on first use. `mcp-excalidraw`, `mcp-open-meteo` and `mcp-currency-conversion` need nothing.
+`mcp-alphavantage` signs in through OAuth - run `/mcp` and pick the server on first use. `mcp-open-meteo` and `mcp-currency-conversion` need nothing.
 
 Installed one of the plugins above before it took prompted settings (7.0.0)? Updating does not prompt - run `claude plugin configure <plugin>@wookstar-claude-plugins`, or let the upgrade script fill the values in. A startup notice reminds you until you do.
 
@@ -320,6 +319,7 @@ Then restart Claude Code. Inside a session, `/plugin` does steps 2 and 3 from it
 
 | Coming from | What needs action | Details |
 |---|---|---|
+| **8.x to 9.0.0** | Uninstall `timezone-tools` and `mcp-excalidraw`. If you use `mcp-n8n` with n8n 2, switch to the server release for it. A few other plugins need a small step; the changelog lists them. | [MIGRATION.md](./MIGRATION.md#to-900-from-8x) |
 | **8.2.x to 8.3.0** | Nothing. `tutor` is a new plugin - install it if you want it. | [CHANGELOG.md](./CHANGELOG.md#830---2026-12-23) |
 | **8.1.x to 8.2.0** | Nothing. `prune-tests` is a new plugin - install it if you want it. | [CHANGELOG.md](./CHANGELOG.md#820---2026-11-18) |
 | **8.0.x to 8.1.0** | Only if you used the MCP server that came with `google-analytics` or `google-tagmanager`: add it yourself with one `claude mcp add` command. Otherwise nothing. | [MIGRATION.md](./MIGRATION.md#to-810-from-80x) |
@@ -329,7 +329,7 @@ Then restart Claude Code. Inside a session, `/plugin` does steps 2 and 3 from it
 
 ### How plugins are retired
 
-A plugin never disappears without warning. Its final version contains only a startup notice that names the replacement and the uninstall command; a later release deletes it, and Claude Code then marks an installed copy as removed. `timezone-tools` is at the notice stage now.
+A plugin never disappears without warning. Its final version contains only a startup notice that names the replacement and the uninstall command; a later release deletes it, and Claude Code then marks an installed copy as removed. `mcp-excalidraw` is at the notice stage now.
 
 <details>
 <summary><strong>Upgrading from v5.x</strong> (only relevant if you installed before v6.0)</summary>
@@ -437,7 +437,7 @@ For contributor guidelines (manifest rules, where servers are declared, version 
 Per-plugin READMEs:
 
 - **Toolkits** - [developer](./plugins/developer/README.md) · [documents](./plugins/documents/README.md) · [shopify-developer](./plugins/shopify-developer/README.md) · [humanise](./plugins/humanise/README.md) · [message](./plugins/message/README.md) · [react-best-practices](./plugins/react-best-practices/README.md) · [ffmpeg](./plugins/ffmpeg/README.md) · [google-tagmanager](./plugins/google-tagmanager/README.md) · [google-analytics](./plugins/google-analytics/README.md) · [google-ads-scripts](./plugins/google-ads-scripts/README.md) · [google-apps-script](./plugins/google-apps-script/README.md) · [tampermonkey](./plugins/tampermonkey/README.md) · [git-github](./plugins/git-github/README.md) · [model-id-upgrade](./plugins/model-id-upgrade/README.md) · [prune-tests](./plugins/prune-tests/README.md) · [typst](./plugins/typst/README.md) · [quarto-revealjs](./plugins/quarto-revealjs/README.md) · [media-tools](./plugins/media-tools/README.md) · [tutor](./plugins/tutor/README.md)
-- **MCP servers** - [mcp-excalidraw](./plugins/mcp-excalidraw/README.md) · [mcp-google-workspace](./plugins/mcp-google-workspace/README.md) · [mcp-mikrotik](./plugins/mcp-mikrotik/README.md) · [mcp-n8n](./plugins/mcp-n8n/README.md) · [mcp-open-meteo](./plugins/mcp-open-meteo/README.md) · [mcp-perplexity](./plugins/mcp-perplexity/README.md) · [mcp-alphavantage](./plugins/mcp-alphavantage/README.md) · [mcp-coingecko](./plugins/mcp-coingecko/README.md) · [mcp-currency-conversion](./plugins/mcp-currency-conversion/README.md)
+- **MCP servers** - [mcp-google-workspace](./plugins/mcp-google-workspace/README.md) · [mcp-mikrotik](./plugins/mcp-mikrotik/README.md) · [mcp-n8n](./plugins/mcp-n8n/README.md) · [mcp-open-meteo](./plugins/mcp-open-meteo/README.md) · [mcp-perplexity](./plugins/mcp-perplexity/README.md) · [mcp-alphavantage](./plugins/mcp-alphavantage/README.md) · [mcp-coingecko](./plugins/mcp-coingecko/README.md) · [mcp-currency-conversion](./plugins/mcp-currency-conversion/README.md)
 - **LSP servers** - [lsp-bash](./plugins/lsp-bash/README.md) · [lsp-css](./plugins/lsp-css/README.md) · [lsp-html](./plugins/lsp-html/README.md) · [lsp-json](./plugins/lsp-json/README.md) · [lsp-yaml](./plugins/lsp-yaml/README.md)
 
 ---

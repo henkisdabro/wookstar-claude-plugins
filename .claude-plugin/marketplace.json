@@ -53,25 +53,6 @@
       "category": "documents"
     },
     {
-      "name": "timezone-tools",
-      "source": "./plugins/timezone-tools",
-      "description": "[RETIRED] Current Claude models convert timezones reliably on their own. This final version only shows a notice - uninstall it.",
-      "version": "2.0.0",
-      "author": {
-        "name": "henkisdabro",
-        "email": "whom-wealthy.2z@icloud.com"
-      },
-      "homepage": "https://github.com/henkisdabro/wookstar-claude-plugins",
-      "keywords": [
-        "timezone",
-        "time",
-        "conversion",
-        "iana",
-        "tools"
-      ],
-      "category": "utilities"
-    },
-    {
       "name": "shopify-developer",
       "source": "./plugins/shopify-developer",
       "description": "Shopify development reference for Liquid, Online Store 2.0 themes, theme performance, debugging, Hydrogen, apps and Functions. Defers live GraphQL schema lookup and validation to Shopify's official shopify-ai-toolkit plugin and Dev MCP server.",
@@ -222,8 +203,8 @@
     {
       "name": "mcp-excalidraw",
       "source": "./plugins/mcp-excalidraw",
-      "description": "Hand-drawn diagrams with fullscreen editing and export to excalidraw.com, for claude.ai and the Claude desktop app - Claude Code cannot display them",
-      "version": "1.0.2",
+      "description": "[RETIRED] Claude Code cannot display its diagrams. This final version only shows a notice - uninstall it, and add Excalidraw's own connector in claude.ai or the Claude desktop app.",
+      "version": "2.0.0",
       "author": {
         "name": "Anton Pidkuiko",
         "url": "https://github.com/antonpk1"
@@ -449,7 +430,7 @@
       "name": "react-best-practices",
       "source": "./plugins/react-best-practices",
       "description": "Vercel Engineering's React and Next.js performance rules, ranked by impact, with local notes for React Compiler and Next.js 16 caching.",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -691,7 +672,7 @@
       "name": "tutor",
       "source": "./plugins/tutor",
       "description": "Tutor a topic to lasting mastery across sessions: lessons before questions, answers graded on their reasoning, spaced reviews and timed mock tests. Works in any terminal, with an optional panel for people who use Herdr",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": {
         "name": "henkisdabro",
         "email": "whom-wealthy.2z@icloud.com"
@@ -719,6 +700,7 @@
     "mcp-notion": null,
     "mcp-cloudflare": null,
     "mcp-fetch": null,
+    "timezone-tools": null,
     "productivity": null,
     "marketing": null,
     "utilities": null,

@@ -25,7 +25,7 @@ EOF
 }
 
 MP=wookstar-claude-plugins
-RETIRED="codex gemini mcp-gemini-bridge mcp-notion mcp-cloudflare mcp-fetch timezone-tools"
+RETIRED="codex gemini mcp-gemini-bridge mcp-notion mcp-cloudflare mcp-fetch timezone-tools mcp-excalidraw"
 is_retired() { case " $RETIRED " in *" $1 "*) return 0 ;; esac; return 1; }
 DRY=0
 INSTALL=1
@@ -65,6 +65,7 @@ no_replacement_note() {
     gemini | mcp-gemini-bridge) echo "Gemini CLI stopped serving individual accounts on 2026-06-18 and there is no official Gemini plugin for Claude Code." ;;
     mcp-fetch) echo "the built-in WebFetch tool in Claude Code covers it - nothing to install." ;;
     timezone-tools) echo "current Claude models convert timezones on their own - nothing to install." ;;
+    mcp-excalidraw) echo "Claude Code cannot display its diagrams. For claude.ai or the Claude desktop app, add https://mcp.excalidraw.com/mcp there as a custom connector." ;;
   esac
 }
 

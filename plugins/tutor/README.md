@@ -111,6 +111,12 @@ If you do use it, the tutor can show lessons and questions in a panel beside Cla
 
 **The Tutor tab** lists your topics with what is due, and picking one starts Claude underneath it. Choose **Tutor: topics and practice** in Herdr's command palette. The first time, Claude Code asks in that lower pane whether you trust the topics folder; answer it there.
 
+For a button that opens the tab, add this block to the row in your Herdr layout where you want it, such as the one that holds the tabs:
+
+```json
+{ "id": "tutor-launch", "type": "block", "size": { "px": 84 }, "content": { "mod": "tutor", "props": { "launcher": true } } }
+```
+
 To start those sessions your own way, add `"launch"` to the settings file: a shell command that gets the topic's name as its argument. It runs in zsh or bash, whichever is your shell, and in bash if yours is another. Left out, the tab runs plain `claude` in the topics folder, with the four rules above allowed. A function in your `~/.zshrc` or `~/.bashrc` works well; with `"launch": "learn"`, this one starts every session on Opus:
 
 ```bash

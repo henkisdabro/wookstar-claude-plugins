@@ -12,9 +12,9 @@ from `main` into bash.
 
 Verify a change with `claude plugin validate .` (no errors or warnings at HEAD), then exercise
 it: `/plugin marketplace add .`, `/plugin install <plugin>@wookstar-claude-plugins`, and
-`/reload-plugins` to pick up later edits. The validator's Advice block lists the retired plugins
-(see below) as lacking an install line; that is expected, since their READMEs carry only the
-uninstall line, and it does not change the verdict.
+`/reload-plugins` to pick up later edits. The validator's Advice block lists any plugin
+at the notice stage (see below) as lacking an install line; that is expected, since its README
+carries only the uninstall line, and it does not change the verdict.
 
 Bump the plugin's `version` whenever its content changes - that is what busts the install cache for
 people who already have it. Bump it in **`plugins/<name>/.claude-plugin/plugin.json`**, which is the

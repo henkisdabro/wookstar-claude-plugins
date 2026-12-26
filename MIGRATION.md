@@ -4,10 +4,11 @@ Updates arrive without release notes, so this file is where each release says wh
 
 | Coming from | Read |
 |---|---|
-| 8.0.0 or 8.0.1 | [To 8.1.0](#to-810-from-80x) |
-| 7.0.0 or 7.1.0 | [To 8.0.0](#to-800-from-7x), then [To 8.1.0](#to-810-from-80x) |
-| 6.x | [To 7.0.0](#to-700-from-6x), then the two above |
-| 5.x | The v5 notes in the [README](./README.md#upgrading), then all three sections here |
+| 8.1.0 to 8.3.1 | [To 9.0.0](#to-900-from-8x) |
+| 8.0.0 or 8.0.1 | [To 8.1.0](#to-810-from-80x), then the one above |
+| 7.0.0 or 7.1.0 | [To 8.0.0](#to-800-from-7x), then the two above |
+| 6.x | [To 7.0.0](#to-700-from-6x), then the three above |
+| 5.x | The v5 notes in the [README](./README.md#upgrading), then all four sections here |
 
 The upgrade script covers 6.x and later and is safe to run twice. On 5.x it only uninstalls the old umbrella plugins; the README notes say what to install in their place.
 
@@ -25,6 +26,17 @@ The script:
 5. prints the commands for anything installed at project or local scope, project by project, and suggestions for plugins that lost components
 
 It needs `claude` and `jq` on your `PATH`, and exits non-zero if any step failed.
+
+## To 9.0.0 from 8.x
+
+9.0.0 deletes `timezone-tools`, retires `mcp-excalidraw`, and moves `mcp-n8n` to n8n 3. It also carries fixes for almost every plugin.
+
+| If you | Do this |
+|---|---|
+| Have `timezone-tools` installed | `claude plugin uninstall timezone-tools@wookstar-claude-plugins`. Claude converts timezones on its own. |
+| Have `mcp-excalidraw` installed | `claude plugin uninstall mcp-excalidraw@wookstar-claude-plugins`. Claude Code cannot display its diagrams. For claude.ai or the Claude desktop app, add `https://mcp.excalidraw.com/mcp` there as a custom connector. |
+| Use `mcp-n8n` with n8n 2 | Switch to the last server release for n8n 2, as the [plugin's README](./plugins/mcp-n8n/README.md#n8n-2) describes. |
+| Use any other plugin | Update it. The table at the top of the 9.0.0 section in [CHANGELOG.md](./CHANGELOG.md) lists the few that ask for something more. |
 
 ## To 8.1.0 from 8.0.x
 
@@ -70,7 +82,8 @@ A plugin leaves this marketplace in two releases. In the first, its final versio
 | Plugin | Notice-only from | Deleted in |
 |---|---|---|
 | `codex`, `gemini`, `mcp-gemini-bridge`, `mcp-notion`, `mcp-cloudflare`, `mcp-fetch` | 7.0.0 | 8.0.0 |
-| `timezone-tools` | 8.0.0 | a later release |
+| `timezone-tools` | 8.0.0 | 9.0.0 |
+| `mcp-excalidraw` | 9.0.0 | a later release |
 
 ## To 7.0.0 from 6.x
 
