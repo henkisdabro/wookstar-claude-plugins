@@ -6,6 +6,8 @@
 
 A curated collection of [Claude Code](https://code.claude.com/docs) plugins, published as a plugin marketplace - **32 active plugins** across development, analytics, content, data and ops. 🎯 Pick what you need; every plugin installs on its own.
 
+> 🧭 **New in 9.1.0:** `shopify-developer` and `tampermonkey` now carry short lists of mistakes to avoid instead of long tutorials, with advice brought up to date with Shopify's and Tampermonkey's own documentation.
+>
 > 🛠️ **New in 9.0.0:** fixes in almost every plugin, after a review of the whole marketplace. `timezone-tools` is deleted, `mcp-excalidraw` is retired, and `mcp-n8n` is built for n8n 3. A few plugins need a small step from you - see [MIGRATION.md](./MIGRATION.md#to-900-from-8x).
 >
 > 🎓 **New in 8.3.0:** `tutor` teaches you a topic over days and weeks - a lesson before every question, answers graded on their reasoning, and reviews spaced until it sticks. Say *"Teach me how tides work"*.
