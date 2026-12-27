@@ -15,7 +15,7 @@ GM_webRequest allows userscripts to intercept, block, or redirect web requests b
 - **Experimental API** - may change at any time
 - **Not available in the Manifest V3 builds of Tampermonkey 5.2 and later** (Chrome and its derivatives, including Edge) - see <https://www.tampermonkey.net/documentation.php?q=GM_webRequest>
 - **Firefox only** in practice
-- Only handles: `sub_frame`, `script`, `xhr`, `websocket` request types
+- **Four request types only** - see [Request Types](#request-types)
 
 ---
 

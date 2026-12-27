@@ -7,10 +7,12 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 ### Changed
 
 - `shopify-developer` 3.2.0: the Liquid, theme and performance references are now short lists of mistakes to avoid, each checked against Shopify's documentation, with links to Shopify for the rest: about 3,800 lines become 170. `liquid-syntax.md`, `liquid-filters.md` and `liquid-objects.md` are merged into `liquid.md`. (#49)
+- `tampermonkey` 2.2.0: the references on page patterns, styles and elements, and cookies are now short lists of mistakes to avoid, with links to the documentation: about 1,400 lines become 170. URL changes, integrity hashes, request types and the shared wrong/right examples are each explained in one place. (#49)
 
 ### Fixed
 
 - `shopify-developer` 3.2.0: advice that no longer matches Shopify's. `limit` does reduce what a loop over `collection.products` loads, and `paginate` around a fixed product row changes the row on `?page=2`. Stylesheets go above `content_for_header`, because Shopify now streams pages. No example uses the deprecated Helvetica fonts. Claude also knows about the strict Liquid parsing in force since January 2026.
+- `tampermonkey` 2.2.0: scripts notice route changes in single-page apps where `urlchange` is missing and the script is isolated from the page. The old fallback patched `history.pushState`, which does nothing there.
 
 ## [9.0.0] - 2026-12-27
 

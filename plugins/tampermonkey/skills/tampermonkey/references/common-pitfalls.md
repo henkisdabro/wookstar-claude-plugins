@@ -77,7 +77,7 @@ async function init() {
 init();
 ```
 
-Copy `waitForElement` from [patterns.md](patterns.md), "Wait for Specific Element".
+Copy `waitForElement` from [patterns.md](patterns.md), "Waiting for elements".
 
 ---
 

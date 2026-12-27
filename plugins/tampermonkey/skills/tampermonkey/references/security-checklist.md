@@ -26,17 +26,7 @@ if (!API_KEY) {
 
 ### 2. @match Not Overly Broad
 
-**Check:** Script doesn't run on all websites unnecessarily.
-
-```javascript
-// DANGEROUS - runs everywhere
-// @match *://*/*
-// @match https://*/*
-
-// SAFE - specific targets
-// @match https://example.com/*
-// @match https://*.example.com/*
-```
+**Check:** Script doesn't run on all websites unnecessarily. Pitfall 1 in [common-pitfalls.md](common-pitfalls.md).
 
 ### 3. User Input Sanitised
 
@@ -139,42 +129,11 @@ setTimeout(() => doSomething(), 1000);
 
 ### 1. IIFE Wrapper
 
-**Check:** Script is wrapped to prevent global pollution.
-
-```javascript
-// REQUIRED
-(function() {
-    'use strict';
-    // Script code here
-})();
-```
+**Check:** Script is wrapped to prevent global pollution. Pitfall 10 in [common-pitfalls.md](common-pitfalls.md).
 
 ### 2. Error Handling
 
-**Check:** Async operations have error handlers.
-
-```javascript
-// BAD - no error handling
-GM_xmlhttpRequest({
-    url: 'https://api.example.com/data',
-    onload: (r) => process(JSON.parse(r.responseText))
-});
-
-// GOOD - comprehensive error handling
-GM_xmlhttpRequest({
-    url: 'https://api.example.com/data',
-    onload: (r) => {
-        try {
-            const data = JSON.parse(r.responseText);
-            process(data);
-        } catch (e) {
-            console.error('Parse error:', e);
-        }
-    },
-    onerror: (e) => console.error('Request failed:', e),
-    ontimeout: () => console.error('Request timed out')
-});
-```
+**Check:** Async operations have error handlers. Pitfall 9 in [common-pitfalls.md](common-pitfalls.md).
 
 ### 3. Null Checks
 
@@ -216,36 +175,11 @@ for (let i = 0; i < 1000; i++) {
 
 ### 2. Observer Cleanup
 
-**Check:** MutationObservers are disconnected when done.
-
-```javascript
-// BAD - runs forever
-const observer = new MutationObserver(callback);
-observer.observe(document.body, { childList: true, subtree: true });
-
-// GOOD - disconnects when appropriate
-const observer = new MutationObserver((mutations, obs) => {
-    if (foundTarget) {
-        obs.disconnect();
-    }
-});
-```
+**Check:** MutationObservers are disconnected when done. Pitfall 7 in [common-pitfalls.md](common-pitfalls.md).
 
 ### 3. Debounced Operations
 
-**Check:** Frequent operations are throttled.
-
-```javascript
-// BAD - runs on every mutation
-observer.observe(document.body, { childList: true, subtree: true });
-
-// GOOD - debounced
-let timeout;
-const observer = new MutationObserver(() => {
-    clearTimeout(timeout);
-    timeout = setTimeout(processChanges, 100);
-});
-```
+**Check:** Frequent operations are throttled. Pitfall 8 in [common-pitfalls.md](common-pitfalls.md).
 
 ---
 

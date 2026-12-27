@@ -98,7 +98,7 @@ Recommended:
 |------|------------------------|
 | [header-reference.md](references/header-reference.md) | Any tag beyond the template: `@run-at` timing, `@run-in`, `@require`/`@resource` with SRI, `@noframes`, update URLs, i18n names |
 | [url-matching.md](references/url-matching.md) | A `@match` beyond one domain or its subdomains: specific paths, `@include` regex, `@exclude` |
-| [patterns.md](references/patterns.md) | Waiting for an element, SPA navigation, mutation observers, element or form manipulation, keyboard shortcuts, table or link extraction, debouncing, retry with backoff - full implementations |
+| [patterns.md](references/patterns.md) | Waiting for an element, URL changes in a single-page app, mutation observers, changing page content, filling forms, keyboard shortcuts, reading tables or links - pitfalls, with code to copy for the first two and for forms |
 | [sandbox-modes.md](references/sandbox-modes.md) | `@sandbox`, page-context access, CSP errors, Firefox `cloneInto`/`exportFunction` |
 | [api-async.md](references/api-async.md) | `GM.*` promise APIs - prefer these for new scripts |
 | [api-sync.md](references/api-sync.md) | `GM_*` callback APIs: notifications, menu commands, clipboard, downloads, resources, `GM_info` |
@@ -106,7 +106,7 @@ Recommended:
 | [http-requests.md](references/http-requests.md) | Cross-origin requests with `GM_xmlhttpRequest` |
 | [web-requests.md](references/web-requests.md) | Intercepting or blocking requests: `GM_webRequest` (Firefox only), page-level interception elsewhere |
 | [api-cookies.md](references/api-cookies.md) | Reading or changing cookies with `GM_cookie` |
-| [api-dom-ui.md](references/api-dom-ui.md) | `GM_addElement`, `GM_addStyle`, `unsafeWindow`, custom UI, page frameworks |
+| [api-dom-ui.md](references/api-dom-ui.md) | Adding CSS, elements or a panel of your own, or reading data from a React, Vue or AngularJS page |
 | [api-tabs.md](references/api-tabs.md) | Tab-persistent data, opening or closing tabs, cross-tab communication |
 | [api-audio.md](references/api-audio.md) | Muting or unmuting tabs |
 | [common-pitfalls.md](references/common-pitfalls.md) | A script that misbehaves |

@@ -265,13 +265,7 @@ patterns.forEach(pattern => {
 
 ### Mistake 4: Too Broad
 
-```javascript
-// WRONG - runs on every site (security risk, performance hit)
-// @match *://*/*
-
-// RIGHT - be specific
-// @match https://example.com/*
-```
+Pitfall 1 in [common-pitfalls.md](common-pitfalls.md).
 
 ### Mistake 5: Query Parameters
 
@@ -305,17 +299,7 @@ The hash is never part of the match - see below.
 // https://example.com/page#section2
 ```
 
-For SPA fragment detection, use window.onurlchange:
-
-```javascript
-// @grant window.onurlchange
-
-if (window.onurlchange === null) {
-    window.addEventListener('urlchange', (info) => {
-        console.log('URL changed:', info.url);
-    });
-}
-```
+To react to a hash or route change, use `urlchange`: "URL changes in single-page apps" in [patterns.md](patterns.md).
 
 ---
 

@@ -50,7 +50,7 @@ GM_log('User ID: ' + userId);
 
 ## GM_addStyle, GM_addElement and unsafeWindow
 
-Documented in [api-dom-ui.md](api-dom-ui.md).
+Pitfalls, with links to Tampermonkey's pages for the parameters: [api-dom-ui.md](api-dom-ui.md).
 
 ---
 
