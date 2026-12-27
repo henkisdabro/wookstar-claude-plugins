@@ -4,6 +4,10 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [9.1.0] - 2026-12-27
+
+No action needed beyond the usual update of `shopify-developer` and `tampermonkey`.
+
 ### Changed
 
 - `shopify-developer` 3.2.0: the Liquid, theme and performance references are now short lists of mistakes to avoid, each checked against Shopify's documentation, with links to Shopify for the rest: about 3,800 lines become 170. `liquid-syntax.md`, `liquid-filters.md` and `liquid-objects.md` are merged into `liquid.md`. (#49)
