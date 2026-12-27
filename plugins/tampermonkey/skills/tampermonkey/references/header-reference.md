@@ -264,16 +264,12 @@ Load external JavaScript before script runs.
 // @require      https://code.jquery.com/jquery-3.6.0.min.js
 // @require      https://cdn.jsdelivr.net/npm/lodash@4.18.1/lodash.min.js
 
-// With integrity hash (SRI)
-// @require      https://code.jquery.com/jquery-3.6.0.min.js#sha256-/xUj+3OJU...
-
-// Multiple hashes
-// @require      https://example.com/lib.js#md5=abc123,sha256=def456
-
 // Built-in vendor libraries
 // @require      tampermonkey://vendor/jquery.js
 // @require      tampermonkey://vendor/jszip/jszip.js
 ```
+
+Pin the file with a hash: [Subresource Integrity](#subresource-integrity-sri), which covers `@resource` too.
 
 ### @resource
 
@@ -283,9 +279,6 @@ Preload resources accessible via GM_getResourceText/GM_getResourceURL.
 // @resource     myCSS    https://example.com/style.css
 // @resource     myIcon   https://example.com/icon.png
 // @resource     myData   https://example.com/data.json
-
-// With integrity hash
-// @resource     secure   https://example.com/file.js#sha256=abc123
 ```
 
 ---
@@ -365,4 +358,7 @@ Ensure external resources haven't been tampered with.
 
 // Multiple hashes (last supported one used)
 // @require      https://example.com/lib.js#md5=abc,sha256=def
+
+// The same for @resource
+// @resource     myCSS    https://example.com/style.css#sha256=abc123def456...
 ```

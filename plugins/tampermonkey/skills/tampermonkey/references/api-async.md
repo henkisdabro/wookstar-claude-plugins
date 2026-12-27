@@ -207,7 +207,7 @@ console.log('Text copied to clipboard');
 
 ## Tabs, Cookies and Audio
 
-`GM.getTab`/`GM.saveTab`/`GM.getTabs`, `GM.cookie.*` and `GM.audio.*` take the same arguments as their `GM_` forms and return a promise instead of calling a callback. Each is documented with its async form in [api-tabs.md](api-tabs.md), [api-cookies.md](api-cookies.md) and [api-audio.md](api-audio.md).
+`GM.getTab`/`GM.saveTab`/`GM.getTabs`, `GM.cookie.*` and `GM.audio.*` take the same arguments as their `GM_` forms and return a promise instead of calling a callback. See [api-tabs.md](api-tabs.md), [api-audio.md](api-audio.md), and [api-cookies.md](api-cookies.md), which holds the cookie pitfalls and links to the parameters.
 
 ---
 

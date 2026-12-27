@@ -1,564 +1,102 @@
-# Tampermonkey Common Patterns
+# Working with the page: pitfalls
 
-Reusable patterns and templates for common userscript tasks.
+Each line is the wrong move, then the right one. Copy the three code blocks as they stand. **(observed)** marks browser, framework or Tampermonkey behaviour that no vendor page states.
 
----
+## Waiting for elements
 
-## Page Load Detection
-
-### Wait for DOM Ready
-
-```javascript
-// For @run-at document-start scripts
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-} else {
-    init();
-}
-
-function init() {
-    console.log('DOM is ready');
-}
-```
-
-### Wait for Specific Element
+- `setTimeout` or a polling loop until the element is there -> `waitForElement` below: it checks first, then watches, and gives up after the timeout.
+- Observing `document.body` at `@run-at document-start` -> it can still be `null`. Observe `document.documentElement`.
+- Waiting only for `DOMContentLoaded` on a page that builds itself with JavaScript -> the element arrives later. Wait for the element.
+- A selector for a class or attribute that is set later (`.loaded`) -> the function sees added elements only. Add `attributes: true` to its `observe` options.
+- No handler for the timeout -> `catch` it, so one missing element does not stop the rest of the script.
 
 ```javascript
 function waitForElement(selector, timeout = 10000) {
     return new Promise((resolve, reject) => {
-        // Check if already exists
         const existing = document.querySelector(selector);
         if (existing) return resolve(existing);
 
-        // Set up observer
-        const observer = new MutationObserver((mutations, obs) => {
+        const observer = new MutationObserver(() => {
             const element = document.querySelector(selector);
-            if (element) {
-                obs.disconnect();
-                resolve(element);
-            }
+            if (!element) return;
+            observer.disconnect();
+            clearTimeout(timer);
+            resolve(element);
         });
-
-        observer.observe(document.documentElement, {
-            childList: true,
-            subtree: true
-        });
-
-        // Timeout
-        setTimeout(() => {
+        const timer = setTimeout(() => {
             observer.disconnect();
             reject(new Error(`Timeout waiting for ${selector}`));
         }, timeout);
+        observer.observe(document.documentElement, { childList: true, subtree: true });
     });
 }
-
-// Usage
-waitForElement('#main-content').then(el => {
-    console.log('Found element:', el);
-}).catch(err => {
-    console.log('Element not found:', err);
-});
 ```
 
-### Wait for Multiple Elements
+## URL changes in single-page apps
 
-```javascript
-async function waitForElements(selectors, timeout = 10000) {
-    const results = {};
-    await Promise.all(selectors.map(async selector => {
-        results[selector] = await waitForElement(selector, timeout);
-    }));
-    return results;
-}
-
-// Usage
-const elements = await waitForElements(['#header', '#footer', '.sidebar']);
-```
-
----
-
-## DOM Mutation Observation
-
-### Watch for Dynamic Content
-
-```javascript
-function observeDOM(targetSelector, callback, options = {}) {
-    const target = document.querySelector(targetSelector) || document.body;
-
-    const observer = new MutationObserver((mutations) => {
-        for (const mutation of mutations) {
-            if (mutation.type === 'childList') {
-                mutation.addedNodes.forEach(node => {
-                    if (node.nodeType === Node.ELEMENT_NODE) {
-                        callback(node, 'added');
-                    }
-                });
-            }
-        }
-    });
-
-    observer.observe(target, {
-        childList: true,
-        subtree: true,
-        ...options
-    });
-
-    return observer;
-}
-
-// Usage - watch for new posts, added directly or inside a wrapper
-const seen = new WeakSet();
-observeDOM('#feed', (node, action) => {
-    for (const post of [node, ...node.querySelectorAll('.post')]) {
-        if (!post.matches('.post') || seen.has(post)) continue;
-        seen.add(post);
-        console.log('New post added:', post);
-        processPost(post);
-    }
-});
-```
-
-### Debounced Observer
-
-```javascript
-function observeDOMDebounced(target, callback, delay = 100) {
-    let timeout;
-
-    const observer = new MutationObserver(() => {
-        clearTimeout(timeout);
-        timeout = setTimeout(callback, delay);
-    });
-
-    observer.observe(target, { childList: true, subtree: true });
-    return observer;
-}
-
-// Usage - process changes once they settle
-observeDOMDebounced(document.body, () => {
-    console.log('DOM changes settled');
-    processPage();
-});
-```
-
----
-
-## SPA Navigation Handling
-
-### URL Change Detection
+- Relying on `@match` for a route inside the app -> the script is injected on page load only. Match the whole site and check the path in the handler.
+- `popstate` alone -> it misses `history.pushState`, which is how these apps navigate.
+- Patching `history.pushState` -> from a sandbox that is isolated from the page, the patch changes the script's own copy and never fires **(observed)**. Use `urlchange`, and compare the address on a timer where that is missing.
+- Acting as soon as the address changes -> the old route's elements can still be there, so `waitForElement` may return one of them **(observed)**. Wait for something only the new route has.
+- Adding the same panel or listener on every route -> look for your own element's `id` first.
 
 ```javascript
 // @grant window.onurlchange
 
-let currentUrl = location.href;
-
-function handleUrlChange() {
-    if (location.href !== currentUrl) {
-        currentUrl = location.href;
-        console.log('URL changed:', currentUrl);
-        onPageChange();
-    }
+let currentUrl = '';
+function handleUrl(url) {
+    if (url === currentUrl) return;
+    currentUrl = url;
+    onPageChange(new URL(url)); // your code: check url.pathname here
 }
 
-// Method 1: window.onurlchange (if granted)
-if (window.onurlchange === null) {
-    window.addEventListener('urlchange', handleUrlChange);
+handleUrl(location.href); // the first page
+if (window.onurlchange === null) { // null means supported and granted
+    window.addEventListener('urlchange', (info) => handleUrl(info.url));
+} else {
+    setInterval(() => handleUrl(location.href), 500);
 }
-
-// Method 2: History API interception
-const originalPushState = history.pushState;
-const originalReplaceState = history.replaceState;
-
-history.pushState = function() {
-    originalPushState.apply(this, arguments);
-    handleUrlChange();
-};
-
-history.replaceState = function() {
-    originalReplaceState.apply(this, arguments);
-    handleUrlChange();
-};
-
-window.addEventListener('popstate', handleUrlChange);
 ```
 
-### Route-Based Handlers
+## Watching for new content
+
+- Testing only the added nodes against a selector -> matches often arrive inside a wrapper. Test the node and `node.querySelectorAll(...)`, and skip text nodes (`nodeType !== Node.ELEMENT_NODE`).
+- Handling an element twice when it is moved or added again -> keep a `WeakSet` of the ones done.
+- Observing all of `document.body` with `subtree` when one container will do -> observe the container. Disconnecting and debouncing: Pitfalls 7 and 8 in [common-pitfalls.md](common-pitfalls.md).
+
+## Changing the page
+
+- `innerHTML` or `insertAdjacentHTML` with a string -> refused where the site enforces Trusted Types, such as YouTube **(observed)**. Build nodes with `createElement` and `textContent` ([debugging.md](debugging.md), "TrustedHTML").
+- Replacing text through `body.innerHTML` -> it destroys the page's listeners. Walk the text nodes with `document.createTreeWalker(root, NodeFilter.SHOW_TEXT)`, collect them first, then change `nodeValue`.
+- `replace(new RegExp(find, 'g'), text)` with plain text -> characters such as `.` and `$` get a special meaning. Use `replaceAll(find, () => text)`.
+- Removing elements a framework manages -> it may put them back or throw. Hide them with CSS and `!important`.
+
+## Filling forms
+
+- `field.value = x` on a React form -> React ignores it **(observed)**. Call the prototype's setter, then send the events, as below.
+- The same for a checkbox or radio button -> call `field.click()` when its `checked` state differs.
+- Setting `value` on a rich text editor (`contenteditable`) -> it has none. Focus it and send the text as the editor expects; test on the real site.
 
 ```javascript
-const routes = {
-    '/': homeHandler,
-    '/profile': profileHandler,
-    '/settings': settingsHandler,
-    '/post/:id': postHandler
-};
-
-function matchRoute(path) {
-    for (const [pattern, handler] of Object.entries(routes)) {
-        const regex = new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$');
-        const match = path.match(regex);
-        if (match) {
-            return { handler, params: match.groups || {} };
-        }
-    }
-    return null;
-}
-
-function onPageChange() {
-    const route = matchRoute(location.pathname);
-    if (route) {
-        route.handler(route.params);
-    }
-}
-
-function postHandler(params) {
-    console.log('Viewing post:', params.id);
+function fillField(field, value) {
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')?.set;
+    if (setter) setter.call(field, value);
+    else field.value = value;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
 }
 ```
 
----
+## Keyboard shortcuts
 
-## Element Manipulation
+- `e.key === 'd'` with Alt -> on a Mac, Option+D gives `∂`. Compare `e.code === 'KeyD'`. `code` is the key's position, so for shortcuts without Alt use `e.key`, which follows the user's layout.
+- `e.key === 's'` with Shift held -> it is `'S'`. Lower-case it first.
+- Firing while the user types -> take `const el = e.composedPath()[0]`, which also sees into open shadow roots, and return early if `el.closest?.('input, textarea, select') || el.isContentEditable`.
+- A shortcut the page also uses -> listen with `{ capture: true }`, then `preventDefault()` and `stopPropagation()`.
 
-### Inject HTML
+## Reading data
 
-Throws "This document requires 'TrustedHTML' assignment" on sites that enforce Trusted Types, such as YouTube and Google Docs. There, build the nodes with `document.createElement` and `textContent`.
+- `querySelectorAll('th')` as a table's headings -> it also picks up row headings. Use `table.tHead?.rows[0]`, or a first row made only of `th`, leave that row out of the data, and read cells through `row.cells`.
+- `!link.href.includes(location.hostname)` for external links -> it also matches the name inside a path. Compare `link.hostname !== location.hostname`.
 
-```javascript
-function injectHTML(targetSelector, html, position = 'beforeend') {
-    const target = document.querySelector(targetSelector);
-    if (target) {
-        target.insertAdjacentHTML(position, html);
-    }
-}
-
-// Positions: beforebegin, afterbegin, beforeend, afterend
-injectHTML('#container', '<div class="injected">Hello</div>', 'afterbegin');
-```
-
-### Remove Elements
-
-```javascript
-function removeElements(selector) {
-    document.querySelectorAll(selector).forEach(el => el.remove());
-}
-
-// Hide elements with CSS (faster, reversible)
-function hideElements(selector) {
-    GM_addStyle(`${selector} { display: none !important; }`);
-}
-
-// Usage
-removeElements('.ads, .sponsored, .promoted');
-hideElements('[data-ad], .advertisement');
-```
-
-### Replace Text
-
-```javascript
-function replaceText(find, replace, root = document.body) {
-    const walker = document.createTreeWalker(
-        root,
-        NodeFilter.SHOW_TEXT,
-        null,
-        false
-    );
-
-    const textNodes = [];
-    while (walker.nextNode()) {
-        textNodes.push(walker.currentNode);
-    }
-
-    textNodes.forEach(node => {
-        if (node.nodeValue.includes(find)) {
-            node.nodeValue = node.nodeValue.replaceAll(find, () => replace);
-        }
-    });
-}
-
-// Usage
-replaceText('old term', 'new term');
-```
-
----
-
-## Form Enhancement
-
-### Auto-Fill Forms
-
-```javascript
-function autoFill(fieldValues) {
-    for (const [selector, value] of Object.entries(fieldValues)) {
-        const field = document.querySelector(selector);
-        if (field) {
-            // React ignores a plain field.value = ...; the prototype's setter gets the change through
-            const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')?.set;
-            if (setter) setter.call(field, value);
-            else field.value = value;
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-            field.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-    }
-}
-
-// Usage
-autoFill({
-    '#email': 'user@example.com',
-    '#name': 'John Doe',
-    'input[name="phone"]': '555-1234'
-});
-```
-
-### Form Validation Enhancement
-
-```javascript
-function enhanceValidation(formSelector) {
-    const form = document.querySelector(formSelector);
-    if (!form) return;
-
-    form.addEventListener('submit', (e) => {
-        const email = form.querySelector('[type="email"]');
-        const password = form.querySelector('[type="password"]');
-
-        let valid = true;
-
-        if (email && !email.value.includes('@')) {
-            showError(email, 'Invalid email address');
-            valid = false;
-        }
-
-        if (password && password.value.length < 8) {
-            showError(password, 'Password must be at least 8 characters');
-            valid = false;
-        }
-
-        if (!valid) {
-            e.preventDefault();
-        }
-    });
-}
-
-function showError(field, message) {
-    let error = field.nextElementSibling;
-    if (!error || !error.classList.contains('field-error')) {
-        error = document.createElement('span');
-        error.className = 'field-error';
-        error.style.color = 'red';
-        field.parentNode.insertBefore(error, field.nextSibling);
-    }
-    error.textContent = message;
-}
-```
-
----
-
-## Keyboard Shortcuts
-
-### Simple Keyboard Handler
-
-```javascript
-document.addEventListener('keydown', (e) => {
-    // Ignore when typing in inputs
-    if (e.target.matches('input, textarea, [contenteditable]')) return;
-
-    // Ctrl+Shift+S
-    if (e.ctrlKey && e.shiftKey && e.key === 'S') {
-        e.preventDefault();
-        saveAction();
-    }
-
-    // Alt+D - by code, because Option+D on a Mac gives the key '∂'
-    if (e.altKey && e.code === 'KeyD') {
-        e.preventDefault();
-        toggleDarkMode();
-    }
-});
-```
-
-### Keyboard Shortcut Manager
-
-```javascript
-const shortcuts = new Map();
-
-function registerShortcut(combo, callback, description) {
-    shortcuts.set(combo.toLowerCase(), { callback, description });
-}
-
-document.addEventListener('keydown', (e) => {
-    if (e.target.matches('input, textarea, [contenteditable]')) return;
-
-    const parts = [];
-    if (e.ctrlKey) parts.push('ctrl');
-    if (e.altKey) parts.push('alt');
-    if (e.shiftKey) parts.push('shift');
-    // With Alt, macOS reports the character Option produces, so use the physical letter or digit
-    const physical = e.altKey && e.code.match(/^(?:Key|Digit)(.)$/);
-    parts.push((physical ? physical[1] : e.key).toLowerCase());
-
-    const combo = parts.join('+');
-    const shortcut = shortcuts.get(combo);
-
-    if (shortcut) {
-        e.preventDefault();
-        shortcut.callback();
-    }
-});
-
-// Usage
-registerShortcut('ctrl+shift+d', toggleDarkMode, 'Toggle dark mode');
-registerShortcut('alt+s', openSettings, 'Open settings');
-```
-
----
-
-## Data Extraction
-
-### Table to Array
-
-```javascript
-function tableToArray(tableSelector) {
-    const table = document.querySelector(tableSelector);
-    if (!table) return [];
-
-    const cellTexts = row => Array.from(row.cells, cell => cell.textContent.trim());
-
-    // Headings: the first row of <thead>, or a first row made of <th> only
-    const first = table.rows[0];
-    const headRow = table.tHead?.rows[0]
-        ?? (first && Array.from(first.cells).every(cell => cell.tagName === 'TH') ? first : null);
-    const headers = headRow ? cellTexts(headRow) : [];
-    const rows = Array.from(table.querySelectorAll('tbody tr')).filter(row => row !== headRow);
-
-    return rows.map(row => {
-        const obj = {};
-        cellTexts(row).forEach((text, i) => {
-            obj[headers[i] || `col${i}`] = text;
-        });
-        return obj;
-    });
-}
-
-// Usage
-const data = tableToArray('#results-table');
-console.log(JSON.stringify(data, null, 2));
-```
-
-### Extract Links
-
-```javascript
-function extractLinks(selector = 'a[href]') {
-    return Array.from(document.querySelectorAll(selector)).map(a => ({
-        text: a.textContent.trim(),
-        href: a.href,
-        title: a.title || ''
-    }));
-}
-
-// Filter external links
-const externalLinks = extractLinks().filter(link =>
-    !link.href.includes(location.hostname)
-);
-```
-
----
-
-## Performance Patterns
-
-### Throttle Function
-
-```javascript
-function throttle(func, limit) {
-    let inThrottle;
-    return function(...args) {
-        if (!inThrottle) {
-            func.apply(this, args);
-            inThrottle = true;
-            setTimeout(() => inThrottle = false, limit);
-        }
-    };
-}
-
-// Usage
-const throttledScroll = throttle(() => {
-    console.log('Scrolled');
-}, 100);
-
-window.addEventListener('scroll', throttledScroll);
-```
-
-### Debounce Function
-
-```javascript
-function debounce(func, wait) {
-    let timeout;
-    return function(...args) {
-        clearTimeout(timeout);
-        timeout = setTimeout(() => func.apply(this, args), wait);
-    };
-}
-
-// Usage
-const debouncedSearch = debounce((query) => {
-    console.log('Searching:', query);
-}, 300);
-
-input.addEventListener('input', (e) => debouncedSearch(e.target.value));
-```
-
-### Lazy Execution
-
-```javascript
-function lazyExecute(callback, delay = 0) {
-    if ('requestIdleCallback' in window) {
-        requestIdleCallback(callback);
-    } else {
-        setTimeout(callback, delay);
-    }
-}
-
-// Usage - run non-critical code when browser is idle
-lazyExecute(() => {
-    console.log('Running low-priority task');
-    collectAnalytics();
-});
-```
-
----
-
-## Error Handling
-
-### Safe Wrapper
-
-```javascript
-function safe(fn, fallback = null) {
-    return function(...args) {
-        try {
-            return fn.apply(this, args);
-        } catch (error) {
-            console.error('Error in userscript:', error);
-            return fallback;
-        }
-    };
-}
-
-// Usage
-const safeParseJSON = safe(JSON.parse, {});
-const data = safeParseJSON(maybeInvalidJSON);
-```
-
-### Retry Pattern
-
-```javascript
-async function retry(fn, maxAttempts = 3, delay = 1000) {
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        try {
-            return await fn();
-        } catch (error) {
-            if (attempt === maxAttempts) throw error;
-            console.log(`Attempt ${attempt} failed, retrying...`);
-            await new Promise(r => setTimeout(r, delay * attempt));
-        }
-    }
-}
-
-// Usage
-const data = await retry(() => fetchData(url), 3, 1000);
-```
+Docs: [urlchange](https://www.tampermonkey.net/documentation.php?q=window), [@run-at](https://www.tampermonkey.net/documentation.php?q=run_at), [MutationObserver](https://developer.mozilla.org/en-US/docs/Web/API/MutationObserver), [KeyboardEvent.code](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code).

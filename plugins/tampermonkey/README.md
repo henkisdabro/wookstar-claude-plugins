@@ -45,4 +45,5 @@ The skill includes 19 reference files covering:
 - All Tampermonkey APIs and their usage
 - Greasemonkey compatibility
 - Security best practices
+- Mistakes to avoid when working with the page, its forms and cookies, with links to Tampermonkey's documentation
 - Cross-browser considerations, including the Chrome/Edge "Allow User Scripts" permission that Manifest V3 requires before any script runs

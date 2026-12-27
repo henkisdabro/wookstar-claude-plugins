@@ -230,14 +230,7 @@ Avoid `+` build info. Unlike in SemVer it changes the order, and not consistentl
 // CORRECT: 1.9 < 1.10 (numeric comparison)
 ```
 
-### 2. Forgetting to Increment
-
-```javascript
-// Users won't get update if version stays same
-// Always increment, even for small fixes
-```
-
-### 3. Invalid Characters
+### 2. Invalid Characters
 
 ```javascript
 // AVOID special characters in version - may cause issues
@@ -247,7 +240,7 @@ Avoid `+` build info. Unlike in SemVer it changes the order, and not consistentl
 // @version 1.0.0-final
 ```
 
-### 4. Skipping Versions
+### 3. Skipping Versions
 
 ```javascript
 // This is fine - no need for sequential versions

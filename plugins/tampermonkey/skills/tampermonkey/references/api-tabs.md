@@ -144,57 +144,7 @@ window.focus();
 
 ## URL Change Detection
 
-### window.onurlchange
-
-Listen for URL changes in single-page applications (SPAs).
-
-```javascript
-// @grant window.onurlchange
-
-// Check if supported
-if (window.onurlchange === null) {
-    // Feature is supported
-    window.addEventListener('urlchange', function(info) {
-        console.log('URL changed to:', info.url);
-
-        // Re-run modifications for new page
-        if (info.url.includes('/profile')) {
-            modifyProfilePage();
-        } else if (info.url.includes('/settings')) {
-            modifySettingsPage();
-        }
-    });
-}
-```
-
-### Comprehensive SPA Handler
-
-```javascript
-// @grant window.onurlchange
-
-(function() {
-    'use strict';
-
-    // Initial page load
-    handlePage(location.href);
-
-    // URL changes (SPA navigation)
-    if (window.onurlchange === null) {
-        window.addEventListener('urlchange', (e) => handlePage(e.url));
-    }
-
-    function handlePage(url) {
-        // Wait for content to load
-        setTimeout(() => {
-            if (url.includes('/dashboard')) {
-                enhanceDashboard();
-            } else if (url.includes('/search')) {
-                enhanceSearch();
-            }
-        }, 100);
-    }
-})();
-```
+`window.onurlchange` for single-page apps: "URL changes in single-page apps" in [patterns.md](patterns.md).
 
 ---
 
