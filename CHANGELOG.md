@@ -4,9 +4,13 @@ All notable changes to this marketplace. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [9.2.0] - 2026-12-28
+
+No action needed beyond the usual update of `humanise`.
+
 ### Changed
 
-- `humanise` 4.9.0: checked against Wikipedia's "Signs of AI writing" and the other sources on 2026-12-28. It now catches drafting notes left in comments (#19) and citations that link only to a site's home page (#28), and it passes a note's warning on to you instead of deleting it. Weaker evidence is marked as such, and five sources are added. The count stays at 39 patterns.
+- `humanise` 4.9.0: checked against Wikipedia's "Signs of AI writing" and the other sources on 2026-12-28. It now catches drafting notes left in comments (pattern 19) and citations that link only to a site's home page (pattern 28), and it passes a note's warning on to you instead of deleting it. Weaker evidence is marked as such, and five sources are added. The count stays at 39 patterns. (#56)
 
 ## [9.1.0] - 2026-12-27
 
