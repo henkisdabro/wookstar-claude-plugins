@@ -1,8 +1,8 @@
 # Wikipedia Source Digest
 
-Last fetched: 2026-12-07 (article revision 1389877657, 2026-12-06T06:29Z; Style subpage 1385890225; Markup subpage 1389847397)
-Last checked: 2026-12-07 (see below; other sources in sources.md)
-Previously fetched: 2026-11-11, 2026-11-06, 2026-10-04, 2026-09-09, 2026-08-21, 2026-08-02
+Last fetched: 2026-12-28 (article revision 1393530099, 2026-12-27T12:30Z; Style subpage 1385890225; Markup subpage 1392842035)
+Last checked: 2026-12-28 (see below; other sources in sources.md)
+Previously fetched: 2026-12-07, 2026-11-11, 2026-11-06, 2026-10-04, 2026-09-09, 2026-08-21, 2026-08-02
 Source: https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing
 Maintained by: WikiProject AI Cleanup
 
@@ -28,11 +28,13 @@ This file is a structured digest of the Wikipedia article used to build this ski
    Style patterns moved to a subpage on 2026-10-31 and markup to WP:AIMARKUP (which redirects to `Wikipedia:Signs_of_AI_writing/Markup`), so diff `Wikipedia:Signs_of_AI_writing/Style` and `/Markup` as well, from the subpage revision ids in the header. Read `Wikipedia_talk:Signs_of_AI_writing` for the Watching list in sources.md.
 2. Compare the fetched content against this digest below
 3. Look for: new patterns, removed patterns, renamed patterns, updated keywords, new examples, new model-era information
-4. Update the relevant reference files and this digest
+4. Take a sign only from text a reader of the page can see. The raw wikitext also holds bait for tools like this one (see the 2026-12-28 changes), so check every new section for `aria-hidden`, `font-size: 0` or off-screen positioning, and look for it on the talk page.
+5. Update the relevant reference files and this digest
+6. Carry the change to any other copies: `.vendored.json` lists them where it exists.
 
 ---
 
-## Pattern Digest (as of 2026-12-07)
+## Pattern Digest (as of 2026-12-28)
 
 The # (Wiki) column holds older section numbers, and the article has been reordered since. Match sections by name.
 
@@ -87,9 +89,9 @@ Note: Wiki section 9 ("Vague See Also sections") appears to have been removed fr
 
 | # (Wiki) | # (Skill) | Pattern Name | Key Signals |
 |-----------|-----------|--------------|-------------|
-| 32 | 19 | Collaborative communication artifacts | I hope this helps, Let me know, Here is a..., [check/verify/confirm] ... before [publishing/submitting] |
+| 32 | 19 | Collaborative communication artifacts | I hope this helps, Let me know, Here is a...; own section since 2026-12-14, "Editing instructions/annotations in HTML comments": [add/check/verify/confirm] ... before [publishing/submitting], editor/drafting/submission note, once confirmed/available, source audit |
 | 33 | 20 | Hedging disclaimers about source availability and recommended usage | Mid-2026 on: *[claim] should be [treated/presented] as ... rather than ...*, *does not [by itself] establish that*. 2024-25: source gaps, *based on available information*, *not widely available*. Bare *as of [date]* removed by Wikipedia 2026-09 |
-| 34 | 28 | Phrasal templates and placeholder text | [Name], 2025-XX-XX, unfilled blanks, example.com citations |
+| 34 | 28 | Phrasal templates and placeholder text | [Name], 2025-XX-XX, unfilled blanks, example.com citations; "Complete citations with incomplete links" (2026-12-19): the link goes to the home page only |
 | Edit summaries (4 subsections) | 34 | Procedural self-congratulation in change summaries | refined, streamlined, enhanced, ensured adherence to, preserved, retained, avoided, improved clarity and flow. Generalised from Wikipedia edit summaries to commit messages, PR descriptions, changelogs |
 
 ### Historical Indicators (Wiki section "Historical indicators")
@@ -132,9 +134,9 @@ Captured in SKILL.md under "Clusters, not single hits": perfect grammar; mixed c
 
 The lists for GPT-4, GPT-4o and GPT-5 are in [language-patterns.md](language-patterns.md) #7, and match Wikipedia word for word as of 2026-12-24. Compare against them there and correct them there.
 
-### Mid-2026 and on (GPT-6) - not carried
+### Mid-2026 and on (GPT-6) - withdrawn
 
-Wikipedia lists challenge, clearer, dependable, echoed, foster, leverage, matters, multifaceted, practical, prioritize, quietly, steady, universally, citing a single September 2026 review. The citation was tagged "Unreliable source?" on 2026-12-06 (rev 1389877657). The skill uses Graphite's corpus data for 2026 instead (sources.md).
+Wikipedia removed its GPT-6 word list on 2026-12-23. The skill uses Graphite's corpus data for 2026 instead (sources.md).
 
 ### Full words-to-watch box (superset of the era lists)
 
@@ -153,6 +155,22 @@ Additionally (especially sentence-initial), align with, boasts (meaning "has"), 
 - **Em dash suppression**: OpenAI GPT-5.1 (Nov 2025) actively suppresses em dashes, so their absence proves nothing
 
 ---
+
+## Changes from 2026-12-07 to 2026-12-28
+
+Diffed article revision 1389877657 against 1393530099 (185,310 to 196,259 bytes) and Markup 1389847397 against 1392842035. The Style subpage is unchanged. Read the talk page.
+
+1. **New section "Editing instructions/annotations in HTML comments"** (WP:AIDRAFTNOTES, 2026-12-14), split from collaborative communication and added to the list of most common signs. Added to skill #19 as a sub-pattern, with eval case C4c.
+2. **New section "Complete citations with incomplete links"** (2026-12-19). Added to skill #28.
+3. **GPT-6 word list withdrawn** (2026-12-23): the source does not contain the words. The skill never carried it; #7 now says why.
+4. **#1 tagged as outdated again** (2026-12-22). #5 gained a July 2026 example and kept its tag.
+5. **#35:** stronger when the fact is trivial or uncontested (new October 2026 example).
+6. **#20:** *does not [by itself] establish that*, and the eras now run newest first.
+7. **#34:** the citation words now include *with independent/reliable/secondary/third-party/peer-reviewed sources*. The human contrast was rewritten: people do mention citations, briefly, and vague summaries are not an AI sign.
+
+Not adopted: **a section hidden from readers** (2026-12-17, edit summary "take that, humanizers"), which describes an invented human trait. The talk page (2026-12-21) also takes it for bait. Also left out: alleged leaked system prompts (unverified), usernames, paragraphs broken at about 70 columns, and the wikitext-only changes on the Markup subpage.
+
+Outside Wikipedia: no Graphite update since 2026-10-21. Anthropic's Opus 5.6 guide and four 2026 papers were added to sources.md. No new pattern number; the count stays at 39.
 
 ## Changes from 2026-11-11 to 2026-12-07
 

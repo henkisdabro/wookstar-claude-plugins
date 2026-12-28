@@ -196,6 +196,24 @@ where the vagueness is the correct term of art.
 
 ---
 
+### C4c: Drafting note left behind (#19)
+
+**Input:**
+
+> `<!-- SUBMISSION NOTE: confirm opening year before publishing. Replace logo once available. -->`
+> The Harbour Street library opened in 1962 and holds 40,000 books.
+
+**Patterns flagged:**
+
+- #19 Drafting note: "confirm opening year before publishing", "once available"
+
+**Good output characteristics:**
+
+- The comment is gone and the sentence is unchanged
+- The author is told that the opening year is unconfirmed and the logo is missing
+
+---
+
 ### C5: Filler and hedging patterns
 
 **Input:**

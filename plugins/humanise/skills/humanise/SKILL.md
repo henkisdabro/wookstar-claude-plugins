@@ -2,7 +2,7 @@
 name: humanise
 description: Humanise text by removing AI writing patterns so it reads as human-written. Use when the user asks to humanise, de-AI or de-slop a draft, says it reads like a robot or like ChatGPT wrote it, or wants a press-release voice given a pulse. Applies 39 patterns from Wikipedia's "Signs of AI writing" and 2025-26 corpus studies of model tells. Do NOT use for grammar-only proofreading or spell checking - edit normally; or for translating text - translate directly.
 metadata:
-  sources-checked: "2026-12-07"
+  sources-checked: "2026-12-28"
 ---
 
 # Humaniser: remove AI writing patterns
@@ -105,11 +105,11 @@ Tells are model- and version-specific: most of one model's tells are absent from
 
 | # | Pattern | Key signals |
 |---|---------|-------------|
-| 19 | Chat artefacts | I hope this helps, Let me know, Here is a..., verify ... before publishing |
+| 19 | Chat artefacts | I hope this helps, Let me know, Here is a..., verify ... before publishing, drafting notes left in comments |
 | 20 | Hedging disclaimers | not widely documented, should be treated as X rather than Y, does not by itself establish |
 | 21 | Sycophantic tone | Great question!, You're absolutely right! |
 | 27 | Subject lines pasted into content | Subject: ... left in the body |
-| 28 | Placeholder text | [Name], 2025-XX-XX, example.com citations |
+| 28 | Placeholder text | [Name], 2025-XX-XX, example.com citations, citations that link only to a home page |
 | 34 | Procedural self-congratulation in change summaries | refined, streamlined, ensured adherence, preserved, avoided |
 
 ### Filler and hedging - [filler-patterns.md](references/filler-patterns.md)

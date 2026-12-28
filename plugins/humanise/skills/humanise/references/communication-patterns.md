@@ -6,9 +6,11 @@ Rewriting guidance for communication-level patterns. The index in SKILL.md says 
 
 ## 19. Collaborative Communication Artifacts
 
-**Words to watch:** I hope this helps, Of course!, Certainly!, You're absolutely right!, Would you like..., let me know, here is a..., [check/verify/confirm] ... before [publishing/submitting]
+**Words to watch:** I hope this helps, Of course!, Certainly!, You're absolutely right!, Would you like..., let me know, here is a..., [add/check/verify/confirm] ... before [publishing/submitting], drafting/editor/submission note, once confirmed/available, source audit
 
 **Problem:** Text meant as chatbot correspondence gets pasted as content.
+
+**Sub-pattern - drafting notes left behind** (Wikipedia, December 2026): the model leaves instructions to whoever publishes the text, or notes on its own sourcing, often long and with their own headings. Wikipedia now ranks these among the most common signs of new AI text. They hide where a rendered page does not show them, so check HTML and Markdown comments, document comments and speaker notes as well as the body. Boilerplate comments that came with a template are not the pattern.
 
 **Before:**
 > Here is an overview of the French Revolution. It began in 1789, when financial crisis and food shortages led to widespread unrest. I hope this helps! Let me know if you'd like me to expand on any section.
@@ -16,15 +18,24 @@ Rewriting guidance for communication-level patterns. The index in SKILL.md says 
 **After:**
 > The French Revolution began in 1789 when financial crisis and food shortages led to widespread unrest.
 
+**Before (drafting note):**
+> `<!-- DRAFTING NOTE: confirm the 2019 figure before publishing. Add photo once available. -->`
+> The centre treated 4,100 patients in 2019.
+
+**After:**
+> The centre treated 4,100 patients in 2019.
+
+Tell the author what the note asked for: here, that the 2019 figure is unconfirmed and a photo is missing. Deleting it silently loses a real warning.
+
 ---
 
 ## 20. Hedging Disclaimers: Source Gaps, Recommended Usage and Corrective Framings
 
-**Words to watch:** Up to my last training update, as of my last knowledge update, While specific details are limited/scarce..., not widely available/documented/disclosed, in the provided/available sources or search results, [claim] should be treated/presented as ... rather than ..., ... does not by itself establish ..., based on available information, likely exists, probably documented
+**Words to watch:** Up to my last training update, as of my last knowledge update, While specific details are limited/scarce..., not widely available/documented/disclosed, in the provided/available sources or search results, [claim] should be treated/presented as ... rather than ..., ... does not [by itself] establish that ..., based on available information, likely exists, probably documented
 
 **Eras (Wikipedia):** knowledge-cutoff statements are 2022-23 and historical, didactic disclaimers 2023-24 (see #31), source-gap statements 2024-25.
 
-**Mid-2026 onward - "corrective framings":** chatbots now often correct how a source should be read. As of November 2026 Wikipedia ranks these among the most common signs of newly generated text. Graphite's data matches: "does not establish" is 275 times as common in GPT-6 Astra as in Claude Opus 5.5, and an editor reports the phrasing spiked with GPT-5.6 and eased slightly with GPT-6. It is mainly a GPT-family tell. There are three known forms: (a) "should be treated as [speculative or subjective] rather than [definitive]"; (b) a caution that the information does not establish some firm conclusion; (c) "should not be confused with", which is the least reliable of the three. Wikipedia says these were close to unheard-of before about July 2026, so an older text carrying them is far less likely to be AI.
+**Mid-2026 onward - "corrective framings":** chatbots now often correct how a source should be read. As of December 2026 Wikipedia ranks these among the most common signs of newly generated text. Graphite's data matches: "does not establish" is 275 times as common in GPT-6 Astra as in Claude Opus 5.5, and an editor reports the phrasing spiked with GPT-5.6 and eased slightly with GPT-6. It is mainly a GPT-family tell. There are three known forms: (a) "should be treated as [speculative or subjective] rather than [definitive]"; (b) a caution that the information does not establish some firm conclusion; (c) "should not be confused with", which is the least reliable of the three. Wikipedia says these were close to unheard-of before about July 2026, so an older text carrying them is far less likely to be AI.
 
 **Not a signal:** bare "as of [date]". It is ordinary dating language that humans and templates produce constantly. Only the self-referential versions - "as of my last knowledge update", "up to my last training update" - point at a model.
 
@@ -54,7 +65,7 @@ Attribution already marks the claim as tradition; the appended instruction to th
 
 ## 34. Procedural Self-Congratulation in Change Summaries
 
-**Words to watch:** refined, enhanced, enriched, streamlined, improved clarity/flow, ensured that X adheres to, in compliance with, revised for tone, preserved/preserving, retained/retaining, avoided/avoiding, aimed to, added verified/sourced content, improved attribution
+**Words to watch:** refined, enhanced, enriched, streamlined, improved clarity/flow, ensured that X adheres to, in compliance with, revised for tone, preserved/preserving, retained/retaining, avoided/avoiding, aimed to, added verified/sourced content, with independent/reliable/peer-reviewed sources, improved attribution
 
 **Problem:** When a model describes work it has just done - a commit message, a pull request description, a changelog line, a handover note, a "here is what I changed" paragraph - it narrates process virtue in place of substance. It reports that the change was careful rather than saying what changed. A second half of the same habit is volunteering what was *not* done: what it preserved, retained, avoided or was careful about, when nobody raised the question.
 
@@ -78,7 +89,7 @@ This is the fastest-growing section of the Wikipedia source. As of September 202
 **After:**
 > Added the credential handover steps to the onboarding doc. They were only in my head and the last two engagements both stalled on them.
 
-**Note:** ordinary changelog verbs are not the pattern. "Fixed", "added", "removed", "renamed" describe the change. "Refined", "streamlined", "enhanced" describe how the author would like the change to be regarded.
+**Note:** ordinary changelog verbs are not the pattern. "Fixed", "added", "removed", "renamed" describe the change. "Refined", "streamlined", "enhanced" describe how the author would like the change to be regarded. A short, vague summary ("made the tone a bit more neutral") and a brief mention of a source ("added a source for Kismet") are both normal in human summaries; the tell is the long justification.
 
 ---
 
@@ -113,6 +124,8 @@ This is the fastest-growing section of the Wikipedia source. As of September 202
 **Words to watch:** [Name], [Your Name], [Company], [Date], 2025-XX-XX, [Insert X here], citations pointing at example.com
 
 **URL placeholders:** generated citations sometimes link to `example.com` or its subpages and then describe them as if they were real sources (Wikipedia, October 2026). Templates and forms use example.com legitimately as a default value, so the tell is a described source behind the placeholder link, not the domain alone.
+
+**Home-page links** (Wikipedia, December 2026): a complete-looking citation, with title and access date, whose link goes only to the site's front page (`https://youtube.com` for a named video). Flag it to the author and ask for the exact page; never guess the URL.
 
 **Problem:** AI chatbots leave unfilled Mad Libs-style blanks, template markers, or malformed placeholder dates in generated text. These are dead giveaways of unreviewed AI output.
 

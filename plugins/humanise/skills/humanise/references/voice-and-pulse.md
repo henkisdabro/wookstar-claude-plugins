@@ -33,7 +33,7 @@ Constructions people use freely and current models avoid. Restoring them does mo
 
 - **Plain is/has phrases** - "there is a", "it has a". The copula is not a weakness.
 - **Short, ordinary verbs** - wrote (not authored), moved (not relocated), used (not utilised), tried (not attempted), died (not passed away).
-- **Contractions** - it's, don't, isn't, we've. Gemini models have nearly stopped using them.
+- **Contractions** - it's, don't, isn't, we've. Gemini 3.1 Pro had nearly stopped using them. Rates vary more than twentyfold between 2026 models, and Claude Haiku 4.5 uses them heavily, so their presence does not show that a person wrote the text.
 - **Casual qualifiers** - pretty, sort of, kind of. Hedges like perhaps and tends to, used sparingly.
 - **Small anecdotes and personal reference** - "he said", "years ago", "last year", "my favourite".
 - **Exclamation marks and parenthetical asides** - human writers use exclamation marks over a hundred times as often as current models, and break into brackets far more often. One, where the author would, not a scattering.

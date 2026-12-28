@@ -2,7 +2,7 @@
 
 Rewriting guidance for content-level patterns. The index in SKILL.md says which apply.
 
-**Evidence note (Wikipedia, December 2026):** #2 is most common in text from tools released mid-2025 to mid-2026. Wikipedia has no recent example of #5, so treat it as weaker evidence than the 2026 patterns. #2 and #35 are also strongest in encyclopedic and biographical writing: Graphite's 2026 web-article corpus found no skew at all for the notability phrasing, so outside bios and profiles expect to see them rarely.
+**Evidence note (Wikipedia, December 2026):** #2 is most common in text from tools released mid-2025 to mid-2026. Wikipedia marks its examples of #1 and #5 as outdated (newest for #5: July 2026), so treat both as weaker evidence than the 2026 patterns. #2 and #35 are also strongest in encyclopedic and biographical writing: Graphite's 2026 web-article corpus found no skew at all for the notability phrasing, so outside bios and profiles expect to see them rarely.
 
 ---
 
@@ -110,11 +110,11 @@ The second sentence goes unless the author can name the experts and what they fo
 
 ## 35. Undue Emphasis on Identification by Primary or Tertiary Sources
 
-**Words to watch:** [databases/records/listings/filings/materials] identify/list/describe [subject] as, was identified by [source] as [fact], is listed in, his/her professional profile lists
+**Words to watch:** [databases/records/listings/filings/materials] identify/list/describe [subject] as, was identified by [source] as [fact], is listed in, their professional profile lists
 
 **Problem:** Where a subject appears in a primary or tertiary source (an official website, a database, a historical record), AI text over-stresses that the source exists and what it says, usually in a stilted, formulaic way. The attention lands on how the source *identifies* the subject when the fact could simply be stated. Wikipedia split this from #2 in November 2026, files it as a sign of AI text from 2026 on, and lists it among the most common signs of newly generated text. Its 2026 examples also use "records that" and "also lists" constructions: "His parliamentary biography records that...", "His institutional curriculum vitae also lists...".
 
-**It also hits news sources.** The Wikipedia talk page (November 2026) separates this "emphasis on attribution" from #2's "emphasis on notability": the sentence attributes a mundane fact the writer could just state, whatever the source's prestige - "Reuters reported on Farah's work in 2021, describing him as a Somali-Dutch film producer". The test: delete the attribution and see whether a normal sentence remains ("Farah is a Somali-Dutch film producer"). If it does, the attribution was the tell. Editors there judge this the stronger signal of the two.
+**It also hits news sources.** The Wikipedia talk page (November 2026) separates this "emphasis on attribution" from #2's "emphasis on notability": the sentence attributes a mundane fact the writer could just state, whatever the source's prestige - "Reuters reported on Farah's work in 2021, describing him as a Somali-Dutch film producer". The test: delete the attribution and see whether a normal sentence remains ("Farah is a Somali-Dutch film producer"). If it does, the attribution was the tell, and more so when the fact is trivial or nobody disputes it. Editors there judge this the stronger signal of the two.
 
 **Before:**
 > Her personal website identifies her as a retired civil servant.
